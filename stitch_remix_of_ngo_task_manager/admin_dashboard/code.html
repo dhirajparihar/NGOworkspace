@@ -1,0 +1,974 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — NGO Workspace Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#4338CA',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E0E7FF',
+        'light-on-primary-container': '#312E81',
+        'light-secondary': '#4B5563',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F3F4F6',
+        'light-on-secondary-container': '#1F2937',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#B91C1C',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F9FAFB',
+        'light-on-background': '#111827',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E5E7EB',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F9FAFB',
+        'light-surface-container': '#F3F4F6',
+        'light-surface-container-high': '#E5E7EB',
+        'light-surface-container-highest': '#D1D5DB',
+        'light-on-surface': '#111827',
+        'light-surface-variant': '#F3F4F6',
+        'light-on-surface-variant': '#4B5563',
+        'light-outline': '#6B7280',
+        'light-outline-variant': '#E5E7EB',
+        'light-inverse-surface': '#1F2937',
+        'light-inverse-on-surface': '#F9FAFB',
+        'light-inverse-primary': '#A5B4FC',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#3730A3',
+        'dark-on-primary-container': '#E0E7FF',
+        'dark-secondary': '#9CA3AF',
+        'dark-on-secondary': '#111827',
+        'dark-secondary-container': '#374151',
+        'dark-on-secondary-container': '#F3F4F6',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#042F2E',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F1117',
+        'dark-on-background': '#F3F4F6',
+        'dark-surface': '#161922',
+        'dark-surface-dim': '#0F1117',
+        'dark-surface-bright': '#262B38',
+        'dark-surface-container-lowest': '#0B0D13',
+        'dark-surface-container-low': '#161922',
+        'dark-surface-container': '#1E222D',
+        'dark-surface-container-high': '#272C3A',
+        'dark-surface-container-highest': '#323848',
+        'dark-on-surface': '#F3F4F6',
+        'dark-surface-variant': '#1E222D',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3444',
+        'dark-inverse-surface': '#F3F4F6',
+        'dark-inverse-on-surface': '#111827',
+        'dark-inverse-primary': '#4338CA',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <!-- Root App Shell (min-h-screen per layout rule) -->
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile/Tablet Top Bar -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-lg py-gutter-md border-b border-light-outline-variant bg-light-surface-container-low">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" id="mobile-nav-toggle" aria-label="Open navigation menu" aria-expanded="false" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-6 h-6 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">layers</span>
+          </div>
+          <span class="font-headline text-headline-sm text-light-on-surface whitespace-nowrap" data-design-text-token="headline-sm">NGO Workspace</span>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container">
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Admin</span>
+      </span>
+    </header>
+
+    <!-- Persistent Left Sidebar (Shared Role-Based Shell) -->
+    <aside id="app-sidebar" class="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 min-h-[1024px] bg-light-surface-container-low border-r border-light-outline-variant justify-between" aria-label="Primary navigation" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <!-- Workspace Brand Header -->
+        <div class="h-[52px] px-gutter-lg flex items-center justify-between border-b border-light-outline-variant">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-6 h-6 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">layers</span>
+            </div>
+            <span class="font-headline text-headline-sm text-light-on-surface whitespace-nowrap" data-design-text-token="headline-sm">NGO Workspace</span>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Admin</span>
+        </div>
+
+        <!-- Role-Based Navigation (Admin) -->
+        <nav class="p-gutter-md space-y-gutter-xs" aria-label="Admin sections">
+          <a href="../admin-dashboard/AdminDashboard.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded bg-light-primary-container/55 text-light-primary">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">space_dashboard</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+          </a>
+
+          <a href="../admin-tasks/AdminTasks.html" class="flex items-center justify-between px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Tasks</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-primary-container text-light-on-primary-container tabular-nums">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">18</span>
+            </span>
+          </a>
+
+          <a href="../admin-clients/AdminClients.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">corporate_fare</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Clients</span>
+          </a>
+
+          <a href="../admin-employees/AdminEmployees.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Employees</span>
+          </a>
+
+          <a href="../admin-reports/AdminReports.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports</span>
+          </a>
+
+          <a href="../compliance-calendar/ComplianceCalendar.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Calendar</span>
+          </a>
+
+          <a href="../notifications/Notifications.html" class="flex items-center justify-between px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Notifications</span>
+            </span>
+            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-primary-container text-light-on-primary-container tabular-nums">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">3</span>
+            </span>
+          </a>
+
+          <a href="../admin-settings/AdminSettings.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Current User & Role -->
+      <div class="p-gutter-md border-t border-light-outline-variant">
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+          <div class="w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">ER</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="font-label text-label-md text-light-on-surface truncate" data-design-text-token="label-md">Elena Rostova</p>
+            <p class="font-body text-body-sm text-light-outline truncate" data-design-text-token="body-sm">Operations Director</p>
+          </div>
+                  <a href="../login/Login.html" title="Sign out" aria-label="Sign out" class="inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface shrink-0">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- 1. Dashboard Header -->
+      <header class="min-h-[52px] px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-light-outline-variant bg-light-surface flex flex-wrap items-center justify-between gap-gutter-md shrink-0">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Dashboard</h1>
+          <span class="hidden xl:inline-block h-4 w-px bg-light-outline-variant" aria-hidden="true"></span>
+          <span class="hidden xl:inline-block font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Overview of tasks and team workload.
+          </span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <!-- Date Range Filter -->
+          <div class="relative inline-flex items-center">
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant absolute left-2.5 pointer-events-none" aria-hidden="true">calendar_today</span>
+            <select id="date-range-filter" aria-label="Filter dashboard by date range" class="pl-8 pr-7 py-1.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-label text-label-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <option value="7d">Last 7 days</option>
+              <option value="30d" selected>Last 30 days</option>
+              <option value="quarter">This quarter</option>
+            </select>
+          </div>
+
+          <a href="../notifications/Notifications.html" aria-label="Notifications" class="relative inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-light-primary" aria-hidden="true"></span>
+          </a>
+
+          <!-- Primary Action: + Create Task -->
+          <!-- COMPONENT: button-with-icon -->
+          <a href="../create-task/CreateTask.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Create Task</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Dashboard Content -->
+      <main class="flex-1 p-gutter-lg lg:p-gutter-xl space-y-gutter-xl bg-light-background">
+
+        <!-- 2. Summary Metrics: Six Compact Clickable KPI Cards -->
+        <section aria-label="Summary metrics" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-gutter-md">
+          <a href="../admin-tasks/AdminTasks.html" class="group block rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md hover:border-light-primary transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-sm">Active Tasks</span>
+              <span class="material-symbols-outlined text-[15px] text-light-outline group-hover:text-light-primary" aria-hidden="true">arrow_forward</span>
+            </div>
+            <p class="mt-gutter-sm font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">18</p>
+          </a>
+
+          <a href="../admin-tasks/AdminTasks.html" class="group block rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md hover:border-light-primary transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-sm">Unassigned Tasks</span>
+              <span class="material-symbols-outlined text-[15px] text-light-outline group-hover:text-light-primary" aria-hidden="true">arrow_forward</span>
+            </div>
+            <p class="mt-gutter-sm font-headline text-headline-lg text-warning tabular-nums" data-design-text-token="headline-lg">3</p>
+          </a>
+
+          <a href="../admin-tasks/AdminTasks.html" class="group block rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md hover:border-light-primary transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-sm">In Progress</span>
+              <span class="material-symbols-outlined text-[15px] text-light-outline group-hover:text-light-primary" aria-hidden="true">arrow_forward</span>
+            </div>
+            <p class="mt-gutter-sm font-headline text-headline-lg text-info tabular-nums" data-design-text-token="headline-lg">9</p>
+          </a>
+
+          <a href="../admin-tasks/AdminTasks.html" class="group block rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md hover:border-light-primary transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-sm">Awaiting Response</span>
+              <span class="material-symbols-outlined text-[15px] text-light-outline group-hover:text-light-primary" aria-hidden="true">arrow_forward</span>
+            </div>
+            <p class="mt-gutter-sm font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">4</p>
+          </a>
+
+          <a href="../admin-tasks/AdminTasks.html" class="group block rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md hover:border-light-primary transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-sm">Completed Tasks</span>
+              <span class="material-symbols-outlined text-[15px] text-light-outline group-hover:text-light-primary" aria-hidden="true">arrow_forward</span>
+            </div>
+            <p class="mt-gutter-sm font-headline text-headline-lg text-success tabular-nums" data-design-text-token="headline-lg">14</p>
+          </a>
+
+          <a href="../admin-tasks/AdminTasks.html" class="group block rounded-lg border border-light-outline-variant bg-light-surface p-gutter-md hover:border-light-primary transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="font-label text-label-sm text-light-on-surface-variant whitespace-nowrap" data-design-text-token="label-sm">Overdue Tasks</span>
+              <span class="material-symbols-outlined text-[15px] text-light-outline group-hover:text-light-primary" aria-hidden="true">arrow_forward</span>
+            </div>
+            <p class="mt-gutter-sm font-headline text-headline-lg text-light-error tabular-nums" data-design-text-token="headline-lg">1</p>
+          </a>
+        </section>
+
+        <!-- Main Operational Grid: Left (Attention + Workload) + Right (Recent Activity + Task Overview) -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-gutter-xl items-start">
+
+          <!-- Left 2 Columns -->
+          <div class="xl:col-span-2 space-y-gutter-xl">
+
+            <!-- My Active Tasks (Admin Personal Deliverables) -->
+            <section aria-labelledby="my-tasks-heading" class="space-y-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div>
+                  <h2 id="my-tasks-heading" class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">My Active Tasks</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    Deliverables currently assigned to you (Elena Rostova).
+                  </p>
+                </div>
+                <a href="../admin-tasks/AdminTasks.html" class="font-label text-label-md text-light-primary hover:underline shrink-0" data-design-text-token="label-md">Open My Tasks</a>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md bg-light-surface divide-y divide-light-outline-variant">
+                <a href="../task-details/TaskDetails.html" class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="font-mono text-mono-sm text-light-outline shrink-0" data-design-text-token="mono-sm">TSK-112</span>
+                    <div class="min-w-0">
+                      <p class="font-label text-label-lg text-light-on-surface truncate" data-design-text-token="label-lg">Q4 Board Compliance Sign-Off</p>
+                      <p class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Helping Hands Foundation · Governance Review</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-gutter-md shrink-0">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-info-container text-on-info-container">
+                      <span class="w-1.5 h-1.5 rounded-full bg-info" aria-hidden="true"></span>
+                      <span class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
+                    </span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Due Dec 10, 2026</span>
+                  </div>
+                </a>
+              </div>
+            </section>
+
+            <!-- 4. Tasks Requiring Attention -->
+            <section aria-labelledby="attention-heading" class="space-y-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div>
+                  <h2 id="attention-heading" class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Tasks Requiring Attention</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    Prioritized overdue, approaching deadline, unassigned, and stale deliverables.
+                  </p>
+                </div>
+                <a href="../admin-tasks/AdminTasks.html" class="font-label text-label-md text-light-primary hover:underline shrink-0" data-design-text-token="label-md">View all tasks</a>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md overflow-x-auto bg-light-surface">
+                <!-- COMPONENT: table-interactive -->
+                <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive">
+                  <table class="w-full border-collapse text-left">
+                    <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                      <tr>
+                        <th scope="col" class="min-w-[180px] px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                          <span data-design-text-token="label-md">NGO / Client</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                          <span data-design-text-token="label-md">Service Type</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                          <span data-design-text-token="label-md">Current Owner</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                          <span data-design-text-token="label-md">Status</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                          <span data-design-text-token="label-md">Due Date</span>
+                        </th>
+                        <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap hidden md:table-cell">
+                          <span data-design-text-token="label-md">Last Updated</span>
+                        </th>
+                        <th scope="col" aria-label="Actions" class="px-gutter-sm py-gutter-sm text-right font-label text-label-md text-light-on-surface-variant w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-light-outline-variant">
+                      <!-- Overdue -->
+                      <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <div class="flex flex-col">
+                            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Sahel Education Trust</span>
+                            <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-098</span>
+                          </div>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Safeguarding Audit</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Samuel Osei</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span data-component-id="badge-status-blocked" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-light-error-container text-light-on-error-container">
+                            <span class="w-1.5 h-1.5 rounded-full bg-light-error" aria-hidden="true"></span>
+                            <span class="font-label text-label-md" data-design-text-token="label-md">Overdue</span>
+                          </span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums">
+                          <span class="font-label text-label-lg text-light-error" data-design-text-token="label-lg">Nov 30, 2026</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                          <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">4d ago</span>
+                        </td>
+                        <td class="px-gutter-sm py-gutter-sm text-right">
+                          <button type="button" aria-label="Actions for TSK-098" class="row-menu-btn inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                          </button>
+                        </td>
+                      </tr>
+
+                      <!-- Unassigned / Released + Approaching Deadline -->
+                      <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <div class="flex flex-col">
+                            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Civic Youth Alliance</span>
+                            <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-104</span>
+                          </div>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Impact Evaluation</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface-variant italic" data-design-text-token="body-md">Unassigned</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span data-component-id="badge-status-released" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container">
+                            <span class="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true"></span>
+                            <span class="font-label text-label-md" data-design-text-token="label-md">Released</span>
+                          </span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums">
+                          <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Dec 05, 2026</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                          <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">45m ago</span>
+                        </td>
+                        <td class="px-gutter-sm py-gutter-sm text-right">
+                          <button type="button" aria-label="Actions for TSK-104" class="row-menu-btn inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                          </button>
+                        </td>
+                      </tr>
+
+                      <!-- Awaiting Response / Stale update -->
+                      <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <div class="flex flex-col">
+                            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Global Water Relief</span>
+                            <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-101</span>
+                          </div>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Grant Compliance</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Maya Lin</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span data-component-id="badge-status-available" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant">
+                            <span class="w-1.5 h-1.5 rounded-full bg-light-outline" aria-hidden="true"></span>
+                            <span class="font-label text-label-md" data-design-text-token="label-md">Awaiting Client</span>
+                          </span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums">
+                          <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Dec 08, 2026</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                          <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">5d ago</span>
+                        </td>
+                        <td class="px-gutter-sm py-gutter-sm text-right">
+                          <button type="button" aria-label="Actions for TSK-101" class="row-menu-btn inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                          </button>
+                        </td>
+                      </tr>
+
+                      <!-- Unassigned Available -->
+                      <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <div class="flex flex-col">
+                            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Urban Health Initiative</span>
+                            <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-109</span>
+                          </div>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Budget Restructuring</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span class="font-body text-body-md text-light-on-surface-variant italic" data-design-text-token="body-md">Unassigned</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                          <span data-component-id="badge-status-available" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant">
+                            <span class="w-1.5 h-1.5 rounded-full bg-light-outline" aria-hidden="true"></span>
+                            <span class="font-label text-label-md" data-design-text-token="label-md">Available</span>
+                          </span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums">
+                          <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Dec 14, 2026</span>
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                          <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">3h ago</span>
+                        </td>
+                        <td class="px-gutter-sm py-gutter-sm text-right">
+                          <button type="button" aria-label="Actions for TSK-109" class="row-menu-btn inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- 3. Employee Workload -->
+            <section aria-labelledby="workload-heading" class="space-y-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div>
+                  <h2 id="workload-heading" class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Employee Workload</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    Click an employee to inspect active assignments and work history.
+                  </p>
+                </div>
+                <a href="../admin-employees/AdminEmployees.html" class="font-label text-label-md text-light-primary hover:underline shrink-0" data-design-text-token="label-md">All employees</a>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md overflow-x-auto bg-light-surface">
+                <table class="w-full border-collapse text-left">
+                  <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                    <tr>
+                      <th scope="col" class="min-w-[180px] px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                        <span data-design-text-token="label-md">Employee</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap text-right">
+                        <span data-design-text-token="label-md">Active</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap text-right hidden sm:table-cell">
+                        <span data-design-text-token="label-md">Worked On</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap text-right">
+                        <span data-design-text-token="label-md">Completed</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap text-right">
+                        <span data-design-text-token="label-md">Overdue</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant whitespace-nowrap hidden md:table-cell">
+                        <span data-design-text-token="label-md">Last Activity</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant">
+                    <tr class="hover:bg-light-surface-container-low cursor-pointer transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                          <div class="flex items-center gap-gutter-xs">
+                            <span class="w-6 h-6 rounded-full bg-light-surface-container text-light-on-surface-variant flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">SO</span>
+                            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Samuel Osei</span>
+                          </div>
+                          <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">High</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">6</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums hidden sm:table-cell">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">9</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">4</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-label text-label-lg text-light-error" data-design-text-token="label-lg">1</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                        <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">45m ago</span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low cursor-pointer transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <div class="flex items-center gap-gutter-xs">
+                          <span class="w-6 h-6 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">ML</span>
+                          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Maya Lin</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">3</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums hidden sm:table-cell">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">7</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">5</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-outline" data-design-text-token="body-md">0</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                        <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">2h ago</span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low cursor-pointer transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <div class="flex items-center gap-gutter-xs">
+                          <span class="w-6 h-6 rounded-full bg-light-surface-container text-light-on-surface-variant flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">PN</span>
+                          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Priya Nair</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">2</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums hidden sm:table-cell">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">6</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">3</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-outline" data-design-text-token="body-md">0</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                        <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">1d ago</span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low cursor-pointer transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                          <div class="flex items-center gap-gutter-xs">
+                            <span class="w-6 h-6 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">ER</span>
+                            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Elena Rostova</span>
+                          </div>
+                          <span class="px-1.5 py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Admin</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">1</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums hidden sm:table-cell">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">4</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">3</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-outline" data-design-text-token="body-md">0</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                        <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">1h ago</span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low cursor-pointer transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <div class="flex items-center gap-gutter-xs">
+                          <span class="w-6 h-6 rounded-full bg-light-surface-container text-light-on-surface-variant flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">DK</span>
+                          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Daniel Kim</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">4</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums hidden sm:table-cell">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">6</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">2</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap text-right tabular-nums">
+                        <span class="font-body text-body-md text-light-outline" data-design-text-token="body-md">0</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap tabular-nums hidden md:table-cell">
+                        <span class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">2d ago</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+          </div>
+
+          <!-- Right Column: 5. Recent Activity + 6. Task Overview -->
+          <div class="space-y-gutter-xl">
+
+            <!-- 5. Recent Activity -->
+            <section aria-labelledby="activity-feed-heading" class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg space-y-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-sm">
+                <h2 id="activity-feed-heading" class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Recent Activity</h2>
+                <span class="font-label text-label-sm text-light-outline" data-design-text-token="label-sm">Chronological</span>
+              </div>
+
+              <ol class="relative border-l border-light-outline-variant ml-2 space-y-gutter-md">
+                <li class="pl-gutter-md relative">
+                  <span class="w-2 h-2 rounded-full bg-warning absolute -left-[4.5px] top-1.5 ring-4 ring-light-surface" aria-hidden="true"></span>
+                  <div class="flex items-baseline justify-between gap-gutter-xs">
+                    <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-104</span>
+                    <span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">45m ago</span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface mt-0.5 text-pretty" data-design-text-token="body-md">
+                    Samuel Osei released task with handover note.
+                  </p>
+                </li>
+
+                <li class="pl-gutter-md relative">
+                  <span class="w-2 h-2 rounded-full bg-info absolute -left-[4.5px] top-1.5 ring-4 ring-light-surface" aria-hidden="true"></span>
+                  <div class="flex items-baseline justify-between gap-gutter-xs">
+                    <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-101</span>
+                    <span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">2h ago</span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface mt-0.5 text-pretty" data-design-text-token="body-md">
+                    Maya Lin logged progress update on audit receipts.
+                  </p>
+                </li>
+
+                <li class="pl-gutter-md relative">
+                  <span class="w-2 h-2 rounded-full bg-light-primary absolute -left-[4.5px] top-1.5 ring-4 ring-light-surface" aria-hidden="true"></span>
+                  <div class="flex items-baseline justify-between gap-gutter-xs">
+                    <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-105</span>
+                    <span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">4h ago</span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface mt-0.5 text-pretty" data-design-text-token="body-md">
+                    Priya Nair picked up task from Open Pool.
+                  </p>
+                </li>
+
+                <li class="pl-gutter-md relative">
+                  <span class="w-2 h-2 rounded-full bg-light-outline absolute -left-[4.5px] top-1.5 ring-4 ring-light-surface" aria-hidden="true"></span>
+                  <div class="flex items-baseline justify-between gap-gutter-xs">
+                    <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-107</span>
+                    <span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">Yesterday</span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface mt-0.5 text-pretty" data-design-text-token="body-md">
+                    Maya Lin changed status to In Progress.
+                  </p>
+                </li>
+
+                <li class="pl-gutter-md relative">
+                  <span class="w-2 h-2 rounded-full bg-success absolute -left-[4.5px] top-1.5 ring-4 ring-light-surface" aria-hidden="true"></span>
+                  <div class="flex items-baseline justify-between gap-gutter-xs">
+                    <span class="font-mono text-mono-sm text-light-outline" data-design-text-token="mono-sm">TSK-094</span>
+                    <span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">2d ago</span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface mt-0.5 text-pretty" data-design-text-token="body-md">
+                    Daniel Kim completed Legal Risk Memo.
+                  </p>
+                </li>
+              </ol>
+            </section>
+
+            <!-- 6. Task Overview: Compact Horizontal Bar Chart by Work Status -->
+            <section aria-labelledby="overview-chart-heading" class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg space-y-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-sm">
+                <h2 id="overview-chart-heading" class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Task Overview</h2>
+                <span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">32 total</span>
+              </div>
+
+              <div class="space-y-gutter-md">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Completed</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">14</span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-light-surface-container overflow-hidden">
+                    <div class="h-full rounded-full bg-success w-[44%]"></div>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">In Progress</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">9</span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-light-surface-container overflow-hidden">
+                    <div class="h-full rounded-full bg-info w-[28%]"></div>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Awaiting Response</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">4</span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-light-surface-container overflow-hidden">
+                    <div class="h-full rounded-full bg-light-outline w-[13%]"></div>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Unassigned / Released</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">3</span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-light-surface-container overflow-hidden">
+                    <div class="h-full rounded-full bg-warning w-[9%]"></div>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Overdue</span>
+                    <span class="font-body text-body-sm text-light-error tabular-nums" data-design-text-token="body-sm">1</span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-light-surface-container overflow-hidden">
+                    <div class="h-full rounded-full bg-light-error w-[4%]"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Shared Floating Three-Dot Row Action Menu -->
+  <!-- COMPONENT: dropdown-menu-with-icon -->
+  <div id="floating-row-menu" data-component-id="dropdown-menu-with-icon" data-component-type="dropdown-menu" data-component-variant="with-icon" hidden class="fixed z-40 w-48 rounded-md bg-light-surface border border-light-outline-variant shadow-md py-1">
+    <ul role="menu">
+      <li role="menuitem" class="flex items-center gap-gutter-sm px-gutter-md py-1.5 text-light-on-surface hover:bg-light-surface-container-low cursor-pointer">
+        <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">person_add</span>
+        <span class="font-body text-body-md" data-design-text-token="body-md">Assign Owner</span>
+      </li>
+      <li role="menuitem" class="flex items-center gap-gutter-sm px-gutter-md py-1.5 text-light-on-surface hover:bg-light-surface-container-low cursor-pointer">
+        <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">swap_horiz</span>
+        <span class="font-body text-body-md" data-design-text-token="body-md">Reassign Owner</span>
+      </li>
+      <li role="menuitem" class="flex items-center gap-gutter-sm px-gutter-md py-1.5 text-light-on-surface hover:bg-light-surface-container-low cursor-pointer">
+        <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">check_circle</span>
+        <span class="font-body text-body-md" data-design-text-token="body-md">Update Status</span>
+      </li>
+    </ul>
+  </div>
+
+  <script>
+    (function () {
+      const mobileNavToggle = document.getElementById('mobile-nav-toggle');
+      const sidebar = document.getElementById('app-sidebar');
+      const floatingMenu = document.getElementById('floating-row-menu');
+
+      if (mobileNavToggle && sidebar) {
+        mobileNavToggle.addEventListener('click', function () {
+          const isHidden = sidebar.classList.contains('hidden');
+          sidebar.classList.toggle('hidden', !isHidden);
+          sidebar.classList.toggle('fixed', isHidden);
+          sidebar.classList.toggle('inset-y-0', isHidden);
+          sidebar.classList.toggle('left-0', isHidden);
+          sidebar.classList.toggle('z-30', isHidden);
+          sidebar.classList.toggle('w-60', isHidden);
+          mobileNavToggle.setAttribute('aria-expanded', String(isHidden));
+        });
+      }
+
+      document.querySelectorAll('.row-menu-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const rect = btn.getBoundingClientRect();
+          floatingMenu.style.top = (rect.bottom + 4) + 'px';
+          floatingMenu.style.left = Math.max(8, rect.right - 192) + 'px';
+          floatingMenu.hidden = !floatingMenu.hidden;
+        });
+      });
+
+      document.addEventListener('click', function () {
+        if (floatingMenu) floatingMenu.hidden = true;
+      });
+    })();
+  </script>
+
+
+  <div id="mobile-sidebar-backdrop" class="hidden fixed inset-0 z-20 bg-light-scrim/40 lg:hidden" aria-hidden="true"></div>
+  <script>
+    (function () {
+      var btn = document.getElementById('mobile-nav-toggle');
+      var sidebar = document.getElementById('app-sidebar');
+      var backdrop = document.getElementById('mobile-sidebar-backdrop');
+      if (!btn || !sidebar || !backdrop) return;
+      function closeSidebar() {
+        sidebar.classList.add('hidden');
+        sidebar.classList.remove('flex', 'fixed', 'inset-y-0', 'left-0', 'z-30', 'w-60');
+        backdrop.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+      function openSidebar() {
+        sidebar.classList.remove('hidden');
+        sidebar.classList.add('flex', 'fixed', 'inset-y-0', 'left-0', 'z-30', 'w-60');
+        backdrop.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+      }
+      btn.addEventListener('click', function (e) {
+        e.stopImmediatePropagation();
+        if (sidebar.classList.contains('hidden')) openSidebar();
+        else closeSidebar();
+      });
+      backdrop.addEventListener('click', closeSidebar);
+    })();
+  </script>
+
+
+
+</body></html>

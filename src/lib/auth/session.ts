@@ -1,0 +1,198 @@
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { Types } from 'mongoose';
+import { connectDB } from '@/lib/db';
+import { User, IUser, UserSession, WorkspaceSettings, UserRole } from '@/models';
+import { generateOpaqueToken, hashToken, parseDeviceLabel } from './tokens';
+
+export const SESSION_COOKIE_NAME = 'ngo_session';
+
+export interface AuthUserDTO {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  title: string;
+  role: UserRole;
+  mustChangePassword: boolean;
+}
+
+export interface SessionContext {
+  user: AuthUserDTO;
+  sessionId: string;
+}
+
+export type SessionLookupResult =
+  | { status: 'authenticated'; context: SessionContext }
+  | { status: 'unauthenticated'; reason: 'missing' | 'expired' | 'revoked' | 'deactivated' };
+
+function toAuthUserDTO(u: IUser): AuthUserDTO {
+  return {
+    id: String(u._id),
+    name: u.name,
+    email: u.email,
+    phone: u.phone || '',
+    title: u.title,
+    role: u.role,
+    mustChangePassword: u.mustChangePassword,
+  };
+}
+
+export async function createUserSession(
+  userId: string | Types.ObjectId,
+  options: { rememberMe?: boolean } = {}
+): Promise<{ rawToken: string; expiresAt: Date; sessionId: string }> {
+  await connectDB();
+  const settings = await WorkspaceSettings.findOne({ key: 'default' }).lean();
+  const timeoutMinutes = settings?.sessionTimeoutMinutes ?? 60;
+
+  const now = new Date();
+  const ttlMs = options.rememberMe
+    ? 7 * 24 * 60 * 60 * 1000
+    : timeoutMinutes * 60 * 1000;
+  const expiresAt = new Date(now.getTime() + ttlMs);
+
+  const hdrs = await headers();
+  const userAgent = hdrs.get('user-agent') || 'Unknown browser';
+  const forwarded = hdrs.get('x-forwarded-for');
+  const ipAddress = forwarded ? forwarded.split(',')[0].trim() : '127.0.0.1';
+
+  const rawToken = generateOpaqueToken(32);
+  const tokenHash = hashToken(rawToken);
+
+  const session = await UserSession.create({
+    userId,
+    tokenHash,
+    userAgent,
+    ipAddress,
+    deviceLabel: parseDeviceLabel(userAgent),
+    rememberMe: Boolean(options.rememberMe),
+    expiresAt,
+    lastSeenAt: now,
+  });
+
+  return { rawToken, expiresAt, sessionId: String(session._id) };
+}
+
+export async function setSessionCookie(rawToken: string, expiresAt: Date): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    expires: expiresAt,
+  });
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(SESSION_COOKIE_NAME);
+}
+
+export async function lookupSession(): Promise<SessionLookupResult> {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!rawToken) {
+    return { status: 'unauthenticated', reason: 'missing' };
+  }
+
+  await connectDB();
+  const tokenHash = hashToken(rawToken);
+  const session = await UserSession.findOne({ tokenHash });
+  if (!session) {
+    return { status: 'unauthenticated', reason: 'missing' };
+  }
+
+  if (session.revokedAt) {
+    return { status: 'unauthenticated', reason: 'revoked' };
+  }
+
+  const now = new Date();
+  if (session.expiresAt.getTime() <= now.getTime()) {
+    return { status: 'unauthenticated', reason: 'expired' };
+  }
+
+  if (!session.rememberMe) {
+    const settings = await WorkspaceSettings.findOne({ key: 'default' }).lean();
+    const inactivityMs = (settings?.sessionTimeoutMinutes ?? 60) * 60 * 1000;
+    if (now.getTime() - session.lastSeenAt.getTime() > inactivityMs) {
+      session.revokedAt = now;
+      await session.save();
+      return { status: 'unauthenticated', reason: 'expired' };
+    }
+  }
+
+  const user = await User.findById(session.userId);
+  if (!user || user.status !== 'ACTIVE') {
+    session.revokedAt = now;
+    await session.save();
+    return { status: 'unauthenticated', reason: 'deactivated' };
+  }
+
+  // Throttle session & user activity writes to once per 60 seconds
+  if (now.getTime() - session.lastSeenAt.getTime() > 60_000) {
+    session.lastSeenAt = now;
+    await Promise.all([
+      session.save(),
+      User.updateOne({ _id: user._id }, { $set: { lastActivityAt: now } }),
+    ]);
+  }
+
+  return {
+    status: 'authenticated',
+    context: {
+      user: toAuthUserDTO(user),
+      sessionId: String(session._id),
+    },
+  };
+}
+
+export async function getCurrentSession(): Promise<SessionContext | null> {
+  const res = await lookupSession();
+  return res.status === 'authenticated' ? res.context : null;
+}
+
+/**
+ * Server Component / Page guard with automatic redirects for unauthenticated,
+ * forced password change, or insufficient role permissions.
+ */
+export async function requirePageAuth(options?: {
+  role?: UserRole;
+  allowMustChangePassword?: boolean;
+}): Promise<SessionContext> {
+  const res = await lookupSession();
+  if (res.status !== 'authenticated') {
+    if (res.reason === 'expired') {
+      redirect('/session-expired');
+    }
+    if (res.reason === 'deactivated') {
+      redirect('/login?state=deactivated');
+    }
+    redirect('/login');
+  }
+
+  const { context } = res;
+  if (context.user.mustChangePassword && !options?.allowMustChangePassword) {
+    redirect('/change-password');
+  }
+
+  if (options?.role && context.user.role !== options.role) {
+    redirect('/forbidden');
+  }
+
+  return context;
+}
+
+export async function revokeCurrentSession(): Promise<void> {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (rawToken) {
+    await connectDB();
+    await UserSession.updateOne(
+      { tokenHash: hashToken(rawToken), revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+  }
+  await clearSessionCookie();
+}

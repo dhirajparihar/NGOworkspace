@@ -1,0 +1,101 @@
+import { notFound } from 'next/navigation';
+import { Types } from 'mongoose';
+import { requirePageAuth } from '@/lib/auth/session';
+import { getShellCounts } from '@/lib/services/shell-counts';
+import { connectDB } from '@/lib/db';
+import { DocumentFile, Task, TaskActivity, User, WorkspaceSettings } from '@/models';
+import { AppShell } from '@/components/layout/AppShell';
+import { TaskDetailsView } from '@/components/tasks/TaskDetailsView';
+
+export default async function TaskDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { user } = await requirePageAuth();
+  const { id } = await params;
+  if (!Types.ObjectId.isValid(id)) notFound();
+  await connectDB();
+
+  const task = await Task.findById(id)
+    .populate('clientId', 'name')
+    .populate('serviceCategoryId', 'name')
+    .populate('currentOwnerId', 'name')
+    .populate('createdById', 'name')
+    .populate('lastUpdatedById', 'name')
+    .lean();
+
+  if (!task) notFound();
+
+  const [counts, activities, documents, teammates, settings] = await Promise.all([
+    getShellCounts(user),
+    TaskActivity.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+    DocumentFile.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+    User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
+    WorkspaceSettings.findOne({ key: 'default' }).lean(),
+  ]);
+
+  return (
+    <AppShell user={user} {...counts}>
+      <TaskDetailsView
+        initialTask={{
+          id: String(task._id),
+          code: task.code,
+          title: task.title,
+          description: task.description,
+          clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
+          clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',
+          serviceName:
+            (task.serviceCategoryId as unknown as { name?: string })?.name || 'General',
+          ownerId: task.currentOwnerId
+            ? String((task.currentOwnerId as unknown as { _id?: unknown })?._id || task.currentOwnerId)
+            : null,
+          ownerName: (task.currentOwnerId as unknown as { name?: string } | null)?.name || null,
+          createdByName: (task.createdById as unknown as { name?: string })?.name || 'Unknown',
+          lastUpdatedByName:
+            (task.lastUpdatedById as unknown as { name?: string })?.name || 'Unknown',
+          status: task.status,
+          priority: task.priority,
+          progressPercent: task.progressPercent,
+          dueDate: task.dueDate.toISOString(),
+          createdAt: task.createdAt.toISOString(),
+          lastUpdatedAt: task.lastUpdatedAt.toISOString(),
+          latestProgressNote: task.latestProgressNote || '',
+          latestHandoverNote: task.latestHandoverNote
+            ? {
+                authorName: task.latestHandoverNote.authorName,
+                note: task.latestHandoverNote.note,
+                releasedAt: task.latestHandoverNote.releasedAt.toISOString(),
+              }
+            : null,
+          checklist: task.checklist.map((c) => ({
+            id: String(c._id),
+            label: c.label,
+            sortOrder: c.sortOrder,
+            isVerified: c.isVerified,
+            verifiedByName: c.verifiedByName || null,
+          })),
+        }}
+        initialActivities={activities.map((a) => ({
+          id: String(a._id),
+          actorName: a.actorName,
+          actorRoleSnapshot: a.actorRoleSnapshot,
+          actionType: a.actionType,
+          note: a.note,
+          createdAt: a.createdAt.toISOString(),
+        }))}
+        initialDocuments={documents.map((d) => ({
+          id: String(d._id),
+          fileName: d.fileName,
+          uploadedByLabel: d.uploadedByLabel,
+          uploadedViaPortal: d.uploadedViaPortal,
+          createdAt: d.createdAt.toISOString(),
+        }))}
+        teammates={teammates.map((t) => ({ id: String(t._id), name: t.name }))}
+        currentUser={{ id: user.id, name: user.name, role: user.role }}
+        requireHandoverNote={settings?.requireHandoverNote ?? true}
+        allowEmployeeTransfer={settings?.allowEmployeeTransfer ?? true}
+      />
+    </AppShell>
+  );
+}

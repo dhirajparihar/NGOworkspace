@@ -1,0 +1,312 @@
+import Link from 'next/link';
+import { ArrowRight, ListChecks, Plus } from 'lucide-react';
+import { requirePageAuth } from '@/lib/auth/session';
+import { getShellCounts } from '@/lib/services/shell-counts';
+import { connectDB } from '@/lib/db';
+import { Task, TaskActivity } from '@/models';
+import { AppShell } from '@/components/layout/AppShell';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
+import { EmployeePoolCards } from '@/components/tasks/EmployeePoolCards';
+import { formatDate, formatRelativeTime } from '@/lib/utils';
+
+export default async function EmployeeWorkspacePage() {
+  const { user } = await requirePageAuth();
+  await connectDB();
+
+  const [counts, myTasks, poolTasks, totalPoolCount, completedByMe, recentActivities] =
+    await Promise.all([
+      getShellCounts(user),
+      Task.find({
+        currentOwnerId: user.id,
+        status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+      })
+        .populate('clientId', 'name')
+        .populate('serviceCategoryId', 'name')
+        .sort({ dueDate: 1 })
+        .lean(),
+      Task.find({
+        currentOwnerId: null,
+        status: { $in: ['AVAILABLE', 'RELEASED'] },
+      })
+        .populate('clientId', 'name')
+        .populate('serviceCategoryId', 'name')
+        .sort({ dueDate: 1 })
+        .limit(6)
+        .lean(),
+      Task.countDocuments({
+        currentOwnerId: null,
+        status: { $in: ['AVAILABLE', 'RELEASED'] },
+      }),
+      Task.countDocuments({ currentOwnerId: user.id, status: 'COMPLETED' }),
+      TaskActivity.find({ actorId: user.id })
+        .populate('taskId', 'code')
+        .sort({ createdAt: -1 })
+        .limit(8)
+        .lean(),
+    ]);
+
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const endOfDay = startOfDay + 86400_000;
+  const dueTodayCount = myTasks.filter((t) => {
+    const ms = new Date(t.dueDate).getTime();
+    return ms >= startOfDay && ms < endOfDay;
+  }).length;
+
+  return (
+    <AppShell user={user} {...counts}>
+      <PageHeader
+        title="My Workspace"
+        subtitle="Manage your tasks and daily work."
+        actions={
+          <>
+            <Link
+              href="/workspace/tasks?scope=pool"
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
+            >
+              <ListChecks className="w-4 h-4 text-on-surface-variant" />
+              <span>Browse Available Tasks</span>
+            </Link>
+            <Link
+              href="/tasks/new"
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Task</span>
+            </Link>
+          </>
+        }
+      />
+
+      <main className="flex-1 p-gutter-lg lg:p-gutter-xl space-y-gutter-xl overflow-y-auto">
+        {/* 4 Clickable KPI Cards */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+          <Link
+            href="/workspace/tasks?scope=mine"
+            className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                My Active Tasks
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
+            </div>
+            <p className="mt-gutter-sm font-headline text-headline-lg text-on-surface tabular-nums">
+              {myTasks.length}
+            </p>
+          </Link>
+
+          <Link
+            href="/workspace/tasks?scope=pool"
+            className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Available Tasks
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
+            </div>
+            <p className="mt-gutter-sm font-headline text-headline-lg text-warning tabular-nums">
+              {totalPoolCount}
+            </p>
+          </Link>
+
+          <Link
+            href="/workspace/tasks?scope=due-today"
+            className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-label text-label-sm text-on-surface-variant">Due Today</span>
+              <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
+            </div>
+            <p className="mt-gutter-sm font-headline text-headline-lg text-error tabular-nums">
+              {dueTodayCount}
+            </p>
+          </Link>
+
+          <Link
+            href="/workspace/history"
+            className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Completed by Me
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
+            </div>
+            <p className="mt-gutter-sm font-headline text-headline-lg text-success tabular-nums">
+              {completedByMe}
+            </p>
+          </Link>
+        </section>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-xl items-start">
+          <div className="xl:col-span-2 space-y-gutter-xl">
+            {/* My Tasks Table */}
+            <section className="space-y-gutter-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="font-headline text-headline-sm text-on-surface">My Tasks</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Active deliverables currently assigned to you.
+                  </p>
+                </div>
+                <Link
+                  href="/workspace/tasks?scope=mine"
+                  className="font-label text-label-md text-primary hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+
+              <div className="border border-outline-variant rounded-md overflow-x-auto bg-surface">
+                {myTasks.length === 0 ? (
+                  <div className="p-gutter-lg font-body text-body-md text-on-surface-variant">
+                    No active tasks assigned to you. Pick one from the Open Pool below!
+                  </div>
+                ) : (
+                  <table className="w-full border-collapse text-left">
+                    <thead className="bg-surface-container-low border-b border-outline-variant">
+                      <tr>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          NGO / Client
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Service Type
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Status
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant hidden md:table-cell">
+                          Priority
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Due Date
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {myTasks.slice(0, 6).map((t) => (
+                        <tr key={String(t._id)} className="hover:bg-surface-container-low">
+                          <td className="px-gutter-md py-gutter-sm">
+                            <Link href={`/tasks/${t._id}`} className="block">
+                              <span className="font-label text-label-lg text-on-surface block">
+                                {(t.clientId as unknown as { name?: string })?.name}
+                              </span>
+                              <span className="font-mono text-mono-sm text-outline">
+                                {t.code} · {t.title}
+                              </span>
+                            </Link>
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
+                            {(t.serviceCategoryId as unknown as { name?: string })?.name}
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm">
+                            <StatusBadge
+                              status={t.status}
+                              isOverdue={new Date(t.dueDate).getTime() < now.getTime()}
+                            />
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm hidden md:table-cell">
+                            <PriorityIndicator priority={t.priority} />
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">
+                            {formatDate(t.dueDate)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </section>
+
+            {/* Available Tasks Pool */}
+            <section className="space-y-gutter-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="font-headline text-headline-sm text-on-surface">
+                    Available Tasks
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Unassigned and handed-over tasks ready for pickup.
+                  </p>
+                </div>
+                <Link
+                  href="/workspace/tasks?scope=pool"
+                  className="font-label text-label-md text-primary hover:underline"
+                >
+                  Open pool
+                </Link>
+              </div>
+
+              <EmployeePoolCards
+                items={poolTasks.map((t) => ({
+                  id: String(t._id),
+                  code: t.code,
+                  title: t.title,
+                  clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
+                  serviceName:
+                    (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
+                  progressPercent: t.progressPercent,
+                  dueDate: t.dueDate.toISOString(),
+                  handoverNote: t.latestHandoverNote
+                    ? {
+                        authorName: t.latestHandoverNote.authorName,
+                        note: t.latestHandoverNote.note,
+                      }
+                    : null,
+                }))}
+              />
+            </section>
+          </div>
+
+          {/* Right Column: Recent Activity */}
+          <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-sm text-on-surface">Recent Activity</h2>
+              <Link
+                href="/workspace/history"
+                className="font-label text-label-md text-primary hover:underline"
+              >
+                Full history
+              </Link>
+            </div>
+            {recentActivities.length === 0 ? (
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Your recent updates will appear here.
+              </p>
+            ) : (
+              <ol className="space-y-gutter-md border-l border-outline-variant ml-2 pl-gutter-md">
+                {recentActivities.map((a) => {
+                  const t = a.taskId as unknown as { _id?: unknown; code?: string } | null;
+                  return (
+                    <li key={String(a._id)} className="text-body-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        {t?.code ? (
+                          <Link
+                            href={`/tasks/${t._id}`}
+                            className="font-mono text-mono-sm text-primary hover:underline"
+                          >
+                            {t.code}
+                          </Link>
+                        ) : (
+                          <span className="font-label text-label-sm text-on-surface">Update</span>
+                        )}
+                        <span className="text-outline tabular-nums">
+                          {formatRelativeTime(a.createdAt)}
+                        </span>
+                      </div>
+                      <p className="text-on-surface-variant mt-0.5">{a.note}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        </div>
+      </main>
+    </AppShell>
+  );
+}

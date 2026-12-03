@@ -1,0 +1,355 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forgot Password — NGO Workspace</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#4338CA',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E0E7FF',
+        'light-on-primary-container': '#312E81',
+        'light-secondary': '#4B5563',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F3F4F6',
+        'light-on-secondary-container': '#1F2937',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#B91C1C',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F9FAFB',
+        'light-on-background': '#111827',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E5E7EB',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F9FAFB',
+        'light-surface-container': '#F3F4F6',
+        'light-surface-container-high': '#E5E7EB',
+        'light-surface-container-highest': '#D1D5DB',
+        'light-on-surface': '#111827',
+        'light-surface-variant': '#F3F4F6',
+        'light-on-surface-variant': '#4B5563',
+        'light-outline': '#6B7280',
+        'light-outline-variant': '#E5E7EB',
+        'light-inverse-surface': '#1F2937',
+        'light-inverse-on-surface': '#F9FAFB',
+        'light-inverse-primary': '#A5B4FC',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#3730A3',
+        'dark-on-primary-container': '#E0E7FF',
+        'dark-secondary': '#9CA3AF',
+        'dark-on-secondary': '#111827',
+        'dark-secondary-container': '#374151',
+        'dark-on-secondary-container': '#F3F4F6',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#042F2E',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F1117',
+        'dark-on-background': '#F3F4F6',
+        'dark-surface': '#161922',
+        'dark-surface-dim': '#0F1117',
+        'dark-surface-bright': '#262B38',
+        'dark-surface-container-lowest': '#0B0D13',
+        'dark-surface-container-low': '#161922',
+        'dark-surface-container': '#1E222D',
+        'dark-surface-container-high': '#272C3A',
+        'dark-surface-container-highest': '#323848',
+        'dark-on-surface': '#F3F4F6',
+        'dark-surface-variant': '#1E222D',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3444',
+        'dark-inverse-surface': '#F3F4F6',
+        'dark-inverse-on-surface': '#111827',
+        'dark-inverse-primary': '#4338CA',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col justify-between bg-light-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Main Centered Auth Container -->
+    <main class="flex-1 flex flex-col items-center justify-center px-gutter-lg py-section">
+      <div class="w-full max-w-[420px] flex flex-col gap-gutter-xl">
+
+        <!-- Forgot Password Card -->
+        <section aria-labelledby="forgot-password-heading" class="w-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-xl sm:p-section flex flex-col gap-gutter-xl">
+          <!-- Brand Header -->
+          <div class="flex flex-col gap-gutter-lg">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-8 h-8 rounded bg-light-primary flex items-center justify-center text-light-on-primary shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">layers</span>
+              </div>
+              <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">NGO Workspace</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <h1 id="forgot-password-heading" class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">Forgot Password</h1>
+              <p id="forgot-subtitle" class="font-body text-body-lg text-light-on-surface-variant text-pretty" data-design-text-token="body-lg">
+                Enter your registered email address and we will send you a password reset link.
+              </p>
+            </div>
+          </div>
+
+          <!-- Expired Reset Link Banner (Hidden in Default State) -->
+          <div id="expired-banner" role="alert" class="hidden rounded p-gutter-md border border-warning bg-warning-container text-on-warning-container flex items-start gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">link_off</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <p class="font-label text-label-lg" data-design-text-token="label-lg">Password reset link expired</p>
+              <p class="font-body text-body-sm" data-design-text-token="body-sm">Your previous reset link has expired. Enter your email below to request a new one.</p>
+            </div>
+          </div>
+
+          <!-- Privacy-Preserving Confirmation State (Hidden in Default State) -->
+          <div id="confirmation-panel" class="hidden flex flex-col gap-gutter-lg" role="status" aria-live="polite">
+            <div class="rounded p-gutter-md border border-info bg-info-container text-on-info-container flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">mark_email_read</span>
+              <div class="flex flex-col gap-gutter-xs">
+                <p class="font-label text-label-lg" data-design-text-token="label-lg">Check your inbox</p>
+                <p class="font-body text-body-sm" data-design-text-token="body-sm">
+                  If an account is associated with that email address, you will receive a password reset link shortly.
+                </p>
+              </div>
+            </div>
+
+            <a href="../login/Login.html" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Back to Login</span>
+            </a>
+
+            <button type="button" id="resend-reset-btn" class="inline-flex items-center justify-center gap-gutter-xs font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm" data-design-text-token="label-md">
+              Try a different email address
+            </button>
+          </div>
+
+          <!-- Recovery Form -->
+          <form id="forgot-form" class="flex flex-col gap-gutter-lg" novalidate>
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="reset-email" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">
+                Registered Email
+              </label>
+              <input id="reset-email" name="email" type="email" autocomplete="email" required placeholder="name@organization.org" class="w-full px-gutter-md py-gutter-sm rounded bg-light-surface text-light-on-surface placeholder:text-light-outline border border-light-outline-variant font-body text-body-lg focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+              <p id="email-error" class="hidden font-body text-body-sm text-light-error" data-design-text-token="body-sm">
+                Please enter a valid email address.
+              </p>
+            </div>
+
+            <!-- Primary Action: Send Reset Link -->
+            <!-- COMPONENT: button-primary -->
+            <button id="send-reset-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+              <span id="send-spinner" class="hidden material-symbols-outlined text-[16px] animate-spin" aria-hidden="true">progress_activity</span>
+              <span id="send-label" class="font-label text-label-lg" data-design-text-token="label-lg">Send Reset Link</span>
+            </button>
+
+            <div class="flex items-center justify-center pt-gutter-xs">
+              <a href="../login/Login.html" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-light-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm" data-design-text-token="label-lg">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                <span>Back to Login</span>
+              </a>
+            </div>
+          </form>
+        </section>
+
+        <!-- Subtle Copyright Footer -->
+        <footer class="flex flex-col items-center gap-gutter-sm text-center">
+          <p class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">
+            © 2026 NGO Workspace. All rights reserved.
+          </p>
+        </footer>
+
+      </div>
+    </main>
+
+    <!-- Discreet Interactive State Preview Bar -->
+    <aside aria-label="Password recovery state preview" class="border-t border-light-outline-variant bg-light-surface px-gutter-lg py-gutter-sm">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-gutter-xs">
+        <span class="font-label text-label-sm text-light-outline mr-gutter-xs" data-design-text-token="label-sm">Preview state:</span>
+        <button type="button" data-state="default" class="state-pill px-gutter-sm py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Default</button>
+        <button type="button" data-state="expired" class="state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Reset Link Expired</button>
+        <button type="button" data-state="loading" class="state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Sending</button>
+        <button type="button" data-state="sent" class="state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Confirmation Sent</button>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('forgot-form');
+      var emailInput = document.getElementById('reset-email');
+      var emailError = document.getElementById('email-error');
+      var expiredBanner = document.getElementById('expired-banner');
+      var confirmationPanel = document.getElementById('confirmation-panel');
+      var resendBtn = document.getElementById('resend-reset-btn');
+      var sendBtn = document.getElementById('send-reset-btn');
+      var sendSpinner = document.getElementById('send-spinner');
+      var sendLabel = document.getElementById('send-label');
+      var statePills = document.querySelectorAll('.state-pill');
+
+      function setLoading(isLoading) {
+        sendBtn.disabled = isLoading;
+        emailInput.disabled = isLoading;
+        if (isLoading) {
+          sendSpinner.classList.remove('hidden');
+          sendLabel.textContent = 'Sending Reset Link...';
+        } else {
+          sendSpinner.classList.add('hidden');
+          sendLabel.textContent = 'Send Reset Link';
+        }
+      }
+
+      function applyState(stateKey) {
+        statePills.forEach(function (pill) {
+          var active = pill.getAttribute('data-state') === stateKey;
+          pill.className = active
+            ? 'state-pill px-gutter-sm py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm transition-colors duration-state-change'
+            : 'state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+        });
+
+        setLoading(false);
+        emailError.classList.add('hidden');
+        expiredBanner.classList.add('hidden');
+        form.classList.remove('hidden');
+        confirmationPanel.classList.add('hidden');
+
+        if (stateKey === 'expired') {
+          expiredBanner.classList.remove('hidden');
+        } else if (stateKey === 'loading') {
+          setLoading(true);
+        } else if (stateKey === 'sent') {
+          form.classList.add('hidden');
+          confirmationPanel.classList.remove('hidden');
+        }
+      }
+
+      statePills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          applyState(pill.getAttribute('data-state'));
+        });
+      });
+
+      resendBtn.addEventListener('click', function () {
+        applyState('default');
+        emailInput.focus();
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var val = emailInput.value.trim();
+        if (!val || val.indexOf('@') === -1) {
+          emailError.classList.remove('hidden');
+          return;
+        }
+        emailError.classList.add('hidden');
+        applyState('loading');
+        setTimeout(function () {
+          applyState('sent');
+        }, 800);
+      });
+    })();
+  </script>
+
+
+</body></html>

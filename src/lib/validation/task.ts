@@ -1,0 +1,63 @@
+import { z } from 'zod';
+import { TASK_PRIORITIES, TASK_STATUSES } from '@/models/constants';
+
+export const createTaskSchema = z.object({
+  title: z.string().trim().min(2, 'Task title is required.'),
+  description: z.string().trim().optional().default(''),
+  clientId: z.string().min(1, 'Please select a client.'),
+  serviceCategoryId: z.string().min(1, 'Please select a service category.'),
+  initialOwnerId: z.string().nullable().optional(),
+  priority: z.enum(TASK_PRIORITIES).optional(),
+  dueDate: z.string().min(1, 'Due date is required.'),
+  checklistSteps: z.array(z.string().trim().min(1)).optional().default([]),
+});
+
+export const updateTaskSchema = z.object({
+  title: z.string().trim().min(2).optional(),
+  description: z.string().trim().optional(),
+  clientId: z.string().optional(),
+  serviceCategoryId: z.string().optional(),
+  priority: z.enum(TASK_PRIORITIES).optional(),
+  dueDate: z.string().optional(),
+  status: z.enum(TASK_STATUSES).optional(),
+  checklistSteps: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        label: z.string().trim().min(1),
+        isVerified: z.boolean().optional(),
+      })
+    )
+    .optional(),
+});
+
+export const releaseTaskSchema = z.object({
+  handoverNote: z.string().trim().optional().default(''),
+});
+
+export const reassignTaskSchema = z.object({
+  ownerId: z.string().nullable(),
+  note: z.string().trim().optional().default(''),
+});
+
+export const progressUpdateSchema = z.object({
+  progressPercent: z.number().int().min(0).max(100),
+  note: z.string().trim().min(1, 'Progress note is required.'),
+});
+
+export const remarkSchema = z.object({
+  note: z.string().trim().min(1, 'Remark text is required.'),
+});
+
+export const toggleChecklistSchema = z.object({
+  itemId: z.string().min(1),
+  isVerified: z.boolean(),
+});
+
+export const bulkTaskActionSchema = z.object({
+  taskIds: z.array(z.string().min(1)).min(1),
+  action: z.enum(['REASSIGN', 'UPDATE_STATUS', 'RELEASE_TO_POOL']),
+  ownerId: z.string().optional(),
+  status: z.enum(TASK_STATUSES).optional(),
+  handoverNote: z.string().trim().optional(),
+});

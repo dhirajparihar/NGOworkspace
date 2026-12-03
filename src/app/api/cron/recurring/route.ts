@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { handleApiError, requireApiAuth } from '@/lib/auth/api-guard';
+import { spawnDueRecurringTasks } from '@/lib/services/recurring-service';
+
+export async function POST(req: NextRequest) {
+  try {
+    const authHeader = req.headers.get('authorization');
+    const cronSecret = process.env.CRON_SECRET;
+
+    if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+      const result = await spawnDueRecurringTasks(new Date());
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    await requireApiAuth({ role: 'ADMIN' });
+    const result = await spawnDueRecurringTasks(new Date());
+    return NextResponse.json({ ok: true, ...result });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

@@ -1,0 +1,471 @@
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
+import { requirePageAuth } from '@/lib/auth/session';
+import { getShellCounts } from '@/lib/services/shell-counts';
+import { connectDB } from '@/lib/db';
+import { Task, TaskActivity, User } from '@/models';
+import { AppShell } from '@/components/layout/AppShell';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusBadge } from '@/components/ui/Badge';
+import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
+
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string }>;
+}) {
+  const { user } = await requirePageAuth({ role: 'ADMIN' });
+  const sp = await searchParams;
+  const range = sp.range === '7d' || sp.range === 'quarter' ? sp.range : '30d';
+  const days = range === '7d' ? 7 : range === 'quarter' ? 90 : 30;
+  const since = new Date(Date.now() - days * 86400_000);
+
+  await connectDB();
+
+  const [counts, allTasks, employees, recentActivities] = await Promise.all([
+    getShellCounts(user),
+    Task.find({ status: { $ne: 'ARCHIVED' } })
+      .populate('clientId', 'name')
+      .populate('serviceCategoryId', 'name')
+      .populate('currentOwnerId', 'name')
+      .sort({ dueDate: 1 })
+      .lean(),
+    User.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
+    TaskActivity.find()
+      .populate('taskId', 'code title')
+      .sort({ createdAt: -1 })
+      .limit(8)
+      .lean(),
+  ]);
+
+  const now = Date.now();
+  const activeTasks = allTasks.filter((t) => t.status !== 'COMPLETED');
+  const unassignedCount = activeTasks.filter(
+    (t) => !t.currentOwnerId || t.status === 'AVAILABLE' || t.status === 'RELEASED'
+  ).length;
+  const inProgressCount = activeTasks.filter((t) => t.status === 'IN_PROGRESS').length;
+  const awaitingCount = activeTasks.filter((t) => t.status === 'AWAITING_CLIENT').length;
+  const completedInRange = allTasks.filter(
+    (t) => t.status === 'COMPLETED' && t.completedAt && t.completedAt >= since
+  ).length;
+  const overdueTasks = activeTasks.filter((t) => new Date(t.dueDate).getTime() < now);
+
+  const myActiveTasks = activeTasks.filter(
+    (t) =>
+      t.currentOwnerId &&
+      String((t.currentOwnerId as unknown as { _id: unknown })._id) === user.id
+  );
+
+  const attentionTasks = activeTasks
+    .filter(
+      (t) =>
+        new Date(t.dueDate).getTime() < now ||
+        t.status === 'RELEASED' ||
+        t.status === 'AVAILABLE' ||
+        t.status === 'AWAITING_CLIENT'
+    )
+    .slice(0, 6);
+
+  const employeeStats = employees.map((emp) => {
+    const idStr = String(emp._id);
+    const ownedActive = activeTasks.filter(
+      (t) =>
+        t.currentOwnerId &&
+        String((t.currentOwnerId as unknown as { _id: unknown })._id) === idStr
+    );
+    const worked = allTasks.filter((t) =>
+      t.contributorIds.some((c) => String(c) === idStr)
+    ).length;
+    const completed = allTasks.filter(
+      (t) =>
+        t.status === 'COMPLETED' &&
+        t.currentOwnerId &&
+        String((t.currentOwnerId as unknown as { _id: unknown })._id) === idStr
+    ).length;
+    const overdue = ownedActive.filter((t) => new Date(t.dueDate).getTime() < now).length;
+    return {
+      id: idStr,
+      name: emp.name,
+      role: emp.role,
+      active: ownedActive.length,
+      worked,
+      completed,
+      overdue,
+      lastActivityAt: emp.lastActivityAt,
+    };
+  });
+
+  const totalOverview = Math.max(1, activeTasks.length + completedInRange);
+  const overviewBars = [
+    { label: 'Completed', count: completedInRange, color: 'bg-success' },
+    { label: 'In Progress', count: inProgressCount, color: 'bg-info' },
+    { label: 'Awaiting Client', count: awaitingCount, color: 'bg-warning' },
+    { label: 'Unassigned / Released', count: unassignedCount, color: 'bg-outline' },
+  ];
+
+  const kpis = [
+    { label: 'Active Tasks', value: activeTasks.length, href: '/admin/tasks', tone: 'text-on-surface' },
+    {
+      label: 'Unassigned Tasks',
+      value: unassignedCount,
+      href: '/admin/tasks?scope=available',
+      tone: 'text-warning',
+    },
+    {
+      label: 'In Progress',
+      value: inProgressCount,
+      href: '/admin/tasks?scope=in-progress',
+      tone: 'text-info',
+    },
+    {
+      label: 'Awaiting Client',
+      value: awaitingCount,
+      href: '/admin/tasks?scope=awaiting-client',
+      tone: 'text-on-surface',
+    },
+    { label: 'Completed Tasks', value: completedInRange, href: '/admin/reports', tone: 'text-success' },
+    {
+      label: 'Overdue Tasks',
+      value: overdueTasks.length,
+      href: '/admin/tasks?scope=overdue',
+      tone: overdueTasks.length > 0 ? 'text-error' : 'text-on-surface-variant',
+    },
+  ];
+
+  return (
+    <AppShell user={user} {...counts}>
+      <PageHeader
+        title="Dashboard"
+        subtitle="Overview of tasks and team workload."
+        actions={
+          <>
+            <div className="flex items-center rounded border border-outline-variant bg-surface p-0.5 font-label text-label-md">
+              {[
+                { k: '7d', label: '7d' },
+                { k: '30d', label: '30d' },
+                { k: 'quarter', label: 'Quarter' },
+              ].map((opt) => (
+                <Link
+                  key={opt.k}
+                  href={`/admin?range=${opt.k}`}
+                  className={cn(
+                    'px-gutter-sm py-1 rounded',
+                    range === opt.k
+                      ? 'bg-primary-container text-on-primary-container'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  )}
+                >
+                  {opt.label}
+                </Link>
+              ))}
+            </div>
+
+            <Link
+              href="/tasks/new"
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Task</span>
+            </Link>
+          </>
+        }
+      />
+
+      <main className="flex-1 p-gutter-lg lg:p-gutter-xl space-y-gutter-xl overflow-y-auto">
+        {/* 6 Clickable KPI Cards */}
+        <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-gutter-md">
+          {kpis.map((k) => (
+            <Link
+              key={k.label}
+              href={k.href}
+              className="rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary transition-colors"
+            >
+              <span className="font-label text-label-sm text-on-surface-variant">{k.label}</span>
+              <p className={cn('mt-gutter-sm font-headline text-headline-lg tabular-nums', k.tone)}>
+                {k.value}
+              </p>
+            </Link>
+          ))}
+        </section>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-xl items-start">
+          {/* Left 2 Columns */}
+          <div className="xl:col-span-2 space-y-gutter-xl">
+            {/* My Active Tasks */}
+            <section className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
+              <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  My Active Tasks ({myActiveTasks.length})
+                </h2>
+                <Link
+                  href="/admin/tasks?scope=mine"
+                  className="font-label text-label-md text-primary hover:underline"
+                >
+                  Open My Tasks
+                </Link>
+              </div>
+              {myActiveTasks.length === 0 ? (
+                <div className="p-gutter-lg font-body text-body-md text-on-surface-variant">
+                  You have no tasks currently assigned to you.
+                </div>
+              ) : (
+                <div className="divide-y divide-outline-variant">
+                  {myActiveTasks.slice(0, 4).map((t) => (
+                    <Link
+                      key={String(t._id)}
+                      href={`/tasks/${t._id}`}
+                      className="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-gutter-sm">
+                          <span className="font-mono text-mono-sm text-outline">{t.code}</span>
+                          <span className="font-label text-label-lg text-on-surface truncate">
+                            {t.title}
+                          </span>
+                        </div>
+                        <p className="font-body text-body-sm text-on-surface-variant">
+                          {(t.clientId as unknown as { name?: string })?.name} ·{' '}
+                          {(t.serviceCategoryId as unknown as { name?: string })?.name}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-gutter-md shrink-0">
+                        <StatusBadge
+                          status={t.status}
+                          isOverdue={new Date(t.dueDate).getTime() < now}
+                        />
+                        <span className="font-body text-body-sm text-outline tabular-nums">
+                          Due {formatDate(t.dueDate)}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Tasks Requiring Attention */}
+            <section className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
+              <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Tasks Requiring Attention
+                </h2>
+                <Link
+                  href="/admin/tasks"
+                  className="font-label text-label-md text-primary hover:underline"
+                >
+                  View all tasks
+                </Link>
+              </div>
+              {attentionTasks.length === 0 ? (
+                <div className="p-gutter-lg font-body text-body-md text-on-surface-variant">
+                  All active deliverables are on track.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead className="bg-surface-container-low border-b border-outline-variant">
+                      <tr>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          NGO / Client
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Service Type
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Owner
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Status
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Due Date
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {attentionTasks.map((t) => (
+                        <tr key={String(t._id)} className="hover:bg-surface-container-low">
+                          <td className="px-gutter-md py-gutter-sm">
+                            <Link href={`/tasks/${t._id}`} className="block">
+                              <span className="font-label text-label-lg text-on-surface block">
+                                {(t.clientId as unknown as { name?: string })?.name}
+                              </span>
+                              <span className="font-mono text-mono-sm text-outline">
+                                {t.code} · {t.title}
+                              </span>
+                            </Link>
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
+                            {(t.serviceCategoryId as unknown as { name?: string })?.name}
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface">
+                            {(t.currentOwnerId as unknown as { name?: string } | null)?.name || (
+                              <span className="text-warning font-label">Open Pool</span>
+                            )}
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm">
+                            <StatusBadge
+                              status={t.status}
+                              isOverdue={new Date(t.dueDate).getTime() < now}
+                            />
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">
+                            {formatDate(t.dueDate)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Employee Workload */}
+            <section className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
+              <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Employee Workload
+                </h2>
+                <Link
+                  href="/admin/employees"
+                  className="font-label text-label-md text-primary hover:underline"
+                >
+                  All employees
+                </Link>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead className="bg-surface-container-low border-b border-outline-variant">
+                    <tr>
+                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                        Employee
+                      </th>
+                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                        Active
+                      </th>
+                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                        Worked On
+                      </th>
+                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                        Completed
+                      </th>
+                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                        Overdue
+                      </th>
+                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                        Last Activity
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {employeeStats.map((emp) => (
+                      <tr key={emp.id} className="hover:bg-surface-container-low">
+                        <td className="px-gutter-md py-gutter-sm">
+                          <Link
+                            href={`/admin/employees/${emp.id}`}
+                            className="font-label text-label-lg text-on-surface hover:text-primary"
+                          >
+                            {emp.name}
+                          </Link>
+                        </td>
+                        <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-label text-label-md text-info">
+                          {emp.active}
+                        </td>
+                        <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-body text-body-md">
+                          {emp.worked}
+                        </td>
+                        <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-body text-body-md text-success">
+                          {emp.completed}
+                        </td>
+                        <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-label text-label-md text-error">
+                          {emp.overdue}
+                        </td>
+                        <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-body text-body-sm text-outline">
+                          {formatRelativeTime(emp.lastActivityAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          {/* Right Column: Overview & Recent Activity */}
+          <div className="space-y-gutter-xl">
+            <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-headline-sm text-on-surface">Task Overview</h2>
+                <span className="font-label text-label-sm text-outline tabular-nums">
+                  {activeTasks.length + completedInRange} total
+                </span>
+              </div>
+              <div className="space-y-gutter-sm">
+                {overviewBars.map((b) => {
+                  const pct = Math.round((b.count / totalOverview) * 100);
+                  return (
+                    <div key={b.label} className="space-y-1">
+                      <div className="flex items-center justify-between font-body text-body-sm">
+                        <span className="text-on-surface-variant">{b.label}</span>
+                        <span className="font-label text-on-surface tabular-nums">
+                          {b.count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-surface-container overflow-hidden">
+                        <div className={cn('h-full rounded-full', b.color)} style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {overdueTasks.length > 0 && (
+                <div className="pt-gutter-sm border-t border-outline-variant flex items-center justify-between font-body text-body-sm">
+                  <Link href="/admin/tasks?scope=overdue" className="text-error hover:underline font-label">
+                    Overdue across active statuses
+                  </Link>
+                  <span className="font-label text-error tabular-nums">{overdueTasks.length}</span>
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+              <h2 className="font-headline text-headline-sm text-on-surface">Recent Activity</h2>
+              {recentActivities.length === 0 ? (
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  No activity recorded yet.
+                </p>
+              ) : (
+                <ol className="space-y-gutter-md border-l border-outline-variant ml-2 pl-gutter-md">
+                  {recentActivities.map((a) => {
+                    const t = a.taskId as unknown as { _id?: unknown; code?: string } | null;
+                    return (
+                      <li key={String(a._id)} className="text-body-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-label text-label-md text-on-surface">
+                            {a.actorName}
+                          </span>
+                          <span className="text-outline tabular-nums">
+                            {formatRelativeTime(a.createdAt)}
+                          </span>
+                        </div>
+                        {t?.code && (
+                          <Link
+                            href={`/tasks/${t._id}`}
+                            className="font-mono text-mono-sm text-primary hover:underline"
+                          >
+                            {t.code}
+                          </Link>
+                        )}
+                        <p className="text-on-surface-variant mt-0.5">{a.note}</p>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+          </div>
+        </div>
+      </main>
+    </AppShell>
+  );
+}

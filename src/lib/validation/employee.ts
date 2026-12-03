@@ -1,0 +1,25 @@
+import { z } from 'zod';
+import { ACCOUNT_STATUSES, USER_ROLES } from '@/models/constants';
+import { strongPasswordSchema } from './auth';
+
+export const createEmployeeSchema = z.object({
+  name: z.string().trim().min(2, 'Full name is required.'),
+  email: z.string().trim().email('Valid email address is required.').toLowerCase(),
+  phone: z.string().trim().optional().default(''),
+  title: z.string().trim().optional().default('Compliance Consultant'),
+  role: z.enum(USER_ROLES).optional().default('EMPLOYEE'),
+  temporaryPassword: strongPasswordSchema.optional(),
+});
+
+export const updateEmployeeSchema = z.object({
+  name: z.string().trim().min(2).optional(),
+  phone: z.string().trim().optional(),
+  title: z.string().trim().optional(),
+  role: z.enum(USER_ROLES).optional(),
+  status: z.enum(ACCOUNT_STATUSES).optional(),
+});
+
+export const deactivateEmployeeSchema = z.object({
+  resolution: z.enum(['REASSIGN', 'RELEASE_TO_POOL']),
+  targetEmployeeId: z.string().optional(),
+});

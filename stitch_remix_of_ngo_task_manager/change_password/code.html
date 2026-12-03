@@ -1,0 +1,459 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Change Password — NGO Workspace</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#4338CA',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E0E7FF',
+        'light-on-primary-container': '#312E81',
+        'light-secondary': '#4B5563',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F3F4F6',
+        'light-on-secondary-container': '#1F2937',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#B91C1C',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F9FAFB',
+        'light-on-background': '#111827',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E5E7EB',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F9FAFB',
+        'light-surface-container': '#F3F4F6',
+        'light-surface-container-high': '#E5E7EB',
+        'light-surface-container-highest': '#D1D5DB',
+        'light-on-surface': '#111827',
+        'light-surface-variant': '#F3F4F6',
+        'light-on-surface-variant': '#4B5563',
+        'light-outline': '#6B7280',
+        'light-outline-variant': '#E5E7EB',
+        'light-inverse-surface': '#1F2937',
+        'light-inverse-on-surface': '#F9FAFB',
+        'light-inverse-primary': '#A5B4FC',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#3730A3',
+        'dark-on-primary-container': '#E0E7FF',
+        'dark-secondary': '#9CA3AF',
+        'dark-on-secondary': '#111827',
+        'dark-secondary-container': '#374151',
+        'dark-on-secondary-container': '#F3F4F6',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#042F2E',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F1117',
+        'dark-on-background': '#F3F4F6',
+        'dark-surface': '#161922',
+        'dark-surface-dim': '#0F1117',
+        'dark-surface-bright': '#262B38',
+        'dark-surface-container-lowest': '#0B0D13',
+        'dark-surface-container-low': '#161922',
+        'dark-surface-container': '#1E222D',
+        'dark-surface-container-high': '#272C3A',
+        'dark-surface-container-highest': '#323848',
+        'dark-on-surface': '#F3F4F6',
+        'dark-surface-variant': '#1E222D',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3444',
+        'dark-inverse-surface': '#F3F4F6',
+        'dark-inverse-on-surface': '#111827',
+        'dark-inverse-primary': '#4338CA',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col justify-between bg-light-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Main Centered Auth Container -->
+    <main class="flex-1 flex flex-col items-center justify-center px-gutter-lg py-section">
+      <div class="w-full max-w-[420px] flex flex-col gap-gutter-xl">
+
+        <!-- Change Password Card -->
+        <section aria-labelledby="change-password-heading" class="w-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-xl sm:p-section flex flex-col gap-gutter-xl">
+          <!-- Brand Header -->
+          <div class="flex flex-col gap-gutter-lg">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-8 h-8 rounded bg-light-primary flex items-center justify-center text-light-on-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">layers</span>
+                </div>
+                <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">NGO Workspace</span>
+              </div>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container">
+                <span class="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true"></span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Action Required</span>
+              </span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <h1 id="change-password-heading" class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">Change Password</h1>
+              <p class="font-body text-body-lg text-light-on-surface-variant text-pretty" data-design-text-token="body-lg">
+                You are using a temporary password. Create a new password before accessing your workspace.
+              </p>
+            </div>
+          </div>
+
+          <!-- Success State View (Shown after saving) -->
+          <div id="success-panel" class="hidden flex flex-col gap-gutter-lg" role="status" aria-live="polite">
+            <div class="rounded p-gutter-md border border-success bg-success-container text-on-success-container flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+              <div class="flex flex-col gap-gutter-xs">
+                <p class="font-label text-label-lg" data-design-text-token="label-lg">Password successfully changed</p>
+                <p class="font-body text-body-sm" data-design-text-token="body-sm">Your account is now secured. Sign in with your new password to access your dashboard.</p>
+              </div>
+            </div>
+            <a href="../login/Login.html" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Continue to Sign In</span>
+            </a>
+          </div>
+
+          <!-- Change Password Form -->
+          <form id="change-password-form" class="flex flex-col gap-gutter-lg" novalidate>
+            <!-- Error Banner -->
+            <div id="form-error-banner" role="alert" class="hidden rounded p-gutter-md border border-light-error bg-light-error-container text-light-on-error-container flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">error</span>
+              <p id="form-error-text" class="font-body text-body-sm" data-design-text-token="body-sm">
+                Ensure your new password meets all requirements and both fields match.
+              </p>
+            </div>
+
+            <!-- New Password -->
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="new-password" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">
+                New Password
+              </label>
+              <div class="relative flex items-center">
+                <input id="new-password" name="new-password" type="password" autocomplete="new-password" required aria-describedby="password-requirements" placeholder="Create a strong password" class="w-full pl-gutter-md pr-10 py-gutter-sm rounded bg-light-surface text-light-on-surface placeholder:text-light-outline border border-light-outline-variant font-body text-body-lg focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                <button type="button" data-toggle-for="new-password" aria-label="Show new password" aria-pressed="false" class="toggle-pw-btn absolute right-2 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Password Requirements Indicator -->
+            <div id="password-requirements" class="rounded p-gutter-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Password requirements</span>
+                <span id="strength-label" class="font-label text-label-sm text-light-outline" data-design-text-token="label-sm">0 of 4 met</span>
+              </div>
+              <ul class="flex flex-col gap-gutter-xs" aria-label="Password strength checklist">
+                <li id="req-length" class="flex items-center gap-gutter-sm text-light-on-surface-variant">
+                  <span class="req-icon material-symbols-outlined text-[16px] text-light-outline" aria-hidden="true">radio_button_unchecked</span>
+                  <span class="font-body text-body-sm" data-design-text-token="body-sm">At least 8 characters</span>
+                </li>
+                <li id="req-upper" class="flex items-center gap-gutter-sm text-light-on-surface-variant">
+                  <span class="req-icon material-symbols-outlined text-[16px] text-light-outline" aria-hidden="true">radio_button_unchecked</span>
+                  <span class="font-body text-body-sm" data-design-text-token="body-sm">One uppercase letter (A-Z)</span>
+                </li>
+                <li id="req-number" class="flex items-center gap-gutter-sm text-light-on-surface-variant">
+                  <span class="req-icon material-symbols-outlined text-[16px] text-light-outline" aria-hidden="true">radio_button_unchecked</span>
+                  <span class="font-body text-body-sm" data-design-text-token="body-sm">One number (0-9)</span>
+                </li>
+                <li id="req-special" class="flex items-center gap-gutter-sm text-light-on-surface-variant">
+                  <span class="req-icon material-symbols-outlined text-[16px] text-light-outline" aria-hidden="true">radio_button_unchecked</span>
+                  <span class="font-body text-body-sm" data-design-text-token="body-sm">One special character (!@#$%^&amp;*)</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Confirm Password -->
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="confirm-password" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">
+                Confirm Password
+              </label>
+              <div class="relative flex items-center">
+                <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" required placeholder="Re-enter your new password" class="w-full pl-gutter-md pr-10 py-gutter-sm rounded bg-light-surface text-light-on-surface placeholder:text-light-outline border border-light-outline-variant font-body text-body-lg focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary transition-colors duration-state-change ease-state-change">
+                <button type="button" data-toggle-for="confirm-password" aria-label="Show confirm password" aria-pressed="false" class="toggle-pw-btn absolute right-2 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <p id="match-hint" class="hidden font-body text-body-sm text-light-error" data-design-text-token="body-sm">
+                Passwords do not match.
+              </p>
+            </div>
+
+            <!-- Primary Action: Save Password -->
+            <!-- COMPONENT: button-primary -->
+            <button id="save-password-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+              <span id="save-spinner" class="hidden material-symbols-outlined text-[16px] animate-spin" aria-hidden="true">progress_activity</span>
+              <span id="save-label" class="font-label text-label-lg" data-design-text-token="label-lg">Save Password</span>
+            </button>
+
+            <div class="flex items-center justify-center pt-gutter-xs">
+              <a href="../login/Login.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                <span>Back to Sign In</span>
+              </a>
+            </div>
+          </form>
+        </section>
+
+        <!-- Subtle Copyright Footer -->
+        <footer class="flex flex-col items-center gap-gutter-sm text-center">
+          <p class="font-body text-body-sm text-light-outline" data-design-text-token="body-sm">
+            © 2026 NGO Workspace. All rights reserved.
+          </p>
+        </footer>
+
+      </div>
+    </main>
+
+    <!-- Discreet Interactive State Preview Bar -->
+    <aside aria-label="Change password state preview" class="border-t border-light-outline-variant bg-light-surface px-gutter-lg py-gutter-sm">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-gutter-xs">
+        <span class="font-label text-label-sm text-light-outline mr-gutter-xs" data-design-text-token="label-sm">Preview state:</span>
+        <button type="button" data-state="default" class="state-pill px-gutter-sm py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Default</button>
+        <button type="button" data-state="error" class="state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Validation Error</button>
+        <button type="button" data-state="loading" class="state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Saving</button>
+        <button type="button" data-state="success" class="state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">Password Changed</button>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('change-password-form');
+      var successPanel = document.getElementById('success-panel');
+      var errorBanner = document.getElementById('form-error-banner');
+      var newPw = document.getElementById('new-password');
+      var confirmPw = document.getElementById('confirm-password');
+      var matchHint = document.getElementById('match-hint');
+      var strengthLabel = document.getElementById('strength-label');
+      var saveBtn = document.getElementById('save-password-btn');
+      var saveSpinner = document.getElementById('save-spinner');
+      var saveLabel = document.getElementById('save-label');
+      var statePills = document.querySelectorAll('.state-pill');
+
+      var rules = [
+        { el: document.getElementById('req-length'), test: function (v) { return v.length >= 8; } },
+        { el: document.getElementById('req-upper'), test: function (v) { return /[A-Z]/.test(v); } },
+        { el: document.getElementById('req-number'), test: function (v) { return /[0-9]/.test(v); } },
+        { el: document.getElementById('req-special'), test: function (v) { return /[^A-Za-z0-9]/.test(v); } }
+      ];
+
+      function evaluatePassword() {
+        var val = newPw.value;
+        var metCount = 0;
+        rules.forEach(function (rule) {
+          var passed = rule.test(val);
+          var icon = rule.el.querySelector('.req-icon');
+          if (passed) {
+            metCount++;
+            icon.textContent = 'check_circle';
+            icon.className = 'req-icon material-symbols-outlined text-[16px] text-success';
+            rule.el.className = 'flex items-center gap-gutter-sm text-light-on-surface';
+          } else {
+            icon.textContent = 'radio_button_unchecked';
+            icon.className = 'req-icon material-symbols-outlined text-[16px] text-light-outline';
+            rule.el.className = 'flex items-center gap-gutter-sm text-light-on-surface-variant';
+          }
+        });
+        strengthLabel.textContent = metCount + ' of 4 met';
+        return metCount === 4;
+      }
+
+      function evaluateMatch() {
+        if (!confirmPw.value) {
+          matchHint.classList.add('hidden');
+          return false;
+        }
+        var matches = newPw.value === confirmPw.value;
+        if (matches) {
+          matchHint.classList.add('hidden');
+        } else {
+          matchHint.classList.remove('hidden');
+        }
+        return matches;
+      }
+
+      newPw.addEventListener('input', function () {
+        evaluatePassword();
+        if (confirmPw.value) evaluateMatch();
+      });
+
+      confirmPw.addEventListener('input', evaluateMatch);
+
+      document.querySelectorAll('.toggle-pw-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var targetId = btn.getAttribute('data-toggle-for');
+          var input = document.getElementById(targetId);
+          var icon = btn.querySelector('.material-symbols-outlined');
+          var isHidden = input.type === 'password';
+          input.type = isHidden ? 'text' : 'password';
+          icon.textContent = isHidden ? 'visibility_off' : 'visibility';
+          btn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        });
+      });
+
+      function setLoading(isLoading) {
+        saveBtn.disabled = isLoading;
+        newPw.disabled = isLoading;
+        confirmPw.disabled = isLoading;
+        if (isLoading) {
+          saveSpinner.classList.remove('hidden');
+          saveLabel.textContent = 'Saving Password...';
+        } else {
+          saveSpinner.classList.add('hidden');
+          saveLabel.textContent = 'Save Password';
+        }
+      }
+
+      function applyState(stateKey) {
+        statePills.forEach(function (pill) {
+          var active = pill.getAttribute('data-state') === stateKey;
+          pill.className = active
+            ? 'state-pill px-gutter-sm py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm transition-colors duration-state-change'
+            : 'state-pill px-gutter-sm py-0.5 rounded bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+        });
+
+        setLoading(false);
+        errorBanner.classList.add('hidden');
+        form.classList.remove('hidden');
+        successPanel.classList.add('hidden');
+
+        if (stateKey === 'error') {
+          errorBanner.classList.remove('hidden');
+          matchHint.classList.remove('hidden');
+        } else if (stateKey === 'loading') {
+          setLoading(true);
+        } else if (stateKey === 'success') {
+          form.classList.add('hidden');
+          successPanel.classList.remove('hidden');
+        } else {
+          matchHint.classList.add('hidden');
+        }
+      }
+
+      statePills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          applyState(pill.getAttribute('data-state'));
+        });
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var okStrength = evaluatePassword();
+        var okMatch = evaluateMatch();
+        if (!okStrength || !okMatch) {
+          errorBanner.classList.remove('hidden');
+          return;
+        }
+        errorBanner.classList.add('hidden');
+        applyState('loading');
+        setTimeout(function () {
+          applyState('success');
+        }, 800);
+      });
+    })();
+  </script>
+
+
+</body></html>

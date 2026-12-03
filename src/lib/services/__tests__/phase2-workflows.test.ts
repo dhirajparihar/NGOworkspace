@@ -1,0 +1,204 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import mongoose from 'mongoose';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import {
+  Client,
+  Counter,
+  ServiceCategory,
+  TaskActivity,
+  User,
+  UserSession,
+  WorkspaceSettings,
+} from '@/models';
+import { hashPassword } from '@/lib/auth/password';
+import {
+  addTaskProgressUpdate,
+  changeTaskStatus,
+  createTaskRecord,
+  formatTasksCsv,
+  pickUpTask,
+  releaseTaskWithHandover,
+  toggleChecklistStep,
+} from '@/lib/services/task-service';
+import { deactivateEmployeeAccount } from '@/lib/services/employee-service';
+
+let replset: MongoMemoryReplSet;
+
+beforeAll(async () => {
+  replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  process.env.MONGODB_URI = replset.getUri();
+  await mongoose.connect(replset.getUri());
+  await WorkspaceSettings.create({
+    key: 'default',
+    requireHandoverNote: true,
+    requireAdminApprovalForCompletion: false,
+  });
+  await Counter.create({ _id: 'task_code', seq: 100 });
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  if (replset) await replset.stop();
+  vi.restoreAllMocks();
+});
+
+describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
+  it('preserves history across handovers and enforces the checklist sign-off gate', async () => {
+    const pwHash = await hashPassword('Secret123!');
+    const [adminDoc, empADoc, empBDoc] = await User.create([
+      { name: 'Elena Rostova', email: 'elena2@ngo.org', role: 'ADMIN', passwordHash: pwHash },
+      { name: 'Maya Lin', email: 'maya2@ngo.org', role: 'EMPLOYEE', passwordHash: pwHash },
+      { name: 'Arjun Patel', email: 'arjun2@ngo.org', role: 'EMPLOYEE', passwordHash: pwHash },
+    ]);
+
+    const admin = {
+      id: String(adminDoc._id),
+      name: adminDoc.name,
+      email: adminDoc.email,
+      phone: '',
+      title: 'Director',
+      role: 'ADMIN' as const,
+      mustChangePassword: false,
+    };
+    const empA = { ...admin, id: String(empADoc._id), name: empADoc.name, email: empADoc.email, role: 'EMPLOYEE' as const };
+    const empB = { ...admin, id: String(empBDoc._id), name: empBDoc.name, email: empBDoc.email, role: 'EMPLOYEE' as const };
+
+    const client = await Client.create({
+      name: 'Global Water Relief',
+      orgType: 'TRUST',
+      portalToken: 'portal-gwr-1',
+    });
+    const service = await ServiceCategory.create({
+      name: 'Permanent 12A',
+      sortOrder: 1,
+      defaultChecklistSteps: ['Verify Trust Deed', 'Verify Trustee DSC'],
+    });
+
+    const task = await createTaskRecord(admin, {
+      title: '12A Registration Documentation',
+      clientId: String(client._id),
+      serviceCategoryId: String(service._id),
+      initialOwnerId: null,
+      dueDate: '2026-12-20',
+    });
+
+    expect(task.code).toBe('TSK-101');
+    expect(task.status).toBe('AVAILABLE');
+    expect(task.checklist).toHaveLength(2);
+
+    // Emp A picks up and updates progress
+    const claimed = await pickUpTask(empA, String(task._id));
+    expect(claimed.status).toBe('IN_PROGRESS');
+
+    await addTaskProgressUpdate(empA, String(task._id), 50, 'Verified Trust Deed');
+    await toggleChecklistStep(empA, String(task._id), String(task.checklist[0]._id), true);
+
+    // Releasing without handover note fails
+    await expect(releaseTaskWithHandover(empA, String(task._id), '   ')).rejects.toThrow(
+      /handover note/i
+    );
+
+    // Releasing with handover note succeeds and preserves progress
+    const released = await releaseTaskWithHandover(
+      empA,
+      String(task._id),
+      'Verified Trust Deed; Trustee DSC remains.'
+    );
+    expect(released.status).toBe('RELEASED');
+    expect(released.currentOwnerId).toBeNull();
+    expect(released.progressPercent).toBe(50);
+
+    // Emp B picks up and tries to complete before verifying step 2 -> blocked (422)
+    await pickUpTask(empB, String(task._id));
+    await expect(changeTaskStatus(empB, String(task._id), 'COMPLETED')).rejects.toThrow(
+      /Sign-off locked/i
+    );
+
+    // Verify step 2 -> completion succeeds
+    await toggleChecklistStep(empB, String(task._id), String(task.checklist[1]._id), true);
+    const completed = await changeTaskStatus(empB, String(task._id), 'COMPLETED');
+    expect(completed.status).toBe('COMPLETED');
+    expect(completed.progressPercent).toBe(100);
+    expect(completed.contributorIds.map(String)).toEqual(
+      expect.arrayContaining([empA.id, empB.id])
+    );
+
+    const timeline = await TaskActivity.find({ taskId: task._id });
+    expect(timeline.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('atomically reassigns tasks and revokes sessions when deactivating an employee', async () => {
+    const pwHash = await hashPassword('Secret123!');
+    const [adminDoc, leavingDoc, targetDoc] = await User.create([
+      { name: 'Admin User', email: 'adm3@ngo.org', role: 'ADMIN', passwordHash: pwHash },
+      { name: 'Leaving Emp', email: 'leave3@ngo.org', role: 'EMPLOYEE', passwordHash: pwHash },
+      { name: 'Target Emp', email: 'target3@ngo.org', role: 'EMPLOYEE', passwordHash: pwHash },
+    ]);
+
+    const admin = {
+      id: String(adminDoc._id),
+      name: adminDoc.name,
+      email: adminDoc.email,
+      phone: '',
+      title: 'Director',
+      role: 'ADMIN' as const,
+      mustChangePassword: false,
+    };
+
+    const client = await Client.create({
+      name: 'Civic Youth Alliance',
+      orgType: 'SECTION_8',
+      portalToken: 'portal-cya-2',
+    });
+    const service = await ServiceCategory.create({ name: 'FCRA', sortOrder: 2 });
+
+    const task = await createTaskRecord(admin, {
+      title: 'Q4 FCRA Return',
+      clientId: String(client._id),
+      serviceCategoryId: String(service._id),
+      initialOwnerId: String(leavingDoc._id),
+      dueDate: '2026-12-28',
+    });
+
+    await UserSession.create({
+      userId: leavingDoc._id,
+      tokenHash: 'tok-hash-deactivate-test',
+      expiresAt: new Date(Date.now() + 3600_000),
+      lastSeenAt: new Date(),
+    });
+
+    const result = await deactivateEmployeeAccount(
+      admin,
+      String(leavingDoc._id),
+      'REASSIGN',
+      String(targetDoc._id)
+    );
+
+    expect(result.affectedTaskCount).toBe(1);
+    expect(result.employee.status).toBe('INACTIVE');
+
+    const activeSession = await UserSession.findOne({ tokenHash: 'tok-hash-deactivate-test' });
+    expect(activeSession?.revokedAt).toBeInstanceOf(Date);
+
+    const updatedTask = await mongoose.model('Task').findById(task._id);
+    expect(String(updatedTask.currentOwnerId)).toBe(String(targetDoc._id));
+  });
+
+  it('sanitizes formula-like CSV cells', () => {
+    const csv = formatTasksCsv([
+      {
+        code: 'TSK-101',
+        title: '=CMD("calc")',
+        clientName: '+Global Water',
+        serviceName: '12A',
+        ownerName: 'Maya Lin',
+        status: 'IN_PROGRESS',
+        priority: 'HIGH',
+        progressPercent: 50,
+        dueDate: '2026-12-18',
+      },
+    ]);
+    expect(csv).toContain(`"'=CMD(""calc"")"`);
+    expect(csv).toContain(`"'+Global Water"`);
+  });
+});

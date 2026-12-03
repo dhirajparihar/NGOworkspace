@@ -1,0 +1,78 @@
+import mongoose, { ClientSession } from 'mongoose';
+
+interface MongooseCache {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+}
+
+declare global {
+  var __mongooseCache: MongooseCache | undefined;
+}
+
+const cached: MongooseCache = globalThis.__mongooseCache ?? {
+  conn: null,
+  promise: null,
+};
+globalThis.__mongooseCache = cached;
+
+export async function connectDB(): Promise<typeof mongoose> {
+  if (cached.conn && mongoose.connection.readyState === 1) {
+    return cached.conn;
+  }
+
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error('MONGODB_URI environment variable is not defined');
+  }
+
+  if (!cached.promise) {
+    cached.promise = mongoose
+      .connect(uri, {
+        bufferCommands: false,
+        maxPoolSize: 10,
+      })
+      .then((m) => m);
+  }
+
+  try {
+    cached.conn = await cached.promise;
+  } catch (err) {
+    cached.promise = null;
+    throw err;
+  }
+
+  return cached.conn;
+}
+
+/**
+ * Executes a callback inside a MongoDB ACID transaction when connected to a Replica Set.
+ * If running against a standalone local mongod without a replica set in development,
+ * executes without a session and logs a warning.
+ */
+export async function withTransaction<T>(
+  fn: (session: ClientSession | null) => Promise<T>
+): Promise<T> {
+  await connectDB();
+  const session = await mongoose.startSession();
+  try {
+    let result!: T;
+    await session.withTransaction(async () => {
+      result = await fn(session);
+    });
+    return result;
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : '';
+    const isStandaloneError =
+      message.includes('Transaction numbers are only allowed on a replica set member') ||
+      message.includes('sessions are not supported');
+    if (isStandaloneError && process.env.NODE_ENV !== 'production') {
+      console.warn(
+        '[db] MongoDB standalone instance detected; running operation without multi-document transaction.'
+      );
+      return fn(null);
+    }
+    throw err;
+  } finally {
+    await session.endSession();
+  }
+}

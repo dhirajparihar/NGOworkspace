@@ -1,0 +1,174 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { Types } from 'mongoose';
+import { connectDB } from '@/lib/db';
+import { DocumentFile, Task, TaskActivity } from '@/models';
+import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
+import { updateTaskSchema } from '@/lib/validation/task';
+import { changeTaskStatus } from '@/lib/services/task-service';
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireApiAuth();
+    const { id } = await params;
+    await connectDB();
+
+    const task = await Task.findById(id)
+      .populate('clientId', 'name orgType registrationNumber')
+      .populate('serviceCategoryId', 'name')
+      .populate('currentOwnerId', 'name email')
+      .populate('createdById', 'name role')
+      .populate('lastUpdatedById', 'name')
+      .lean();
+
+    if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
+
+    const [activities, documents] = await Promise.all([
+      TaskActivity.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+      DocumentFile.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+    ]);
+
+    return NextResponse.json({
+      task: {
+        id: String(task._id),
+        code: task.code,
+        title: task.title,
+        description: task.description,
+        clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
+        clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',
+        serviceCategoryId: String(
+          (task.serviceCategoryId as unknown as { _id?: unknown })?._id || task.serviceCategoryId
+        ),
+        serviceName: (task.serviceCategoryId as unknown as { name?: string })?.name || 'General',
+        ownerId: task.currentOwnerId
+          ? String((task.currentOwnerId as unknown as { _id?: unknown })?._id || task.currentOwnerId)
+          : null,
+        ownerName: (task.currentOwnerId as unknown as { name?: string } | null)?.name || null,
+        createdByName: (task.createdById as unknown as { name?: string })?.name || 'Unknown',
+        lastUpdatedByName:
+          (task.lastUpdatedById as unknown as { name?: string })?.name || 'Unknown',
+        status: task.status,
+        priority: task.priority,
+        progressPercent: task.progressPercent,
+        dueDate: task.dueDate,
+        createdAt: task.createdAt,
+        lastUpdatedAt: task.lastUpdatedAt,
+        latestProgressNote: task.latestProgressNote || '',
+        latestHandoverNote: task.latestHandoverNote || null,
+        checklist: task.checklist.map((c) => ({
+          id: String(c._id),
+          label: c.label,
+          sortOrder: c.sortOrder,
+          isVerified: c.isVerified,
+          verifiedByName: c.verifiedByName || null,
+          verifiedAt: c.verifiedAt || null,
+        })),
+      },
+      activities: activities.map((a) => ({
+        id: String(a._id),
+        actorName: a.actorName,
+        actorRoleSnapshot: a.actorRoleSnapshot,
+        actionType: a.actionType,
+        note: a.note,
+        createdAt: a.createdAt,
+      })),
+      documents: documents.map((d) => ({
+        id: String(d._id),
+        fileName: d.fileName,
+        mimeType: d.mimeType,
+        sizeBytes: d.sizeBytes,
+        uploadedByLabel: d.uploadedByLabel,
+        uploadedViaPortal: d.uploadedViaPortal,
+        createdAt: d.createdAt,
+      })),
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { user } = await requireApiAuth();
+    const { id } = await params;
+    const body = await req.json();
+    const parsed = updateTaskSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new ApiError(
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message || 'Invalid task update.'
+      );
+    }
+
+    await connectDB();
+
+    if (parsed.data.status && Object.keys(parsed.data).length === 1) {
+      const updated = await changeTaskStatus(user, id, parsed.data.status);
+      return NextResponse.json({
+        task: { id: String(updated._id), status: updated.status, progressPercent: updated.progressPercent },
+      });
+    }
+
+    const task = await Task.findById(id);
+    if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
+
+    const isOwner = String(task.currentOwnerId || '') === user.id;
+    if (user.role !== 'ADMIN' && !isOwner) {
+      throw new ApiError(403, 'FORBIDDEN', 'Only the current owner or an Admin can edit this task.');
+    }
+
+    if (parsed.data.title !== undefined) task.title = parsed.data.title;
+    if (parsed.data.description !== undefined) task.description = parsed.data.description;
+    if (parsed.data.clientId) task.clientId = new Types.ObjectId(parsed.data.clientId);
+    if (parsed.data.serviceCategoryId)
+      task.serviceCategoryId = new Types.ObjectId(parsed.data.serviceCategoryId);
+    if (parsed.data.priority) task.priority = parsed.data.priority;
+    if (parsed.data.dueDate) task.dueDate = new Date(parsed.data.dueDate);
+    if (parsed.data.checklistSteps) {
+      const existingMap = new Map(task.checklist.map((c) => [String(c._id), c]));
+      task.checklist = parsed.data.checklistSteps.map((step, idx) => {
+        const prev = step.id ? existingMap.get(step.id) : undefined;
+        return {
+          _id: prev ? prev._id : new Types.ObjectId(),
+          label: step.label,
+          sortOrder: idx + 1,
+          isVerified: step.isVerified ?? prev?.isVerified ?? false,
+          verifiedById: prev?.verifiedById ?? null,
+          verifiedByName: prev?.verifiedByName ?? null,
+          verifiedAt: prev?.verifiedAt ?? null,
+        };
+      });
+    }
+
+    task.lastUpdatedById = new Types.ObjectId(user.id);
+    task.lastUpdatedAt = new Date();
+    task.version += 1;
+    await task.save();
+
+    if (parsed.data.status) {
+      const statusUpdated = await changeTaskStatus(user, id, parsed.data.status);
+      task.status = statusUpdated.status;
+      task.progressPercent = statusUpdated.progressPercent;
+    }
+
+    return NextResponse.json({
+      task: {
+        id: String(task._id),
+        code: task.code,
+        title: task.title,
+        status: task.status,
+        priority: task.priority,
+        progressPercent: task.progressPercent,
+        dueDate: task.dueDate,
+      },
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

@@ -1,0 +1,1150 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Details &amp; Handover — TSK-114 — NGO Workspace</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#4338CA',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E0E7FF',
+        'light-on-primary-container': '#312E81',
+        'light-secondary': '#4B5563',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F3F4F6',
+        'light-on-secondary-container': '#1F2937',
+        'light-tertiary': '#0F766E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CCFBF1',
+        'light-on-tertiary-container': '#134E4A',
+        'light-error': '#B91C1C',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F9FAFB',
+        'light-on-background': '#111827',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E5E7EB',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F9FAFB',
+        'light-surface-container': '#F3F4F6',
+        'light-surface-container-high': '#E5E7EB',
+        'light-surface-container-highest': '#D1D5DB',
+        'light-on-surface': '#111827',
+        'light-surface-variant': '#F3F4F6',
+        'light-on-surface-variant': '#4B5563',
+        'light-outline': '#6B7280',
+        'light-outline-variant': '#E5E7EB',
+        'light-inverse-surface': '#1F2937',
+        'light-inverse-on-surface': '#F9FAFB',
+        'light-inverse-primary': '#A5B4FC',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#3730A3',
+        'dark-on-primary-container': '#E0E7FF',
+        'dark-secondary': '#9CA3AF',
+        'dark-on-secondary': '#111827',
+        'dark-secondary-container': '#374151',
+        'dark-on-secondary-container': '#F3F4F6',
+        'dark-tertiary': '#5EEAD4',
+        'dark-on-tertiary': '#042F2E',
+        'dark-tertiary-container': '#115E59',
+        'dark-on-tertiary-container': '#CCFBF1',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F1117',
+        'dark-on-background': '#F3F4F6',
+        'dark-surface': '#161922',
+        'dark-surface-dim': '#0F1117',
+        'dark-surface-bright': '#262B38',
+        'dark-surface-container-lowest': '#0B0D13',
+        'dark-surface-container-low': '#161922',
+        'dark-surface-container': '#1E222D',
+        'dark-surface-container-high': '#272C3A',
+        'dark-surface-container-highest': '#323848',
+        'dark-on-surface': '#F3F4F6',
+        'dark-surface-variant': '#1E222D',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3444',
+        'dark-inverse-surface': '#F3F4F6',
+        'dark-inverse-on-surface': '#111827',
+        'dark-inverse-primary': '#4338CA',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <!-- Root App Shell (min-h-screen per layout rule) -->
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile/Tablet Top Bar -->
+    <header class="lg:hidden flex items-center justify-between px-gutter-lg py-gutter-md border-b border-light-outline-variant bg-light-surface-container-low">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" id="mobile-nav-toggle" aria-label="Open navigation menu" aria-expanded="false" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-6 h-6 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">layers</span>
+          </div>
+          <span class="font-headline text-headline-sm text-light-on-surface whitespace-nowrap" data-design-text-token="headline-sm">NGO Workspace</span>
+        </div>
+      </div>
+      <span id="mobile-role-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container">
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Maya Lin</span>
+      </span>
+    </header>
+
+    <!-- Persistent Left Sidebar (Shared Shell) -->
+    <aside id="app-sidebar" class="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 min-h-[1024px] bg-light-surface-container-low border-r border-light-outline-variant justify-between" aria-label="Primary navigation" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <!-- Workspace Brand Header -->
+        <div class="h-[52px] px-gutter-lg flex items-center justify-between border-b border-light-outline-variant">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-6 h-6 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">layers</span>
+            </div>
+            <span class="font-headline text-headline-sm text-light-on-surface whitespace-nowrap" data-design-text-token="headline-sm">NGO Workspace</span>
+          </div>
+          <span id="sidebar-role-badge" class="px-gutter-sm py-0.5 rounded bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Employee</span>
+        </div>
+
+        <!-- Sidebar Navigation: Dashboard, Tasks, Clients, Employees, Reports, Settings -->
+        <nav class="p-gutter-md space-y-gutter-xs" aria-label="Workspace sections">
+          <a href="../admin-dashboard/AdminDashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">space_dashboard</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+          </a>
+
+          <a href="../employee-tasks/EmployeeTasks.html" aria-current="page" class="flex items-center justify-between px-gutter-sm py-1.5 rounded bg-light-primary-container/55 text-light-primary">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Tasks</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-primary-container text-light-on-primary-container tabular-nums">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">18</span>
+            </span>
+          </a>
+
+          <a href="../admin-clients/AdminClients.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">corporate_fare</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Clients</span>
+          </a>
+
+          <a href="../admin-employees/AdminEmployees.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Employees</span>
+          </a>
+
+          <a href="../admin-reports/AdminReports.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Reports</span>
+          </a>
+
+          <a href="../admin-settings/AdminSettings.html" class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Current User & Role -->
+      <div class="p-gutter-md border-t border-light-outline-variant">
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+          <div id="sidebar-user-initials" class="w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">ML</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebar-user-name" class="font-label text-label-md text-light-on-surface truncate" data-design-text-token="label-md">Maya Lin</p>
+            <p id="sidebar-user-title" class="font-body text-body-sm text-light-outline truncate" data-design-text-token="body-sm">Compliance Consultant</p>
+          </div>
+          <a href="../login/Login.html" title="Sign out" aria-label="Sign out" class="inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface shrink-0">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Utility Bar: Breadcrumb & Role View Selector -->
+      <header class="min-h-[52px] px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-light-outline-variant bg-light-surface flex flex-wrap items-center justify-between gap-gutter-md shrink-0">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-sm min-w-0">
+          <a href="../employee-tasks/EmployeeTasks.html" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-lg">Tasks</span>
+          </a>
+          <span class="text-light-outline" aria-hidden="true">/</span>
+          <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">TSK-114</span>
+        </nav>
+
+        <!-- Interactive Role & Ownership Perspective Switcher -->
+        <div class="flex items-center gap-gutter-sm">
+          <label for="perspective-select" class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">
+            View as:
+          </label>
+          <select id="perspective-select" aria-label="Switch user role and ownership view" class="px-gutter-md py-1 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-label text-label-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            <option value="owner" selected>Maya Lin (Current Owner)</option>
+            <option value="other">Employee A (Another Employee)</option>
+            <option value="unassigned">Employee C (Task Unassigned)</option>
+            <option value="admin">Admin (Elena Rostova)</option>
+            <option value="admin-owner">Admin (Elena Rostova · Current Owner)</option>
+          </select>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-gutter-lg lg:p-gutter-xl space-y-gutter-xl bg-light-background">
+
+        <!-- Live Feedback Toast / Banner (Hidden until action occurs) -->
+        <div id="action-feedback" role="status" aria-live="polite" class="hidden rounded-md border border-success bg-success-container text-on-success-container px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+            <span id="action-feedback-text" class="font-label text-label-lg" data-design-text-token="label-lg"></span>
+          </div>
+          <button type="button" id="dismiss-feedback" aria-label="Dismiss notification" class="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-light-surface/50">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- 1. Task Header Card -->
+        <section aria-labelledby="task-title" class="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg lg:p-gutter-xl space-y-gutter-lg">
+          <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-gutter-lg">
+            <!-- Left: ID, Title, Client, Service -->
+            <div class="space-y-gutter-sm min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="px-gutter-sm py-0.5 rounded bg-light-surface-container border border-light-outline-variant font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">
+                  TSK-114
+                </span>
+                <!-- Status Badge -->
+                <span id="header-status-badge" data-component-id="badge-status-in-progress" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-info-container text-on-info-container">
+                  <span class="w-1.5 h-1.5 rounded-full bg-info" aria-hidden="true"></span>
+                  <span id="header-status-text" class="font-label text-label-md" data-design-text-token="label-md">In Progress</span>
+                </span>
+                <!-- Priority Badge -->
+                <span data-component-id="badge-status-released" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container">
+                  <span class="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true"></span>
+                  <span class="font-label text-label-md" data-design-text-token="label-md">High Priority</span>
+                </span>
+              </div>
+
+              <h1 id="task-title" class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">
+                12A Registration Documentation
+              </h1>
+            </div>
+
+            <!-- Right: Role-Based Action Buttons -->
+            <div id="role-actions" class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+              <!-- Populated dynamically based on current role & ownership -->
+            </div>
+          </div>
+
+          <!-- Compact Metadata Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-lg pt-gutter-lg border-t border-light-outline-variant">
+            <div class="space-y-gutter-xs">
+              <span class="block font-label text-label-sm text-light-outline uppercase" data-design-text-token="label-sm">NGO / Client</span>
+              <span class="block font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Helping Hands Foundation</span>
+            </div>
+
+            <div class="space-y-gutter-xs">
+              <span class="block font-label text-label-sm text-light-outline uppercase" data-design-text-token="label-sm">Service Category</span>
+              <span class="block font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Permanent 12A</span>
+            </div>
+
+            <div class="space-y-gutter-xs">
+              <span class="block font-label text-label-sm text-light-outline uppercase" data-design-text-token="label-sm">Due Date</span>
+              <span class="block font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">Dec 18, 2026</span>
+            </div>
+
+            <div class="space-y-gutter-xs">
+              <span class="block font-label text-label-sm text-light-outline uppercase" data-design-text-token="label-sm">Current Owner</span>
+              <div id="header-owner-display" class="flex items-center gap-gutter-xs">
+                <span class="w-5 h-5 rounded-full bg-light-primary-container text-light-on-primary-container inline-flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">ML</span>
+                <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Maya Lin</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Main Content Tabs -->
+        <div class="space-y-gutter-lg">
+          <div role="tablist" aria-label="Task detail sections" class="flex items-center gap-gutter-lg border-b border-light-outline-variant">
+            <button type="button" role="tab" id="tab-btn-overview" aria-selected="true" aria-controls="panel-overview" data-tab="overview" class="tab-btn pb-gutter-md border-b-2 border-light-primary text-light-primary font-label text-label-lg transition-colors duration-state-change" data-design-text-token="label-lg">
+              Overview
+            </button>
+            <button type="button" role="tab" id="tab-btn-activity" aria-selected="false" aria-controls="panel-activity" data-tab="activity" class="tab-btn pb-gutter-md border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg inline-flex items-center gap-gutter-xs transition-colors duration-state-change" data-design-text-token="label-lg">
+              <span>Activity &amp; History</span>
+              <span id="activity-count-badge" class="px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">7</span>
+            </button>
+            <button type="button" role="tab" id="tab-btn-documents" aria-selected="false" aria-controls="panel-documents" data-tab="documents" class="tab-btn pb-gutter-md border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg inline-flex items-center gap-gutter-xs transition-colors duration-state-change" data-design-text-token="label-lg">
+              <span>Documents</span>
+              <span id="docs-count-badge" class="px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">4</span>
+            </button>
+          </div>
+
+          <!-- TAB PANEL 1: OVERVIEW -->
+          <section id="panel-overview" role="tabpanel" aria-labelledby="tab-btn-overview" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-start">
+            <!-- Left 2 Columns: Description, Progress, Latest Update -->
+            <div class="lg:col-span-2 space-y-gutter-lg">
+              <!-- Task Description & Instructions -->
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg space-y-gutter-md">
+                <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Task Description &amp; Instructions</h2>
+                <div class="space-y-gutter-sm font-body text-body-md text-light-on-surface-variant text-pretty">
+                  <p data-design-text-token="body-md">
+                    Prepare, verify, and compile the complete documentation dossier required for Helping Hands Foundation&#39;s Permanent 12A registration renewal under Section 12AB of the Income Tax Act.
+                  </p>
+                  <ul class="list-disc pl-gutter-lg space-y-gutter-xs">
+                    <li>Verify certified Trust Deed, PAN copy, and last three years of audited financial statements.</li>
+                    <li>Cross-check activity report narratives against Form 10AB annexures for fiscal year consistency.</li>
+                    <li>Obtain Trustee digital signature confirmation before final portal upload.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Current Progress & Latest Update -->
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg space-y-gutter-lg">
+                <div class="flex items-center justify-between gap-gutter-md">
+                  <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Current Progress</h2>
+                  <span id="progress-percent-label" class="font-label text-label-lg text-light-primary tabular-nums" data-design-text-token="label-lg">65% Complete</span>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100" aria-label="Task completion progress">
+                  <div id="progress-bar-fill" class="h-full bg-light-primary rounded-full" style="width: 65%;"></div>
+                </div>
+
+                <!-- Latest Progress Update -->
+                <div class="rounded p-gutter-md bg-light-surface-container-low border border-light-outline-variant space-y-gutter-xs">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Latest Progress Update</span>
+                    <span id="latest-update-meta" class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">Maya Lin · Dec 02, 2026 at 10:15 AM</span>
+                  </div>
+                  <p id="latest-update-text" class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+                    Reconciled FY 2023-24 and FY 2024-25 audited balance sheets with Form 10AB schedules. Awaiting signed trustee resolution from Helping Hands Foundation before final verification.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Document Checklist & Sign-Off Gate -->
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg space-y-gutter-md">
+                <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div>
+                    <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Document Checklist &amp; Sign-Off Gate</h2>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">All required compliance filings must be verified before marking this task completed.</p>
+                  </div>
+                  <span id="checklist-progress-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+                    3 of 4 verified
+                  </span>
+                </div>
+
+                <ul class="divide-y divide-light-outline-variant border border-light-outline-variant rounded">
+                  <li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                    <label class="flex items-center gap-gutter-sm cursor-pointer">
+                      <input type="checkbox" checked class="doc-gate-cb w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+                      <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Certified Trust Deed &amp; PAN Copy</span>
+                    </label>
+                    <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Verified</span>
+                  </li>
+                  <li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                    <label class="flex items-center gap-gutter-sm cursor-pointer">
+                      <input type="checkbox" checked class="doc-gate-cb w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+                      <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">3-Year Audited Financial Statements</span>
+                    </label>
+                    <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Verified</span>
+                  </li>
+                  <li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                    <label class="flex items-center gap-gutter-sm cursor-pointer">
+                      <input type="checkbox" checked class="doc-gate-cb w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+                      <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Form 10AB Activity Annexures</span>
+                    </label>
+                    <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Verified</span>
+                  </li>
+                  <li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm bg-warning-container/20">
+                    <label class="flex items-center gap-gutter-sm cursor-pointer">
+                      <input type="checkbox" class="doc-gate-cb w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+                      <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Signed Trustee Resolution &amp; DSC Confirmation</span>
+                    </label>
+                    <span class="doc-gate-status font-label text-label-sm text-warning" data-design-text-token="label-sm">Pending</span>
+                  </li>
+                </ul>
+
+                <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs">
+                  <span id="signoff-gate-note" class="inline-flex items-center gap-gutter-xs font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    <span class="material-symbols-outlined text-[16px] text-warning" aria-hidden="true">lock</span>
+                    <span>Sign-off locked: verify 1 remaining document to unlock completion.</span>
+                  </span>
+                  <button type="button" id="btn-mark-completed-gate" disabled class="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-md opacity-50 cursor-not-allowed transition-opacity" data-design-text-token="label-md">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">task_alt</span>
+                    <span>Mark Completed</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Ownership Continuity & Audit Metadata -->
+            <div class="space-y-gutter-lg">
+              <!-- Ownership & Handover Summary -->
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg space-y-gutter-md">
+                <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Ownership &amp; Continuity</h2>
+
+                <div class="space-y-gutter-md">
+                  <!-- Current Owner Box -->
+                  <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant space-y-gutter-xs">
+                    <span class="block font-label text-label-sm text-light-outline uppercase" data-design-text-token="label-sm">Current Owner</span>
+                    <div id="overview-owner-box" class="flex items-center justify-between gap-gutter-sm">
+                      <div class="flex items-center gap-gutter-sm">
+                        <span class="w-6 h-6 rounded-full bg-light-primary-container text-light-on-primary-container inline-flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">ML</span>
+                        <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Maya Lin</span>
+                      </div>
+                      <span class="px-gutter-sm py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                    </div>
+                  </div>
+
+                  <!-- Previous Contributor & Handover Note -->
+                  <div class="p-gutter-md rounded bg-light-surface border border-light-outline-variant space-y-gutter-xs">
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                      <span class="font-label text-label-sm text-light-outline uppercase" data-design-text-token="label-sm">Previous Contributor</span>
+                      <span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">Dec 01, 2026</span>
+                    </div>
+                    <p class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Employee A</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+                      Handover note: &#34;Completed initial Trust Deed &amp; PAN verification and uploaded 3 baseline PDFs. Releasing task due to field audit travel; FY 2024-25 schedule reconciliation remains.&#34;
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Audit Metadata -->
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg space-y-gutter-md">
+                <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Record Details</h2>
+                <dl class="space-y-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-light-outline-variant">
+                    <dt class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Created by</dt>
+                    <dd class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Elena Rostova (Admin)</dd>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-light-outline-variant">
+                    <dt class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Created date</dt>
+                    <dd class="font-label text-label-md text-light-on-surface tabular-nums" data-design-text-token="label-md">Dec 01, 2026</dd>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-light-outline-variant">
+                    <dt class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Last updated by</dt>
+                    <dd id="meta-updated-by" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Maya Lin</dd>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs">
+                    <dt class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Last updated date</dt>
+                    <dd id="meta-updated-date" class="font-label text-label-md text-light-on-surface tabular-nums" data-design-text-token="label-md">Dec 02, 2026</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB PANEL 2: ACTIVITY & HISTORY -->
+          <section id="panel-activity" role="tabpanel" aria-labelledby="tab-btn-activity" class="hidden">
+            <div class="rounded-lg border border-light-outline-variant bg-light-surface p-gutter-lg lg:p-gutter-xl space-y-gutter-lg">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant">
+                <div>
+                  <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Chronological Activity &amp; Handover Timeline</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    Complete audit trail of ownership, progress updates, status changes, and handovers.
+                  </p>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm" data-design-text-token="label-sm">
+                    Current Owner
+                  </span>
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm" data-design-text-token="label-sm">
+                    Previous Contributor
+                  </span>
+                </div>
+              </div>
+
+              <ol id="activity-timeline" class="relative border-l border-light-outline-variant ml-3 space-y-gutter-lg pl-gutter-xl">
+                <!-- Timeline items populated cleanly in HTML & updated via JS -->
+              </ol>
+            </div>
+          </section>
+
+          <!-- TAB PANEL 3: DOCUMENTS -->
+          <section id="panel-documents" role="tabpanel" aria-labelledby="tab-btn-documents" class="hidden space-y-gutter-lg">
+            <div class="rounded-lg border border-light-outline-variant bg-light-surface overflow-hidden">
+              <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+                <div>
+                  <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Task Documents</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    Shared compliance files preserved across all task handovers.
+                  </p>
+                </div>
+                <!-- Upload Document Button -->
+                <button type="button" id="upload-doc-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Upload Document</span>
+                </button>
+              </div>
+
+              <!-- COMPONENT: table-interactive -->
+              <div class="w-full overflow-x-auto" data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive">
+                <table class="w-full border-collapse text-left">
+                  <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                    <tr>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">File Name</th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Uploaded By</th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Upload Date</th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm text-right font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="documents-tbody" class="divide-y divide-light-outline-variant">
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                      <td class="px-gutter-md py-gutter-sm">
+                        <div class="flex items-center gap-gutter-sm">
+                          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">description</span>
+                          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">HelpingHands_TrustDeed_Certified.pdf</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Employee A</td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 01, 2026</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <button type="button" class="download-doc-btn inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md" data-design-text-token="label-md">
+                          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                          <span>Download</span>
+                        </button>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                      <td class="px-gutter-md py-gutter-sm">
+                        <div class="flex items-center gap-gutter-sm">
+                          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">description</span>
+                          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">NGO_PAN_Verification_Copy.pdf</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Employee A</td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 01, 2026</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <button type="button" class="download-doc-btn inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md" data-design-text-token="label-md">
+                          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                          <span>Download</span>
+                        </button>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                      <td class="px-gutter-md py-gutter-sm">
+                        <div class="flex items-center gap-gutter-sm">
+                          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">table_chart</span>
+                          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Audited_Financials_FY23_FY25.xlsx</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Maya Lin</td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 02, 2026</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <button type="button" class="download-doc-btn inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md" data-design-text-token="label-md">
+                          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                          <span>Download</span>
+                        </button>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                      <td class="px-gutter-md py-gutter-sm">
+                        <div class="flex items-center gap-gutter-sm">
+                          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">description</span>
+                          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Form_10AB_Draft_Schedules.pdf</span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Maya Lin</td>
+                      <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 02, 2026</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <button type="button" class="download-doc-btn inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container-low font-label text-label-md" data-design-text-token="label-md">
+                          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                          <span>Download</span>
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: Release Task with Mandatory Handover Note -->
+  <div id="release-modal" role="dialog" aria-modal="true" aria-labelledby="release-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-light-scrim/40 p-gutter-lg">
+    <div class="w-full max-w-md rounded-lg border border-light-outline-variant bg-light-surface p-gutter-xl space-y-gutter-lg">
+      <div class="flex items-start justify-between gap-gutter-md">
+        <div class="space-y-gutter-xs">
+          <h2 id="release-modal-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Release Task with Handover</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            This clears your ownership and returns <span class="font-mono text-mono-sm">TSK-114</span> to the available task pool. All progress, documents, and history are preserved.
+          </p>
+        </div>
+        <button type="button" id="close-release-modal" aria-label="Close modal" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form id="release-form" class="space-y-gutter-lg" novalidate>
+        <div class="space-y-gutter-xs">
+          <label for="handover-note-input" class="block font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">
+            Handover Note <span class="text-light-error">*</span>
+          </label>
+          <textarea id="handover-note-input" rows="4" required placeholder="Summarize completed steps, pending items, and next actions for the next consultant..." class="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface text-light-on-surface placeholder:text-light-outline font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary"></textarea>
+          <p id="handover-note-error" class="hidden font-body text-body-sm text-light-error" data-design-text-token="body-sm">
+            A handover note is required before releasing this task.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button type="button" id="cancel-release-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-light-surface text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg" data-design-text-token="label-lg">
+            Cancel
+          </button>
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 font-label text-label-lg" data-design-text-token="label-lg">
+            Confirm Release
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Progress Update -->
+  <div id="progress-modal" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-light-scrim/40 p-gutter-lg">
+    <div class="w-full max-w-md rounded-lg border border-light-outline-variant bg-light-surface p-gutter-xl space-y-gutter-lg">
+      <div class="flex items-start justify-between gap-gutter-md">
+        <h2 id="progress-modal-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Add Progress Update</h2>
+        <button type="button" id="close-progress-modal" aria-label="Close modal" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form id="progress-form" class="space-y-gutter-lg">
+        <div class="space-y-gutter-xs">
+          <label for="progress-percent-input" class="block font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Completion (%)</label>
+          <input id="progress-percent-input" type="number" min="0" max="100" value="65" class="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+        </div>
+        <div class="space-y-gutter-xs">
+          <label for="progress-note-input" class="block font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Progress Note</label>
+          <textarea id="progress-note-input" rows="3" required placeholder="Describe what was completed..." class="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button type="button" id="cancel-progress-btn" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-light-surface text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg" data-design-text-token="label-lg">Cancel</button>
+          <button type="submit" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 font-label text-label-lg" data-design-text-token="label-lg">Save Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var taskState = {
+        owner: 'Maya Lin',
+        status: 'In Progress',
+        progress: 65,
+        perspective: 'owner', // 'owner' | 'other' | 'unassigned' | 'admin'
+        timeline: [
+          {
+            actor: 'Maya Lin',
+            roleTag: 'Current Owner',
+            isCurrentOwner: true,
+            action: 'Added progress update',
+            time: 'Dec 02, 2026 · 10:15 AM',
+            note: 'Reconciled FY 2023-24 and FY 2024-25 audited balance sheets with Form 10AB schedules. Awaiting signed trustee resolution.'
+          },
+          {
+            actor: 'Maya Lin',
+            roleTag: 'Current Owner',
+            isCurrentOwner: true,
+            action: 'Uploaded 2 documents',
+            time: 'Dec 02, 2026 · 09:40 AM',
+            note: 'Uploaded Audited_Financials_FY23_FY25.xlsx and Form_10AB_Draft_Schedules.pdf.'
+          },
+          {
+            actor: 'Maya Lin',
+            roleTag: 'Current Owner',
+            isCurrentOwner: true,
+            action: 'Picked up task from pool',
+            time: 'Dec 01, 2026 · 05:10 PM',
+            note: 'Assumed ownership after Employee A handover. No work history reset.'
+          },
+          {
+            actor: 'Employee A',
+            roleTag: 'Previous Contributor',
+            isCurrentOwner: false,
+            action: 'Released task with handover',
+            time: 'Dec 01, 2026 · 04:30 PM',
+            note: 'Handover note: Completed initial Trust Deed & PAN verification and uploaded 3 baseline PDFs. Releasing task due to field audit travel; FY 2024-25 schedule reconciliation remains.'
+          },
+          {
+            actor: 'Employee A',
+            roleTag: 'Previous Contributor',
+            isCurrentOwner: false,
+            action: 'Updated status to In Progress',
+            time: 'Dec 01, 2026 · 11:20 AM',
+            note: 'Verified Trust Deed and PAN copy against Helping Hands Foundation records.'
+          },
+          {
+            actor: 'Employee A',
+            roleTag: 'Previous Contributor',
+            isCurrentOwner: false,
+            action: 'Picked up task',
+            time: 'Dec 01, 2026 · 10:05 AM',
+            note: 'Picked up from unassigned task pool.'
+          },
+          {
+            actor: 'Elena Rostova (Admin)',
+            roleTag: 'Admin',
+            isCurrentOwner: false,
+            action: 'Created task TSK-114',
+            time: 'Dec 01, 2026 · 09:00 AM',
+            note: 'Created Permanent 12A documentation task for Helping Hands Foundation with High priority.'
+          }
+        ]
+      };
+
+      var roleActionsEl = document.getElementById('role-actions');
+      var headerOwnerEl = document.getElementById('header-owner-display');
+      var overviewOwnerBox = document.getElementById('overview-owner-box');
+      var perspectiveSelect = document.getElementById('perspective-select');
+      var timelineEl = document.getElementById('activity-timeline');
+      var activityCountBadge = document.getElementById('activity-count-badge');
+      var feedbackEl = document.getElementById('action-feedback');
+      var feedbackText = document.getElementById('action-feedback-text');
+      var releaseModal = document.getElementById('release-modal');
+      var progressModal = document.getElementById('progress-modal');
+
+      function showFeedback(msg) {
+        feedbackText.textContent = msg;
+        feedbackEl.classList.remove('hidden');
+      }
+
+      document.getElementById('dismiss-feedback').addEventListener('click', function () {
+        feedbackEl.classList.add('hidden');
+      });
+
+      function renderOwnerDisplay() {
+        if (!taskState.owner) {
+          headerOwnerEl.innerHTML = '<span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md" data-design-text-token="label-md">Available to Pick</span>';
+          overviewOwnerBox.innerHTML = '<span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md" data-design-text-token="label-md">Available to Pick</span><span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">In pool</span>';
+        } else {
+          var initials = taskState.owner.split(' ').map(function (p) { return p[0]; }).join('').slice(0, 2).toUpperCase();
+          headerOwnerEl.innerHTML = '<span class="w-5 h-5 rounded-full bg-light-primary-container text-light-on-primary-container inline-flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">' + initials + '</span><span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">' + taskState.owner + '</span>';
+          overviewOwnerBox.innerHTML = '<div class="flex items-center gap-gutter-sm"><span class="w-6 h-6 rounded-full bg-light-primary-container text-light-on-primary-container inline-flex items-center justify-center font-label text-label-sm" data-design-text-token="label-sm">' + initials + '</span><span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">' + taskState.owner + '</span></div><span class="px-gutter-sm py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>';
+        }
+      }
+
+      function renderActions() {
+        var p = taskState.perspective;
+        if (p === 'admin-owner') {
+          roleActionsEl.innerHTML =
+            '<button type="button" id="btn-add-progress" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">add_comment</span><span>Add Progress Update</span></button>' +
+            '<button type="button" id="btn-release-task" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span><span>Release Task</span></button>' +
+            '<button type="button" id="btn-edit-task" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span><span>Edit Task</span></button>';
+        } else if (p === 'admin') {
+          var pickAdminBtn = !taskState.owner
+            ? '<button type="button" id="btn-pick-task" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">front_hand</span><span>Pick Task</span></button>'
+            : '';
+          roleActionsEl.innerHTML =
+            pickAdminBtn +
+            '<button type="button" id="btn-edit-task" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span><span>Edit Task</span></button>' +
+            '<button type="button" id="btn-reassign" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">swap_horiz</span><span>Assign / Reassign</span></button>' +
+            '<button type="button" id="btn-admin-status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 font-label text-label-lg" data-design-text-token="label-lg"><span>Change Status</span></button>';
+        } else if (!taskState.owner || p === 'unassigned') {
+          roleActionsEl.innerHTML =
+            '<button type="button" id="btn-pick-task" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">front_hand</span><span>Pick Task</span></button>';
+        } else if (p === 'owner') {
+          roleActionsEl.innerHTML =
+            '<button type="button" id="btn-update-status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg" data-design-text-token="label-lg"><span>Update Status</span></button>' +
+            '<button type="button" id="btn-add-progress" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary border border-light-primary hover:opacity-90 font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">add_comment</span><span>Add Progress Update</span></button>' +
+            '<button type="button" id="btn-release-task" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-lg" data-design-text-token="label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span><span>Release Task</span></button>';
+        } else {
+          roleActionsEl.innerHTML =
+            '<div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span><span>Owned by ' + taskState.owner + ' &middot; Pickup unavailable</span></div>';
+        }
+
+        var releaseBtn = document.getElementById('btn-release-task');
+        if (releaseBtn) {
+          releaseBtn.addEventListener('click', function () {
+            document.getElementById('handover-note-input').value = '';
+            document.getElementById('handover-note-error').classList.add('hidden');
+            releaseModal.classList.remove('hidden');
+          });
+        }
+
+        var progressBtn = document.getElementById('btn-add-progress');
+        if (progressBtn) {
+          progressBtn.addEventListener('click', function () {
+            progressModal.classList.remove('hidden');
+          });
+        }
+
+        var pickBtn = document.getElementById('btn-pick-task');
+        if (pickBtn) {
+          pickBtn.addEventListener('click', function () {
+            var isAdminPick = taskState.perspective === 'admin';
+            taskState.owner = isAdminPick ? 'Elena Rostova (Admin)' : 'Employee C';
+            taskState.perspective = isAdminPick ? 'admin-owner' : 'owner';
+            perspectiveSelect.value = taskState.perspective;
+            taskState.timeline.forEach(function (item) {
+              if (item.isCurrentOwner) {
+                item.isCurrentOwner = false;
+                item.roleTag = 'Previous Contributor';
+              }
+            });
+            taskState.timeline.unshift({
+              actor: taskState.owner,
+              roleTag: 'Current Owner',
+              isCurrentOwner: true,
+              action: 'Picked up task from pool',
+              time: 'Just now',
+              note: 'Picked up TSK-114 from available pool with full history and documents preserved.'
+            });
+            renderAll();
+            showFeedback('Task TSK-114 assigned to ' + taskState.owner + '. Previous history and documents preserved.');
+          });
+        }
+      }
+
+      function renderTimeline() {
+        timelineEl.innerHTML = taskState.timeline.map(function (entry) {
+          var badgeClass = entry.isCurrentOwner
+            ? 'bg-info-container text-on-info-container'
+            : 'bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant';
+          var dotClass = entry.isCurrentOwner ? 'bg-light-primary' : 'bg-light-outline';
+          return (
+            '<li class="relative">' +
+              '<span class="absolute -left-[31px] top-1 w-3 h-3 rounded-full border-2 border-light-surface ' + dotClass + '" aria-hidden="true"></span>' +
+              '<div class="rounded p-gutter-md border border-light-outline-variant bg-light-surface-container-low space-y-gutter-xs">' +
+                '<div class="flex flex-wrap items-center justify-between gap-gutter-sm">' +
+                  '<div class="flex flex-wrap items-center gap-gutter-sm">' +
+                    '<span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">' + entry.actor + '</span>' +
+                    '<span class="px-gutter-sm py-0.5 rounded-full font-label text-label-sm ' + badgeClass + '" data-design-text-token="label-sm">' + entry.roleTag + '</span>' +
+                    '<span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">&middot; ' + entry.action + '</span>' +
+                  '</div>' +
+                  '<span class="font-body text-body-sm text-light-outline tabular-nums" data-design-text-token="body-sm">' + entry.time + '</span>' +
+                '</div>' +
+                '<p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">' + entry.note + '</p>' +
+              '</div>' +
+            '</li>'
+          );
+        }).join('');
+        activityCountBadge.textContent = String(taskState.timeline.length);
+      }
+
+      function renderAll() {
+        renderOwnerDisplay();
+        renderActions();
+        renderTimeline();
+      }
+
+      perspectiveSelect.addEventListener('change', function () {
+        taskState.perspective = perspectiveSelect.value;
+        if (taskState.perspective === 'unassigned') {
+          taskState.owner = null;
+        } else if (taskState.perspective === 'admin-owner') {
+          taskState.owner = 'Elena Rostova (Admin)';
+        } else if (!taskState.owner || taskState.owner === 'Elena Rostova (Admin)') {
+          taskState.owner = 'Maya Lin';
+        }
+        renderAll();
+      });
+
+      // Tabs
+      var tabBtns = document.querySelectorAll('.tab-btn');
+      var tabPanels = {
+        overview: document.getElementById('panel-overview'),
+        activity: document.getElementById('panel-activity'),
+        documents: document.getElementById('panel-documents')
+      };
+
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-tab');
+          tabBtns.forEach(function (b) {
+            var active = b.getAttribute('data-tab') === target;
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+            b.className = active
+              ? 'tab-btn pb-gutter-md border-b-2 border-light-primary text-light-primary font-label text-label-lg inline-flex items-center gap-gutter-xs transition-colors duration-state-change'
+              : 'tab-btn pb-gutter-md border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg inline-flex items-center gap-gutter-xs transition-colors duration-state-change';
+          });
+          Object.keys(tabPanels).forEach(function (key) {
+            if (key === target) {
+              tabPanels[key].classList.remove('hidden');
+            } else {
+              tabPanels[key].classList.add('hidden');
+            }
+          });
+        });
+      });
+
+      // Release Modal Handlers
+      document.getElementById('close-release-modal').addEventListener('click', function () {
+        releaseModal.classList.add('hidden');
+      });
+      document.getElementById('cancel-release-btn').addEventListener('click', function () {
+        releaseModal.classList.add('hidden');
+      });
+      document.getElementById('release-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var note = document.getElementById('handover-note-input').value.trim();
+        if (!note) {
+          document.getElementById('handover-note-error').classList.remove('hidden');
+          return;
+        }
+        var previousOwner = taskState.owner || 'Maya Lin';
+        taskState.owner = null;
+        taskState.perspective = 'unassigned';
+        perspectiveSelect.value = 'unassigned';
+        taskState.timeline.forEach(function (item) {
+          if (item.actor === previousOwner) {
+            item.isCurrentOwner = false;
+            item.roleTag = 'Previous Contributor';
+          }
+        });
+        taskState.timeline.unshift({
+          actor: previousOwner,
+          roleTag: 'Previous Contributor',
+          isCurrentOwner: false,
+          action: 'Released task with handover',
+          time: 'Just now',
+          note: 'Handover note: ' + note
+        });
+        releaseModal.classList.add('hidden');
+        renderAll();
+        showFeedback('Task released to available pool with handover note. Status, progress, and documents preserved.');
+      });
+
+      // Progress Modal Handlers
+      document.getElementById('close-progress-modal').addEventListener('click', function () {
+        progressModal.classList.add('hidden');
+      });
+      document.getElementById('cancel-progress-btn').addEventListener('click', function () {
+        progressModal.classList.add('hidden');
+      });
+      document.getElementById('progress-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var pct = Math.min(100, Math.max(0, Number(document.getElementById('progress-percent-input').value) || 0));
+        var note = document.getElementById('progress-note-input').value.trim();
+        if (!note) return;
+        taskState.progress = pct;
+        document.getElementById('progress-percent-label').textContent = pct + '% Complete';
+        document.getElementById('progress-bar-fill').style.width = pct + '%';
+        document.getElementById('latest-update-text').textContent = note;
+        document.getElementById('latest-update-meta').textContent = (taskState.owner || 'Maya Lin') + ' · Just now';
+        taskState.timeline.unshift({
+          actor: taskState.owner || 'Maya Lin',
+          roleTag: 'Current Owner',
+          isCurrentOwner: true,
+          action: 'Added progress update (' + pct + '%)',
+          time: 'Just now',
+          note: note
+        });
+        progressModal.classList.add('hidden');
+        renderAll();
+        showFeedback('Progress update saved.');
+      });
+
+      // Document Checklist & Sign-Off Gate
+      var gateCbs = document.querySelectorAll('.doc-gate-cb');
+      var gateBadge = document.getElementById('checklist-progress-badge');
+      var gateNote = document.getElementById('signoff-gate-note');
+      var gateCompleteBtn = document.getElementById('btn-mark-completed-gate');
+
+      function syncDocGate() {
+        var total = gateCbs.length;
+        var checked = 0;
+        gateCbs.forEach(function (cb) {
+          var li = cb.closest('li');
+          var statusEl = li ? li.querySelector('span:last-child') : null;
+          if (cb.checked) {
+            checked++;
+            if (li) li.classList.remove('bg-warning-container/20');
+            if (statusEl) {
+              statusEl.textContent = 'Verified';
+              statusEl.className = 'font-label text-label-sm text-success';
+            }
+          } else {
+            if (li) li.classList.add('bg-warning-container/20');
+            if (statusEl) {
+              statusEl.textContent = 'Pending';
+              statusEl.className = 'doc-gate-status font-label text-label-sm text-warning';
+            }
+          }
+        });
+        var remaining = total - checked;
+        if (gateBadge) {
+          gateBadge.textContent = checked + ' of ' + total + ' verified';
+          gateBadge.className = remaining === 0
+            ? 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums'
+            : 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums';
+        }
+        if (gateNote) {
+          gateNote.innerHTML = remaining === 0
+            ? '<span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">lock_open</span><span>All required filings verified. Ready for final sign-off.</span>'
+            : '<span class="material-symbols-outlined text-[16px] text-warning" aria-hidden="true">lock</span><span>Sign-off locked: verify ' + remaining + ' remaining document' + (remaining > 1 ? 's' : '') + ' to unlock completion.</span>';
+        }
+        if (gateCompleteBtn) {
+          gateCompleteBtn.disabled = remaining > 0;
+          gateCompleteBtn.classList.toggle('opacity-50', remaining > 0);
+          gateCompleteBtn.classList.toggle('cursor-not-allowed', remaining > 0);
+          gateCompleteBtn.classList.toggle('hover:opacity-90', remaining === 0);
+        }
+      }
+
+      gateCbs.forEach(function (cb) {
+        cb.addEventListener('change', syncDocGate);
+      });
+
+      if (gateCompleteBtn) {
+        gateCompleteBtn.addEventListener('click', function () {
+          var headerBadge = document.getElementById('header-status-badge');
+          var headerText = document.getElementById('header-status-text');
+          if (headerBadge && headerText) {
+            headerBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container';
+            headerText.textContent = 'Completed';
+          }
+          document.getElementById('progress-percent-label').textContent = '100% Complete';
+          document.getElementById('progress-bar-fill').style.width = '100%';
+          taskState.timeline.unshift({
+            actor: taskState.owner || 'Maya Lin',
+            roleTag: 'Current Owner',
+            isCurrentOwner: true,
+            action: 'Verified all 4 compliance documents & marked Completed',
+            time: 'Just now',
+            note: 'Sign-off gate passed with all required 12A filings verified.'
+          });
+          renderAll();
+          showFeedback('All compliance documents verified. Task TSK-114 marked Completed.');
+        });
+      }
+
+      renderAll();
+    })();
+  </script>
+
+  <div id="mobile-sidebar-backdrop" class="hidden fixed inset-0 z-20 bg-light-scrim/40 lg:hidden" aria-hidden="true"></div>
+  <script>
+    (function () {
+      var btn = document.getElementById('mobile-nav-toggle');
+      var sidebar = document.getElementById('app-sidebar');
+      var backdrop = document.getElementById('mobile-sidebar-backdrop');
+      if (!btn || !sidebar || !backdrop) return;
+      function closeSidebar() {
+        sidebar.classList.add('hidden');
+        sidebar.classList.remove('flex', 'fixed', 'inset-y-0', 'left-0', 'z-30', 'w-60');
+        backdrop.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+      function openSidebar() {
+        sidebar.classList.remove('hidden');
+        sidebar.classList.add('flex', 'fixed', 'inset-y-0', 'left-0', 'z-30', 'w-60');
+        backdrop.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+      }
+      btn.addEventListener('click', function (e) {
+        e.stopImmediatePropagation();
+        if (sidebar.classList.contains('hidden')) openSidebar();
+        else closeSidebar();
+      });
+      backdrop.addEventListener('click', closeSidebar);
+    })();
+  </script>
+
+
+
+</body></html>

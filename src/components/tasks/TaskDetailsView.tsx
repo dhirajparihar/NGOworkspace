@@ -1,0 +1,967 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import * as Tabs from '@radix-ui/react-tabs';
+import {
+  Archive,
+  ArrowLeft,
+  ArrowLeftRight,
+  CheckCircle2,
+  Download,
+  Edit,
+  FileText,
+  Hand,
+  Lock,
+  LogOut,
+  MessageSquarePlus,
+  RotateCcw,
+  Send,
+  Upload,
+} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
+import { Input, Select } from '@/components/ui/FormControls';
+import { useToast } from '@/components/ui/Toast';
+import { TaskDetailsModals } from './TaskDetailsModals';
+import { cn, formatDate, formatRelativeTime, getInitials } from '@/lib/utils';
+import { TaskPriority, TaskStatus, TASK_STATUS_LABELS, UserRole } from '@/models/constants';
+
+export interface ChecklistItemDTO {
+  id: string;
+  label: string;
+  sortOrder: number;
+  isVerified: boolean;
+  verifiedByName: string | null;
+}
+
+export interface TaskDetailFullDTO {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  clientId: string;
+  clientName: string;
+  serviceName: string;
+  ownerId: string | null;
+  ownerName: string | null;
+  createdByName: string;
+  lastUpdatedByName: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  progressPercent: number;
+  dueDate: string;
+  createdAt: string;
+  lastUpdatedAt: string;
+  latestProgressNote: string;
+  latestHandoverNote: {
+    authorName: string;
+    note: string;
+    releasedAt: string;
+  } | null;
+  checklist: ChecklistItemDTO[];
+}
+
+export interface ActivityDTO {
+  id: string;
+  actorName: string;
+  actorRoleSnapshot: 'Current Owner' | 'Previous Contributor' | 'Admin' | 'Client Portal';
+  actionType: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface DocumentDTO {
+  id: string;
+  fileName: string;
+  uploadedByLabel: string;
+  uploadedViaPortal: boolean;
+  createdAt: string;
+}
+
+export function TaskDetailsView({
+  initialTask,
+  initialActivities,
+  initialDocuments,
+  teammates,
+  currentUser,
+  requireHandoverNote,
+  allowEmployeeTransfer,
+}: {
+  initialTask: TaskDetailFullDTO;
+  initialActivities: ActivityDTO[];
+  initialDocuments: DocumentDTO[];
+  teammates: Array<{ id: string; name: string }>;
+  currentUser: { id: string; name: string; role: UserRole };
+  requireHandoverNote: boolean;
+  allowEmployeeTransfer: boolean;
+}) {
+  const router = useRouter();
+  const { showToast } = useToast();
+
+  const [task, setTask] = useState<TaskDetailFullDTO>(initialTask);
+  const [activities, setActivities] = useState<ActivityDTO[]>(initialActivities);
+  const [documents, setDocuments] = useState<DocumentDTO[]>(initialDocuments);
+  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  // Modals
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [handoverNote, setHandoverNote] = useState('');
+  const [handoverError, setHandoverError] = useState('');
+
+  const [progressOpen, setProgressOpen] = useState(false);
+  const [progressPercent, setProgressPercent] = useState(task.progressPercent);
+  const [progressNote, setProgressNote] = useState('');
+
+  const [reassignOpen, setReassignOpen] = useState(false);
+  const [targetOwnerId, setTargetOwnerId] = useState(task.ownerId || '');
+  const [reassignNote, setReassignNote] = useState('');
+
+  const [remarkInput, setRemarkInput] = useState('');
+
+  const isAdmin = currentUser.role === 'ADMIN';
+  const isOwner = task.ownerId === currentUser.id;
+  const isPool = !task.ownerId && (task.status === 'AVAILABLE' || task.status === 'RELEASED');
+  const canEdit = isAdmin || isOwner;
+  const isCompleted = task.status === 'COMPLETED' || task.status === 'ARCHIVED';
+  const isOverdue = !isCompleted && new Date(task.dueDate).getTime() < Date.now();
+
+  const verifiedCount = task.checklist.filter((c) => c.isVerified).length;
+  const totalChecklist = task.checklist.length;
+  const checklistGateOpen = totalChecklist === 0 || verifiedCount === totalChecklist;
+
+  async function refreshTask() {
+    const res = await fetch(`/api/tasks/${task.id}`);
+    if (res.ok) {
+      const data = await res.json();
+      setTask(data.task);
+      setActivities(data.activities);
+      if (data.documents) setDocuments(data.documents);
+    }
+    router.refresh();
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('taskId', task.id);
+      const res = await fetch('/api/documents', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'File upload failed.', 'error');
+        return;
+      }
+      showToast(`Uploaded ${data.document.fileName}`);
+      await refreshTask();
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handlePickUp() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/pickup`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Unable to pick up task.', 'error');
+        return;
+      }
+      showToast(`Picked up ${task.code}. Work history preserved.`);
+      await refreshTask();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRelease(e: React.FormEvent) {
+    e.preventDefault();
+    if (requireHandoverNote && !handoverNote.trim()) {
+      setHandoverError('A handover note is required before releasing this task.');
+      return;
+    }
+    setHandoverError('');
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/release`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handoverNote: handoverNote.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Unable to release task.', 'error');
+        return;
+      }
+      setReleaseOpen(false);
+      setHandoverNote('');
+      showToast(`${task.code} released to Open Pool with handover note.`);
+      await refreshTask();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStatusChange(nextStatus: TaskStatus) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Status update failed.', 'error');
+        return;
+      }
+      showToast(
+        data.task?.status === 'PENDING_APPROVAL'
+          ? 'Submitted for admin approval.'
+          : 'Task status updated.'
+      );
+      await refreshTask();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleChecklist(item: ChecklistItemDTO) {
+    if (!canEdit) return;
+    const nextVal = !item.isVerified;
+    setTask((prev) => ({
+      ...prev,
+      checklist: prev.checklist.map((c) =>
+        c.id === item.id ? { ...c, isVerified: nextVal } : c
+      ),
+    }));
+    const res = await fetch(`/api/tasks/${task.id}/checklist`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId: item.id, isVerified: nextVal }),
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      showToast(data.error?.message || 'Unable to update checklist.', 'error');
+    }
+    await refreshTask();
+  }
+
+  async function handleProgressSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!progressNote.trim()) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/progress`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ progressPercent, note: progressNote.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Failed to save progress.', 'error');
+        return;
+      }
+      setProgressOpen(false);
+      setProgressNote('');
+      showToast('Progress update saved.');
+      await refreshTask();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReassignSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/reassign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ownerId: targetOwnerId || null,
+          note: reassignNote.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Unable to reassign task.', 'error');
+        return;
+      }
+      setReassignOpen(false);
+      setReassignNote('');
+      showToast('Task ownership updated.');
+      await refreshTask();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAddRemark(e: React.FormEvent) {
+    e.preventDefault();
+    if (!remarkInput.trim()) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/remarks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note: remarkInput.trim() }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error?.message || 'Unable to post remark.', 'error');
+        return;
+      }
+      setRemarkInput('');
+      showToast('Remark posted to timeline.');
+      await refreshTask();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <header className="sticky top-0 z-20 min-h-[52px] px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-gutter-md shrink-0">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-sm min-w-0">
+          <Link
+            href={isAdmin ? '/admin/tasks' : '/workspace/tasks'}
+            className="inline-flex items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant hover:text-on-surface"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Tasks</span>
+          </Link>
+          <span className="text-outline">/</span>
+          <span className="font-mono text-mono-sm text-on-surface">{task.code}</span>
+        </nav>
+
+        {canEdit && !isCompleted && (
+          <div className="flex items-center gap-gutter-sm">
+            <Select
+              controlSize="sm"
+              className="w-auto"
+              aria-label="Update task status"
+              value={task.status}
+              disabled={busy}
+              onChange={(e) => handleStatusChange(e.target.value as TaskStatus)}
+            >
+              {['AVAILABLE', 'RELEASED', 'PENDING_APPROVAL'].includes(task.status) && (
+                <option value={task.status} disabled>
+                  {TASK_STATUS_LABELS[task.status]}
+                </option>
+              )}
+              <option value="IN_PROGRESS">In Progress</option>
+              <option value="AWAITING_CLIENT">Awaiting Client</option>
+              <option value="COMPLETED" disabled={!checklistGateOpen}>
+                Completed {!checklistGateOpen ? '(Verify checklist)' : ''}
+              </option>
+              {isAdmin && <option value="ARCHIVED">Archived</option>}
+            </Select>
+          </div>
+        )}
+      </header>
+
+      <main className="flex-1 p-gutter-lg lg:p-gutter-xl space-y-gutter-xl overflow-y-auto">
+        {/* Header Card */}
+        <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg lg:p-gutter-xl space-y-gutter-lg">
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-gutter-lg">
+            <div className="space-y-gutter-sm min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-gutter-sm">
+                <span className="px-gutter-sm py-0.5 rounded bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface">
+                  {task.code}
+                </span>
+                <StatusBadge status={task.status} isOverdue={isOverdue} />
+                <PriorityIndicator priority={task.priority} />
+              </div>
+              <h1 className="font-headline text-headline-lg text-on-surface">{task.title}</h1>
+            </div>
+
+            {/* Role & Ownership Actions */}
+            <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
+              {isPool && !isCompleted && (
+                <Button onClick={handlePickUp} loading={busy}>
+                  <Hand className="w-4 h-4" />
+                  <span>{task.latestHandoverNote ? 'Pick Up & Continue' : 'Pick Task'}</span>
+                </Button>
+              )}
+
+              {canEdit && !isCompleted && (
+                <>
+                  <Button
+                    onClick={() => {
+                      setProgressPercent(task.progressPercent);
+                      setProgressOpen(true);
+                    }}
+                  >
+                    <MessageSquarePlus className="w-4 h-4" />
+                    <span>Add Progress Update</span>
+                  </Button>
+
+                  {task.ownerId && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setReleaseOpen(true)}
+                      className="text-error border-outline-variant hover:bg-error-container/40"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Release Task</span>
+                    </Button>
+                  )}
+
+                  {(isAdmin || (isOwner && allowEmployeeTransfer)) && (
+                    <Button variant="secondary" onClick={() => setReassignOpen(true)}>
+                      <ArrowLeftRight className="w-4 h-4" />
+                      <span>{isAdmin ? 'Assign / Reassign' : 'Transfer'}</span>
+                    </Button>
+                  )}
+
+                  <Link
+                    href={`/tasks/${task.id}/edit`}
+                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg"
+                  >
+                    <Edit className="w-4 h-4" />
+                    <span>Edit Task</span>
+                  </Link>
+                </>
+              )}
+
+              {canEdit && isCompleted && (
+                <>
+                  <Button
+                    variant="secondary"
+                    loading={busy}
+                    onClick={() => handleStatusChange('IN_PROGRESS')}
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>{task.status === 'ARCHIVED' ? 'Restore Task' : 'Reopen Task'}</span>
+                  </Button>
+                  {isAdmin && task.status === 'COMPLETED' && (
+                    <Button
+                      variant="secondary"
+                      loading={busy}
+                      onClick={() => handleStatusChange('ARCHIVED')}
+                    >
+                      <Archive className="w-4 h-4" />
+                      <span>Archive</span>
+                    </Button>
+                  )}
+                </>
+              )}
+
+              {!isPool && !canEdit && task.ownerName && (
+                <span className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface-variant">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Owned by {task.ownerName} · Pickup unavailable</span>
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Metadata Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-lg pt-gutter-lg border-t border-outline-variant">
+            <div className="space-y-gutter-xs">
+              <span className="block font-label text-label-sm text-outline uppercase">
+                NGO / Client
+              </span>
+              {isAdmin ? (
+                <Link
+                  href={`/admin/clients/${task.clientId}`}
+                  className="block font-label text-label-lg text-primary hover:underline"
+                >
+                  {task.clientName}
+                </Link>
+              ) : (
+                <span className="block font-label text-label-lg text-on-surface">
+                  {task.clientName}
+                </span>
+              )}
+            </div>
+            <div className="space-y-gutter-xs">
+              <span className="block font-label text-label-sm text-outline uppercase">
+                Service Category
+              </span>
+              <span className="block font-label text-label-lg text-on-surface">
+                {task.serviceName}
+              </span>
+            </div>
+            <div className="space-y-gutter-xs">
+              <span className="block font-label text-label-sm text-outline uppercase">
+                Due Date
+              </span>
+              <span
+                className={cn(
+                  'block font-label text-label-lg tabular-nums',
+                  isOverdue ? 'text-error' : 'text-on-surface'
+                )}
+              >
+                {formatDate(task.dueDate)}
+              </span>
+            </div>
+            <div className="space-y-gutter-xs">
+              <span className="block font-label text-label-sm text-outline uppercase">
+                Current Owner
+              </span>
+              {task.ownerName ? (
+                <div className="flex items-center gap-gutter-xs">
+                  <span className="w-5 h-5 rounded-full bg-primary-container text-on-primary-container inline-flex items-center justify-center font-label text-label-sm">
+                    {getInitials(task.ownerName)}
+                  </span>
+                  <span className="font-label text-label-lg text-on-surface">
+                    {task.ownerName}
+                  </span>
+                </div>
+              ) : (
+                <span className="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">
+                  Available to Pick
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Tabs */}
+        <Tabs.Root defaultValue="overview" className="space-y-gutter-lg">
+          <Tabs.List className="flex items-center gap-gutter-lg border-b border-outline-variant">
+            <Tabs.Trigger
+              value="overview"
+              className="pb-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
+            >
+              Overview
+            </Tabs.Trigger>
+            <Tabs.Trigger
+              value="activity"
+              className="pb-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg inline-flex items-center gap-gutter-xs"
+            >
+              <span>Activity &amp; History</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm tabular-nums">
+                {activities.length}
+              </span>
+            </Tabs.Trigger>
+            <Tabs.Trigger
+              value="documents"
+              className="pb-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg inline-flex items-center gap-gutter-xs"
+            >
+              <span>Documents</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm tabular-nums">
+                {documents.length}
+              </span>
+            </Tabs.Trigger>
+          </Tabs.List>
+
+          {/* OVERVIEW TAB */}
+          <Tabs.Content
+            value="overview"
+            className="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-start"
+          >
+            <div className="lg:col-span-2 space-y-gutter-lg">
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Task Description &amp; Instructions
+                </h2>
+                <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
+                  {task.description || 'No additional written instructions provided.'}
+                </p>
+              </div>
+
+              {/* Current Progress */}
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-headline text-headline-sm text-on-surface">
+                    Current Progress
+                  </h2>
+                  <span className="font-label text-label-lg text-primary tabular-nums">
+                    {task.progressPercent}% Complete
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+                  <div
+                    className="h-full bg-primary rounded-full transition-all"
+                    style={{ width: `${task.progressPercent}%` }}
+                  />
+                </div>
+                {task.latestProgressNote && (
+                  <div className="rounded p-gutter-md bg-surface-container-low border border-outline-variant space-y-gutter-xs">
+                    <span className="font-label text-label-md text-on-surface block">
+                      Latest Progress Update
+                    </span>
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      {task.latestProgressNote}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Document Checklist & Sign-Off Gate */}
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div>
+                    <h2 className="font-headline text-headline-sm text-on-surface">
+                      Document Checklist &amp; Sign-Off Gate
+                    </h2>
+                    <p className="font-body text-body-sm text-on-surface-variant">
+                      All required compliance items must be verified before marking this task
+                      completed.
+                    </p>
+                  </div>
+                  {totalChecklist > 0 && (
+                    <span
+                      className={cn(
+                        'inline-flex items-center px-gutter-sm py-0.5 rounded-full font-label text-label-sm tabular-nums',
+                        checklistGateOpen
+                          ? 'bg-success-container text-on-success-container'
+                          : 'bg-warning-container text-on-warning-container'
+                      )}
+                    >
+                      {verifiedCount} of {totalChecklist} verified
+                    </span>
+                  )}
+                </div>
+
+                {totalChecklist > 0 ? (
+                  <ul className="divide-y divide-outline-variant border border-outline-variant rounded">
+                    {task.checklist.map((item) => (
+                      <li
+                        key={item.id}
+                        className={cn(
+                          'px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm',
+                          !item.isVerified && 'bg-warning-container/15'
+                        )}
+                      >
+                        <label
+                          className={cn(
+                            'flex items-center gap-gutter-sm',
+                            canEdit && !isCompleted ? 'cursor-pointer' : 'cursor-default'
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={item.isVerified}
+                            disabled={!canEdit || isCompleted}
+                            onChange={() => handleToggleChecklist(item)}
+                            className="w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary"
+                          />
+                          <span className="font-body text-body-md text-on-surface">
+                            {item.label}
+                          </span>
+                        </label>
+                        <span
+                          className={cn(
+                            'font-label text-label-sm',
+                            item.isVerified ? 'text-success' : 'text-warning'
+                          )}
+                        >
+                          {item.isVerified ? 'Verified' : 'Pending'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    No checklist items configured. Ready for completion.
+                  </p>
+                )}
+
+                {canEdit && !isCompleted && (
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs">
+                    <span className="inline-flex items-center gap-gutter-xs font-body text-body-sm text-on-surface-variant">
+                      {checklistGateOpen ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 text-success" />
+                          <span>All checklist gates verified. Ready to complete.</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-4 h-4 text-warning" />
+                          <span>
+                            Sign-off locked: verify {totalChecklist - verifiedCount} remaining
+                            item(s) to unlock completion.
+                          </span>
+                        </>
+                      )}
+                    </span>
+                    <Button
+                      disabled={!checklistGateOpen || busy}
+                      onClick={() => handleStatusChange('COMPLETED')}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Mark Completed</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column: Ownership Continuity & Audit Metadata */}
+            <div className="space-y-gutter-lg">
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Ownership &amp; Continuity
+                </h2>
+                <div className="space-y-gutter-md">
+                  <div className="p-gutter-md rounded bg-surface-container-low border border-outline-variant space-y-gutter-xs">
+                    <span className="block font-label text-label-sm text-outline uppercase">
+                      Current Owner
+                    </span>
+                    {task.ownerName ? (
+                      <div className="flex items-center justify-between">
+                        <span className="font-label text-label-lg text-on-surface">
+                          {task.ownerName}
+                        </span>
+                        <span
+                          className={cn(
+                            'px-gutter-sm py-0.5 rounded-full font-label text-label-sm',
+                            task.status === 'COMPLETED'
+                              ? 'bg-success-container text-on-success-container'
+                              : task.status === 'ARCHIVED'
+                                ? 'bg-surface-container text-outline'
+                                : 'bg-info-container text-on-info-container'
+                          )}
+                        >
+                          {task.status === 'COMPLETED'
+                            ? 'Completed'
+                            : task.status === 'ARCHIVED'
+                              ? 'Archived'
+                              : 'Active'}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">
+                        Available in Pool
+                      </span>
+                    )}
+                  </div>
+
+                  {task.latestHandoverNote && (
+                    <div className="p-gutter-md rounded bg-surface border border-outline-variant space-y-gutter-xs">
+                      <div className="flex items-center justify-between gap-gutter-sm">
+                        <span className="font-label text-label-sm text-outline uppercase">
+                          Previous Contributor
+                        </span>
+                        <span className="font-body text-body-sm text-outline tabular-nums">
+                          {formatDate(task.latestHandoverNote.releasedAt)}
+                        </span>
+                      </div>
+                      <p className="font-label text-label-md text-on-surface">
+                        {task.latestHandoverNote.authorName}
+                      </p>
+                      <p className="font-body text-body-sm text-on-surface-variant">
+                        Handover note: &ldquo;{task.latestHandoverNote.note}&rdquo;
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+                <h2 className="font-headline text-headline-sm text-on-surface">Record Details</h2>
+                <dl className="space-y-gutter-sm">
+                  <div className="flex items-center justify-between py-gutter-xs border-b border-outline-variant">
+                    <dt className="font-body text-body-sm text-on-surface-variant">Created by</dt>
+                    <dd className="font-label text-label-md text-on-surface">
+                      {task.createdByName}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-gutter-xs border-b border-outline-variant">
+                    <dt className="font-body text-body-sm text-on-surface-variant">Created date</dt>
+                    <dd className="font-label text-label-md text-on-surface tabular-nums">
+                      {formatDate(task.createdAt)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-gutter-xs border-b border-outline-variant">
+                    <dt className="font-body text-body-sm text-on-surface-variant">
+                      Last updated by
+                    </dt>
+                    <dd className="font-label text-label-md text-on-surface">
+                      {task.lastUpdatedByName}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-gutter-xs">
+                    <dt className="font-body text-body-sm text-on-surface-variant">
+                      Last updated date
+                    </dt>
+                    <dd className="font-label text-label-md text-on-surface tabular-nums">
+                      {formatDate(task.lastUpdatedAt)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </Tabs.Content>
+
+          {/* ACTIVITY TAB */}
+          <Tabs.Content value="activity" className="space-y-gutter-lg">
+            <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg lg:p-gutter-xl space-y-gutter-lg">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
+                <div>
+                  <h2 className="font-headline text-headline-sm text-on-surface">
+                    Chronological Activity &amp; Handover Timeline
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Complete audit trail of ownership, progress updates, status changes, and
+                    handovers.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleAddRemark} className="flex gap-gutter-sm">
+                <Input
+                  type="text"
+                  value={remarkInput}
+                  onChange={(e) => setRemarkInput(e.target.value)}
+                  placeholder="Add an internal remark or follow-up note..."
+                  className="flex-1"
+                />
+                <Button type="submit" variant="secondary" disabled={!remarkInput.trim() || busy}>
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Post Remark</span>
+                </Button>
+              </form>
+
+              <ol className="relative border-l border-outline-variant ml-3 space-y-gutter-lg pl-gutter-xl">
+                {activities.map((a) => (
+                  <li key={a.id} className="relative">
+                    <span className="absolute -left-[25px] top-1.5 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-surface" />
+                    <div className="flex flex-wrap items-center gap-gutter-sm">
+                      <span className="font-label text-label-lg text-on-surface">
+                        {a.actorName}
+                      </span>
+                      <span
+                        className={cn(
+                          'px-gutter-sm py-0.5 rounded-full font-label text-label-sm',
+                          a.actorRoleSnapshot === 'Current Owner'
+                            ? 'bg-info-container text-on-info-container'
+                            : 'bg-surface-container text-on-surface-variant border border-outline-variant'
+                        )}
+                      >
+                        {a.actorRoleSnapshot}
+                      </span>
+                      <span className="font-body text-body-sm text-outline tabular-nums">
+                        {formatRelativeTime(a.createdAt)}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-body text-body-md text-on-surface-variant">{a.note}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </Tabs.Content>
+
+          {/* DOCUMENTS TAB */}
+          <Tabs.Content value="documents">
+            <div className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
+              <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+                <div>
+                  <h2 className="font-headline text-headline-sm text-on-surface">Task Documents</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Shared compliance files preserved across all task handovers.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  <span>{uploading ? 'Uploading...' : 'Upload Document'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.png,.jpg,.jpeg"
+                    disabled={uploading}
+                    onChange={handleFileUpload}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              {documents.length === 0 ? (
+                <div className="p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
+                  No documents attached yet. Upload PDFs, spreadsheets, or scans above.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead className="bg-surface-container-low border-b border-outline-variant">
+                      <tr>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          File Name
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Uploaded By
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Upload Date
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm text-right font-label text-label-md text-on-surface-variant">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {documents.map((d) => (
+                        <tr key={d.id} className="hover:bg-surface-container-low">
+                          <td className="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                            <FileText className="w-4 h-4 text-primary shrink-0" />
+                            <span className="font-label text-label-lg text-on-surface">
+                              {d.fileName}
+                            </span>
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
+                            {d.uploadedByLabel}
+                            {d.uploadedViaPortal && ' (Client Portal)'}
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm font-body text-body-sm text-outline tabular-nums">
+                            {formatDate(d.createdAt)}
+                          </td>
+                          <td className="px-gutter-md py-gutter-sm text-right">
+                            <a
+                              href={`/api/documents/${d.id}/download`}
+                              download={d.fileName}
+                              className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-md"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Download</span>
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </Tabs.Content>
+        </Tabs.Root>
+      </main>
+
+      <TaskDetailsModals
+        taskCode={task.code}
+        isAdmin={isAdmin}
+        teammates={teammates}
+        requireHandoverNote={requireHandoverNote}
+        busy={busy}
+        releaseOpen={releaseOpen}
+        onReleaseOpenChange={setReleaseOpen}
+        handoverNote={handoverNote}
+        onHandoverNoteChange={setHandoverNote}
+        handoverError={handoverError}
+        onReleaseSubmit={handleRelease}
+        progressOpen={progressOpen}
+        onProgressOpenChange={setProgressOpen}
+        progressPercent={progressPercent}
+        onProgressPercentChange={setProgressPercent}
+        progressNote={progressNote}
+        onProgressNoteChange={setProgressNote}
+        onProgressSubmit={handleProgressSubmit}
+        reassignOpen={reassignOpen}
+        onReassignOpenChange={setReassignOpen}
+        targetOwnerId={targetOwnerId}
+        onTargetOwnerChange={setTargetOwnerId}
+        reassignNote={reassignNote}
+        onReassignNoteChange={setReassignNote}
+        onReassignSubmit={handleReassignSubmit}
+      />
+    </>
+  );
+}
