@@ -13,7 +13,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireApiAuth({ role: 'ADMIN' });
+    await requireApiAuth();
     await connectDB();
 
     const { id } = await params;
@@ -29,7 +29,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { user } = await requireApiAuth({ role: 'ADMIN' });
+    const { user } = await requireApiAuth();
     await connectDB();
 
     const { id } = await params;
@@ -51,7 +51,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { user } = await requireApiAuth({ role: 'ADMIN' });
+    const { user } = await requireApiAuth();
     await connectDB();
 
     const { id } = await params;

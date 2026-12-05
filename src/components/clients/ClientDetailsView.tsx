@@ -552,14 +552,12 @@ export function ClientDetailsView({
             >
               Documents ({documents.length})
             </Tabs.Trigger>
-            {isAdmin && (
-              <Tabs.Trigger
-                value="payments"
-                className="py-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
-              >
-                Payments ({payments.length})
-              </Tabs.Trigger>
-            )}
+            <Tabs.Trigger
+              value="payments"
+              className="py-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
+            >
+              Payments ({payments.length})
+            </Tabs.Trigger>
             <Tabs.Trigger
               value="activity"
               className="py-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
@@ -705,23 +703,22 @@ export function ClientDetailsView({
             )}
           </Tabs.Content>
 
-          {isAdmin && (
-            <Tabs.Content value="payments" className="p-gutter-lg">
-              <ClientPaymentsTab
-                clientId={client.id}
-                clientName={client.name}
-                initialPayments={payments}
-                clientTasks={tasks.map((t) => ({
-                  id: t.id,
-                  code: t.code,
-                  title: t.title,
-                  clientId: client.id,
-                  dueDate: t.dueDate,
-                  serviceName: t.serviceName,
-                }))}
-              />
-            </Tabs.Content>
-          )}
+          <Tabs.Content value="payments" className="p-gutter-lg">
+            <ClientPaymentsTab
+              clientId={client.id}
+              clientName={client.name}
+              initialPayments={payments}
+              isAdmin={isAdmin}
+              clientTasks={tasks.map((t) => ({
+                id: t.id,
+                code: t.code,
+                title: t.title,
+                clientId: client.id,
+                dueDate: t.dueDate,
+                serviceName: t.serviceName,
+              }))}
+            />
+          </Tabs.Content>
         </Tabs.Root>
       </main>
 

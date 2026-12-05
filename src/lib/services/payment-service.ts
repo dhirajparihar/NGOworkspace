@@ -157,14 +157,6 @@ export async function createPaymentRecord(
     };
   }
 ): Promise<PaymentRecordDTO> {
-  if (actor.role !== 'ADMIN' && !input.taskId) {
-    throw new ApiError(
-      403,
-      'FORBIDDEN',
-      'Only Admins can create client-level charges without a linked task.'
-    );
-  }
-
   if (!Types.ObjectId.isValid(input.clientId)) {
     throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
   }
@@ -267,14 +259,6 @@ export async function addInstallmentRecord(
       throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
     }
 
-    if (actor.role !== 'ADMIN' && !payment.taskId) {
-      throw new ApiError(
-        403,
-        'FORBIDDEN',
-        'Only Admins can record installments on general client charges.'
-      );
-    }
-
     if (payment.status === 'WAIVED') {
       throw new ApiError(
         400,
@@ -316,9 +300,6 @@ export async function updatePaymentRecord(
     status?: PaymentStatus;
   }
 ): Promise<PaymentRecordDTO> {
-  if (actor.role !== 'ADMIN') {
-    throw new ApiError(403, 'FORBIDDEN', 'Only Admins can edit or waive payment records.');
-  }
   if (!Types.ObjectId.isValid(paymentId)) {
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
   }
@@ -360,9 +341,6 @@ export async function deleteInstallmentRecord(
   paymentId: string,
   installmentId: string
 ): Promise<PaymentRecordDTO> {
-  if (actor.role !== 'ADMIN') {
-    throw new ApiError(403, 'FORBIDDEN', 'Only Admins can delete recorded installments.');
-  }
   if (!Types.ObjectId.isValid(paymentId) || !Types.ObjectId.isValid(installmentId)) {
     throw new ApiError(404, 'INSTALLMENT_NOT_FOUND', 'Payment or installment was not found.');
   }
@@ -396,10 +374,7 @@ export async function deleteInstallmentRecord(
   return getPaymentById(paymentId);
 }
 
-export async function deletePaymentRecord(actor: AuthUserDTO, paymentId: string): Promise<void> {
-  if (actor.role !== 'ADMIN') {
-    throw new ApiError(403, 'FORBIDDEN', 'Only Admins can delete payment records.');
-  }
+export async function deletePaymentRecord(_actor: AuthUserDTO, paymentId: string): Promise<void> {
   if (!Types.ObjectId.isValid(paymentId)) {
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
   }

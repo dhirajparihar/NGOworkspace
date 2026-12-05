@@ -130,17 +130,8 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     expect(pay1.balanceAmount).toBe(10000);
     expect(pay1.installments).toHaveLength(1);
 
-    // 2. Employee CANNOT create a general retainer charge without a linked task
-    await expect(
-      createPaymentRecord(employee, {
-        clientId: String(clientA._id),
-        title: 'General Annual Retainer',
-        billedAmount: 12000,
-      })
-    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
-
-    // 3. Admin creates an overdue general retainer charge for Client A
-    const pay2 = await createPaymentRecord(admin, {
+    // 2. Employee CAN create a general retainer charge without a linked task
+    const pay2 = await createPaymentRecord(employee, {
       clientId: String(clientA._id),
       title: 'Annual Retainer Q4',
       billedAmount: 12000,
@@ -150,16 +141,7 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     expect(pay2.status).toBe('UNPAID');
     expect(pay2.isOverdue).toBe(true);
 
-    // 4. Employee CANNOT add an installment onto Admin's general charge (taskId === null)
-    await expect(
-      addInstallmentRecord(employee, pay2.id, {
-        amount: 2000,
-        mode: 'CASH',
-        paidAt: '2026-12-05',
-      })
-    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
-
-    // 5. Employee CAN record second installment on task-linked pay1 -> transitions to PAID
+    // 3. Employee CAN record second installment on task-linked pay1 -> transitions to PAID
     const pay1Settled = await addInstallmentRecord(employee, pay1.id, {
       amount: 10000,
       mode: 'BANK_TRANSFER',
@@ -171,39 +153,32 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     expect(pay1Settled.paidAmount).toBe(15000);
     expect(pay1Settled.balanceAmount).toBe(0);
 
-    // 6. Employee CANNOT waive/edit, delete an installment, or delete a payment record
-    await expect(
-      updatePaymentRecord(employee, pay1.id, { status: 'WAIVED' })
-    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
-
-    await expect(
-      deleteInstallmentRecord(employee, pay1.id, pay1Settled.installments[0].id)
-    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
-
-    await expect(deletePaymentRecord(employee, pay1.id)).rejects.toMatchObject({
-      status: 403,
-      code: 'FORBIDDEN',
-    });
-
-    // 7. Admin removes the second installment -> pay1 returns to PARTIAL
+    // 4. Employee CAN remove an installment -> pay1 returns to PARTIAL
     const neftTx = pay1Settled.installments.find((i) => i.reference === 'NEFT/884422')!;
-    const pay1Reverted = await deleteInstallmentRecord(admin, pay1.id, neftTx.id);
+    const pay1Reverted = await deleteInstallmentRecord(employee, pay1.id, neftTx.id);
     expect(pay1Reverted.status).toBe('PARTIAL');
     expect(pay1Reverted.paidAmount).toBe(5000);
     expect(pay1Reverted.balanceAmount).toBe(10000);
 
-    // 8. Admin creates a charge on task2 and marks it WAIVED (excluded from pending/billed KPIs)
-    const pay3 = await createPaymentRecord(admin, {
+    // 5. Employee CAN create, waive, and delete a payment record
+    const pay3 = await createPaymentRecord(employee, {
       clientId: String(clientB._id),
       taskId: String(task2._id),
       title: 'Pro Bono Consultation',
       billedAmount: 3000,
     });
-    const pay3Waived = await updatePaymentRecord(admin, pay3.id, { status: 'WAIVED' });
+    const pay3Waived = await updatePaymentRecord(employee, pay3.id, { status: 'WAIVED' });
     expect(pay3Waived.status).toBe('WAIVED');
     expect(pay3Waived.balanceAmount).toBe(0);
 
-    // 9. Verify KPI aggregation & search/scope filters
+    const tempPay = await createPaymentRecord(admin, {
+      clientId: String(clientB._id),
+      title: 'Duplicate Test Charge',
+      billedAmount: 1000,
+    });
+    await deletePaymentRecord(employee, tempPay.id);
+
+    // 6. Verify KPI aggregation & search/scope filters
     const allView = await listAllPayments();
     expect(allView.kpis.totalCount).toBe(3);
     expect(allView.kpis.totalBilled).toBe(27000); // 15000 + 12000 (waived 3000 excluded)
@@ -220,7 +195,7 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     expect(overdueOnly.payments).toHaveLength(1);
     expect(overdueOnly.payments[0].code).toBe('PAY-102');
 
-    // 10. Verify Task & Client visibility scoping
+    // 7. Verify Task & Client visibility is unrestricted for both roles
     const task1Payments = await getTaskPayments(String(task1._id));
     expect(task1Payments.payments).toHaveLength(1);
     expect(task1Payments.summary).toEqual({
@@ -232,7 +207,7 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     const empClientDetail = await getClientDetailPageData(String(clientA._id), {
       isAdmin: false,
     });
-    expect(empClientDetail?.payments).toEqual([]);
+    expect(empClientDetail?.payments).toHaveLength(2);
 
     const adminClientDetail = await getClientDetailPageData(String(clientA._id), {
       isAdmin: true,

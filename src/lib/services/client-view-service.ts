@@ -63,7 +63,7 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
 
 export async function getClientDetailPageData(
   id: string,
-  options?: { isAdmin?: boolean }
+  _options?: { isAdmin?: boolean }
 ): Promise<{
   client: ClientDetailDTO;
   tasks: ClientTaskDTO[];
@@ -71,6 +71,7 @@ export async function getClientDetailPageData(
   activities: ClientActivityDTO[];
   payments: PaymentRecordDTO[];
 } | null> {
+  void _options;
   if (!Types.ObjectId.isValid(id)) return null;
   await connectDB();
 
@@ -84,7 +85,7 @@ export async function getClientDetailPageData(
       .sort({ dueDate: 1 })
       .lean(),
     DocumentFile.find({ clientId: client._id }).sort({ createdAt: -1 }).limit(100).lean(),
-    options?.isAdmin ? getClientPayments(id) : Promise.resolve({ payments: [] }),
+    getClientPayments(id),
   ]);
 
   const taskCodeMap = new Map(tasks.map((t) => [String(t._id), t.code]));

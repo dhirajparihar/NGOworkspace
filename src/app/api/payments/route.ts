@@ -7,7 +7,7 @@ import { formatPaymentsCsv } from '@/lib/utils/payment-csv';
 
 export async function GET(req: NextRequest) {
   try {
-    await requireApiAuth({ role: 'ADMIN' });
+    await requireApiAuth();
     await connectDB();
 
     const sp = req.nextUrl.searchParams;

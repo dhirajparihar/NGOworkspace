@@ -30,11 +30,13 @@ export function ClientPaymentsTab({
   clientName,
   initialPayments,
   clientTasks,
+  isAdmin = true,
 }: {
   clientId: string;
   clientName: string;
   initialPayments: PaymentRecordDTO[];
   clientTasks: PaymentTaskOption[];
+  isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
@@ -266,7 +268,7 @@ export function ClientPaymentsTab({
         onOpenChange={(isOpen) => {
           if (!isOpen) setDrawerPaymentId(null);
         }}
-        isAdmin
+        isAdmin={isAdmin}
         onAddInstallment={(p) => setInstallmentTarget(p)}
         onEdit={(p) => setEditTarget(p)}
         onUpdated={upsertPayment}

@@ -246,16 +246,14 @@ export function TaskPaymentsSection({
         onUpdated={upsertPayment}
       />
 
-      {isAdmin && (
-        <EditPaymentModal
-          payment={editTarget}
-          open={Boolean(editTarget)}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) setEditTarget(null);
-          }}
-          onUpdated={upsertPayment}
-        />
-      )}
+      <EditPaymentModal
+        payment={editTarget}
+        open={Boolean(editTarget)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setEditTarget(null);
+        }}
+        onUpdated={upsertPayment}
+      />
 
       <PaymentDetailDrawer
         payment={drawerPayment}
@@ -265,9 +263,9 @@ export function TaskPaymentsSection({
         }}
         isAdmin={isAdmin}
         onAddInstallment={(p) => setInstallmentTarget(p)}
-        onEdit={isAdmin ? (p) => setEditTarget(p) : undefined}
+        onEdit={(p) => setEditTarget(p)}
         onUpdated={upsertPayment}
-        onDeleted={isAdmin ? handleDeleted : undefined}
+        onDeleted={handleDeleted}
       />
     </div>
   );

@@ -897,16 +897,12 @@ export function PaymentDetailDrawer({
                 {payment.title}
               </Dialog.Title>
               <Dialog.Description className="font-body text-body-md text-on-surface-variant">
-                {isAdmin ? (
-                  <Link
-                    href={`/admin/clients/${payment.clientId}`}
-                    className="text-primary hover:underline"
-                  >
-                    {payment.clientName}
-                  </Link>
-                ) : (
-                  payment.clientName
-                )}
+                <Link
+                  href={`${isAdmin ? '/admin/clients' : '/workspace/clients'}/${payment.clientId}`}
+                  className="text-primary hover:underline"
+                >
+                  {payment.clientName}
+                </Link>
                 {payment.taskId && payment.taskCode && (
                   <>
                     {' · '}
@@ -973,7 +969,7 @@ export function PaymentDetailDrawer({
                   <span>Copy WhatsApp Reminder</span>
                 </Button>
               )}
-              {isAdmin && onEdit && (
+              {onEdit && (
                 <Button size="sm" variant="secondary" onClick={() => onEdit(payment)}>
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>Edit / Waive</span>
@@ -1051,18 +1047,16 @@ export function PaymentDetailDrawer({
                           Logged by {inst.recordedByName}
                         </p>
                       </div>
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteInstallment(inst.id)}
-                          disabled={deletingTxId === inst.id}
-                          title="Delete installment"
-                          aria-label="Delete installment"
-                          className="p-1.5 rounded text-on-surface-variant hover:text-error hover:bg-error-container/40 disabled:opacity-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteInstallment(inst.id)}
+                        disabled={deletingTxId === inst.id}
+                        title="Delete installment"
+                        aria-label="Delete installment"
+                        className="p-1.5 rounded text-on-surface-variant hover:text-error hover:bg-error-container/40 disabled:opacity-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -1070,7 +1064,7 @@ export function PaymentDetailDrawer({
             </div>
           </div>
 
-          {isAdmin && onDeleted && (
+          {onDeleted && (
             <div className="p-gutter-md border-t border-outline-variant bg-surface-container-low flex items-center justify-between gap-gutter-sm">
               {!confirmDelete ? (
                 <Button

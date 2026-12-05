@@ -45,11 +45,13 @@ export function AdminPaymentsView({
   initialKpis,
   clients,
   tasks,
+  isAdmin = true,
 }: {
   initialPayments: PaymentRecordDTO[];
   initialKpis: PaymentSummaryKPI;
   clients: PaymentClientOption[];
   tasks: PaymentTaskOption[];
+  isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
@@ -372,7 +374,7 @@ export function AdminPaymentsView({
                     </td>
                     <td className="py-3 px-gutter-md">
                       <Link
-                        href={`/admin/clients/${p.clientId}`}
+                        href={`${isAdmin ? '/admin/clients' : '/workspace/clients'}/${p.clientId}`}
                         onClick={(e) => e.stopPropagation()}
                         className="font-label text-label-md text-primary hover:underline"
                       >
@@ -487,7 +489,7 @@ export function AdminPaymentsView({
         onOpenChange={(isOpen) => {
           if (!isOpen) setDrawerPaymentId(null);
         }}
-        isAdmin
+        isAdmin={isAdmin}
         onAddInstallment={(p) => setInstallmentTarget(p)}
         onEdit={(p) => setEditTarget(p)}
         onUpdated={upsertPayment}
