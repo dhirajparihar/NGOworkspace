@@ -637,7 +637,7 @@ export function TaskWorkspaceView({
             <table className="w-full border-collapse text-left">
               <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
                 <tr>
-                  <th className="w-10 pl-gutter-md pr-gutter-xs py-2.5">
+                  <th className="w-9 pl-gutter-md pr-1 py-2.5">
                     <input
                       type="checkbox"
                       aria-label="Select all visible tasks"
@@ -651,31 +651,31 @@ export function TaskWorkspaceView({
                       className="w-4 h-4 rounded border-outline-variant text-primary"
                     />
                   </th>
-                  <th className="min-w-[240px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
+                  <th className="min-w-[180px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant">
                     Task
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell">
+                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell">
                     Client
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden lg:table-cell">
+                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden 2xl:table-cell">
                     Service
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
+                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
                     Owner
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell">
+                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell">
                     Progress
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
+                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant">
                     Status
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell">
+                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell">
                     Priority
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
+                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
                     Due Date
                   </th>
-                  <th className="px-gutter-sm py-2.5 text-right w-10">
+                  <th className="px-gutter-xs py-2.5 text-right w-9">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -697,7 +697,7 @@ export function TaskWorkspaceView({
                       className="cursor-pointer transition-colors duration-state-change hover:bg-surface-container-low"
                     >
                       <td
-                        className="pl-gutter-md pr-gutter-xs py-2.5"
+                        className="pl-gutter-md pr-1 py-2.5"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <input
@@ -713,9 +713,9 @@ export function TaskWorkspaceView({
                           className="w-4 h-4 rounded border-outline-variant text-primary"
                         />
                       </td>
-                      <td className="px-gutter-md py-2.5 max-w-[340px]">
+                      <td className="px-gutter-sm py-2.5 max-w-[260px]">
                         <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-gutter-sm min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <span className="font-mono text-mono-sm text-outline shrink-0">
                               {t.code}
                             </span>
@@ -726,9 +726,6 @@ export function TaskWorkspaceView({
                           <div className="flex flex-wrap items-center gap-1.5 font-body text-body-sm text-outline">
                             <span className="md:hidden truncate">
                               {t.clientName} · {t.serviceName}
-                            </span>
-                            <span className="hidden md:inline lg:hidden truncate">
-                              {t.serviceName}
                             </span>
                             {t.latestHandoverNote && (
                               <span
@@ -742,52 +739,62 @@ export function TaskWorkspaceView({
                         </div>
                       </td>
                       <td
-                        className="px-gutter-md py-2.5 whitespace-nowrap hidden md:table-cell font-body text-body-md"
+                        className="px-gutter-sm py-2.5 hidden md:table-cell max-w-[175px]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Link
                           href={clientHref}
-                          className="text-on-surface-variant hover:text-primary hover:underline"
+                          className="font-body text-body-md text-on-surface hover:text-primary hover:underline block truncate"
                         >
                           {t.clientName}
                         </Link>
+                        <span className="2xl:hidden font-body text-body-sm text-outline block truncate">
+                          {t.serviceName}
+                        </span>
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden lg:table-cell font-body text-body-md text-on-surface-variant">
+                      <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden 2xl:table-cell font-body text-body-md text-on-surface-variant max-w-[160px] truncate">
                         {t.serviceName}
                       </td>
                       <td
-                        className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell"
+                        className="px-gutter-sm py-2.5 whitespace-nowrap hidden sm:table-cell"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {t.ownerName ? (
-                          <div className="flex items-center gap-gutter-xs">
+                          <div className="flex items-center gap-1.5">
                             <span className="w-5 h-5 rounded-full bg-primary-container text-on-primary-container inline-flex items-center justify-center font-label text-label-sm shrink-0">
                               {getInitials(t.ownerName)}
                             </span>
-                            <span className="font-body text-body-md text-on-surface">
+                            <span className="font-body text-body-md text-on-surface truncate max-w-[140px]">
                               {t.ownerId === currentUser.id ? `${t.ownerName} (You)` : t.ownerName}
                             </span>
                           </div>
                         ) : isUnassignedPool ? (
-                          <div className="flex items-center gap-2">
-                            <span className="font-label text-label-md text-warning">Open Pool</span>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={cn(
+                                'font-label text-label-sm',
+                                t.status === 'AVAILABLE' ? 'text-success' : 'text-warning'
+                              )}
+                            >
+                              Open Pool
+                            </span>
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => handlePickUp(t.id)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-md transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors disabled:opacity-50"
                             >
                               <Hand className="w-3 h-3" aria-hidden="true" />
                               <span>Pick Up</span>
                             </button>
                           </div>
                         ) : (
-                          <span className="font-label text-label-md text-warning">Open Pool</span>
+                          <span className="font-label text-label-sm text-warning">Open Pool</span>
                         )}
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell">
-                        <div className="flex items-center gap-2">
-                          <div className="w-16 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                      <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden xl:table-cell">
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-12 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
                             <div
                               className={cn(
                                 'h-full rounded-full transition-all',
@@ -801,20 +808,20 @@ export function TaskWorkspaceView({
                           </span>
                         </div>
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap">
+                      <td className="px-gutter-sm py-2.5 whitespace-nowrap">
                         <StatusBadge status={t.status} />
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell">
+                      <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden xl:table-cell">
                         <PriorityIndicator priority={t.priority} />
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap tabular-nums hidden sm:table-cell">
-                        <div className="flex items-center gap-2">
-                          <span className="font-body text-body-md text-on-surface">
+                      <td className="px-gutter-sm py-2.5 whitespace-nowrap tabular-nums hidden sm:table-cell">
+                        <div className="flex flex-col items-start gap-0.5">
+                          <span className="font-body text-body-sm text-on-surface">
                             {formatDate(t.dueDate)}
                           </span>
                           <span
                             className={cn(
-                              'px-1.5 py-0.5 rounded font-label text-label-sm',
+                              'px-1.5 py-0.5 rounded font-label text-label-sm leading-none',
                               DUE_URGENCY_BADGE_CLASSES[urgency.tone]
                             )}
                           >
@@ -823,7 +830,7 @@ export function TaskWorkspaceView({
                         </div>
                       </td>
                       <td
-                        className="px-gutter-sm py-2.5 text-right"
+                        className="px-gutter-xs py-2.5 text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <DropdownMenu.Root>

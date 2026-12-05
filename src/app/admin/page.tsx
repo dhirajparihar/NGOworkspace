@@ -473,7 +473,7 @@ export default async function AdminDashboardPage({
                             </span>
                             <span
                               className={cn(
-                                'px-1.5 py-0.5 rounded font-label text-label-md border',
+                                'px-1.5 py-0.5 rounded font-label text-label-sm border shrink-0',
                                 c.clientType === 'LEAD'
                                   ? 'bg-warning-container text-on-warning-container border-warning/30'
                                   : 'bg-primary-container text-on-primary-container border-primary/20'

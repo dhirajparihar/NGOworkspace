@@ -580,7 +580,7 @@ export function ServicesWorkspaceView({
                       <td className="px-gutter-md py-2.5 whitespace-nowrap">
                         <span
                           className={cn(
-                            'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-md',
+                            'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-label text-label-sm',
                             svc.isActive
                               ? 'bg-success-container text-on-success-container'
                               : 'bg-surface-container text-on-surface-variant'

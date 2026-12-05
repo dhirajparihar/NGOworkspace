@@ -152,7 +152,12 @@ export function TaskBoardView({
                             </div>
                           ) : (
                             <>
-                              <span className="font-label text-label-sm text-warning truncate">
+                              <span
+                                className={cn(
+                                  'font-label text-label-sm truncate',
+                                  t.status === 'AVAILABLE' ? 'text-success' : 'text-warning'
+                                )}
+                              >
                                 Open Pool
                               </span>
                               {isUnassignedPool && (

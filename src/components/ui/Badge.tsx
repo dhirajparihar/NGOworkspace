@@ -10,8 +10,8 @@ import { AlertCircle, ArrowUp, Minus, SignalHigh } from 'lucide-react';
 
 const STATUS_STYLES: Record<TaskStatus, { container: string; dot: string }> = {
   AVAILABLE: {
-    container: 'bg-surface-container text-on-surface-variant border border-outline-variant',
-    dot: 'bg-outline',
+    container: 'bg-success-container text-on-success-container',
+    dot: 'bg-success',
   },
   IN_PROGRESS: {
     container: 'bg-info-container text-on-info-container',
@@ -22,7 +22,7 @@ const STATUS_STYLES: Record<TaskStatus, { container: string; dot: string }> = {
     dot: 'bg-warning',
   },
   RELEASED: {
-    container: 'bg-warning-container text-on-warning-container',
+    container: 'bg-warning-container text-on-warning-container border border-warning/30',
     dot: 'bg-warning',
   },
   PENDING_APPROVAL: {
@@ -30,8 +30,8 @@ const STATUS_STYLES: Record<TaskStatus, { container: string; dot: string }> = {
     dot: 'bg-primary',
   },
   COMPLETED: {
-    container: 'bg-success-container text-on-success-container',
-    dot: 'bg-success',
+    container: 'bg-tertiary-container text-on-tertiary-container',
+    dot: 'bg-tertiary',
   },
   ARCHIVED: {
     container: 'bg-surface-container text-on-surface-variant border border-outline-variant',
@@ -58,7 +58,7 @@ export function StatusBadge({
         )}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-error" aria-hidden="true" />
-        <span className="font-label text-label-md">Overdue</span>
+        <span className="font-label text-label-sm">Overdue</span>
       </span>
     );
   }
@@ -68,13 +68,13 @@ export function StatusBadge({
     <span
       role="status"
       className={cn(
-        'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full whitespace-nowrap',
+        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full whitespace-nowrap',
         style.container,
         className
       )}
     >
       <span className={cn('w-1.5 h-1.5 rounded-full', style.dot)} aria-hidden="true" />
-      <span className="font-label text-label-md">{TASK_STATUS_LABELS[status]}</span>
+      <span className="font-label text-label-sm">{TASK_STATUS_LABELS[status]}</span>
     </span>
   );
 }
@@ -85,7 +85,7 @@ export function AccountStatusBadge({ status }: { status: 'ACTIVE' | 'INACTIVE' }
     <span
       role="status"
       className={cn(
-        'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full whitespace-nowrap',
+        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full whitespace-nowrap',
         isActive
           ? 'bg-success-container text-on-success-container'
           : 'bg-surface-container text-on-surface-variant border border-outline-variant'
@@ -95,7 +95,7 @@ export function AccountStatusBadge({ status }: { status: 'ACTIVE' | 'INACTIVE' }
         className={cn('w-1.5 h-1.5 rounded-full', isActive ? 'bg-success' : 'bg-outline')}
         aria-hidden="true"
       />
-      <span className="font-label text-label-md">{isActive ? 'Active' : 'Inactive'}</span>
+      <span className="font-label text-label-sm">{isActive ? 'Active' : 'Inactive'}</span>
     </span>
   );
 }
