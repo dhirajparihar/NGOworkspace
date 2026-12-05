@@ -404,7 +404,7 @@ export function ServicesWorkspaceView({
 
   return (
     <>
-      <div className="flex flex-col flex-1 min-h-0 lg:h-screen lg:overflow-hidden">
+      <div className="flex flex-col lg:shrink-0 lg:h-screen lg:max-h-screen lg:overflow-hidden">
         <PageHeader
         title="Services"
         badge={<NumericBadge count={filtered.length} />}
@@ -470,7 +470,7 @@ export function ServicesWorkspaceView({
 
       {/* Split View: Directory Table + Right Inspection Panel */}
       <main className="flex-1 min-h-0 min-w-0 flex lg:overflow-hidden relative">
-        <div className="flex-1 min-w-0 min-h-0 overflow-auto bg-surface">
+        <div className="flex-1 min-w-0 min-h-0 lg:h-full overflow-auto bg-surface">
           {filtered.length === 0 ? (
             <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
               <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
