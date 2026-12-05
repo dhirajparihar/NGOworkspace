@@ -71,6 +71,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     roles: ['ADMIN'],
   },
   {
+    label: 'NGO Clients Directory',
+    hint: 'Clients',
+    href: '/workspace/clients',
+    icon: <Building2 className="w-4 h-4" />,
+    roles: ['EMPLOYEE'],
+  },
+  {
     label: 'Employees & Workload',
     hint: 'Team',
     href: '/admin/employees',

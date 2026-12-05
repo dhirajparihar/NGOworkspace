@@ -14,7 +14,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireApiAuth({ role: 'ADMIN' });
+    const auth = await requireApiAuth();
+    const isAdmin = auth.user.role === 'ADMIN';
     const { id } = await params;
     await connectDB();
 
@@ -47,7 +48,7 @@ export async function GET(
       (t) => t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < now
     ).length;
 
-    const decryptedCreds = decryptClientCredentials(client);
+    const decryptedCreds = isAdmin ? decryptClientCredentials(client) : [];
 
     return NextResponse.json({
       client: {
@@ -66,9 +67,13 @@ export async function GET(
         phone: client.phone,
         email: client.email,
         city: client.city || '',
-        credentialId: decryptedCreds[0]?.credentialId || '',
-        credentialPassword: decryptedCreds[0]?.credentialPassword || '',
-        credentials: decryptedCreds,
+        ...(isAdmin
+          ? {
+              credentialId: decryptedCreds[0]?.credentialId || '',
+              credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+              credentials: decryptedCreds,
+            }
+          : {}),
         notes: client.notes,
         status: client.status,
         lastActivityAt: client.lastActivityAt,

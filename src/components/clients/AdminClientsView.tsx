@@ -57,11 +57,15 @@ export function AdminClientsView({
   initialRegMonth = 'all',
   initialCity = 'all',
   initialClientType = 'all',
+  isAdmin = true,
+  basePath = '/admin/clients',
 }: {
   initialClients: ClientRowDTO[];
   initialRegMonth?: string;
   initialCity?: string;
   initialClientType?: 'all' | ClientType;
+  isAdmin?: boolean;
+  basePath?: string;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -395,7 +399,7 @@ export function AdminClientsView({
               {filtered.map((client) => (
                 <tr
                   key={client.id}
-                  onClick={() => router.push(`/admin/clients/${client.id}`)}
+                  onClick={() => router.push(`${basePath}/${client.id}`)}
                   className="hover:bg-surface-container-low cursor-pointer transition-colors duration-state-change"
                 >
                   <td className="px-gutter-md py-2.5">
@@ -495,13 +499,13 @@ export function AdminClientsView({
                         >
                           <DropdownMenu.Item asChild>
                             <Link
-                              href={`/admin/clients/${client.id}`}
+                              href={`${basePath}/${client.id}`}
                               className="block px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low outline-none"
                             >
                               View Client
                             </Link>
                           </DropdownMenu.Item>
-                          {(client.clientType || 'CLIENT') === 'CLIENT' ? (
+                          {(client.clientType || 'CLIENT') === 'CLIENT' && (
                             <DropdownMenu.Item asChild>
                               <Link
                                 href={`/tasks/new?clientId=${client.id}`}
@@ -510,22 +514,27 @@ export function AdminClientsView({
                                 Create Task
                               </Link>
                             </DropdownMenu.Item>
-                          ) : (
-                            <DropdownMenu.Item
-                              onSelect={() => handleConvertToClient(client)}
-                              className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-primary hover:bg-primary-container/30 cursor-pointer outline-none"
-                            >
-                              <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Convert to Client</span>
-                            </DropdownMenu.Item>
                           )}
-                          <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
-                          <DropdownMenu.Item
-                            onSelect={() => handleArchiveClient(client)}
-                            className="px-gutter-md py-1.5 font-body text-body-md text-error hover:bg-error-container/40 cursor-pointer outline-none"
-                          >
-                            {client.status === 'ACTIVE' ? 'Archive Client' : 'Restore Client'}
-                          </DropdownMenu.Item>
+                          {isAdmin && (
+                            <>
+                              {client.clientType === 'LEAD' && (
+                                <DropdownMenu.Item
+                                  onSelect={() => handleConvertToClient(client)}
+                                  className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-primary hover:bg-primary-container/30 cursor-pointer outline-none"
+                                >
+                                  <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Convert to Client</span>
+                                </DropdownMenu.Item>
+                              )}
+                              <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                              <DropdownMenu.Item
+                                onSelect={() => handleArchiveClient(client)}
+                                className="px-gutter-md py-1.5 font-body text-body-md text-error hover:bg-error-container/40 cursor-pointer outline-none"
+                              >
+                                {client.status === 'ACTIVE' ? 'Archive Client' : 'Restore Client'}
+                              </DropdownMenu.Item>
+                            </>
+                          )}
                         </DropdownMenu.Content>
                       </DropdownMenu.Portal>
                     </DropdownMenu.Root>
@@ -545,7 +554,7 @@ export function AdminClientsView({
         subtitle="Register an NGO client or lead record."
       >
         <ClientCreateForm
-          isAdmin
+          isAdmin={isAdmin}
           onCreated={handleClientCreated}
           onCancel={() => setDrawerOpen(false)}
         />

@@ -125,6 +125,12 @@ export function AppShell({
           matchPrefix: true,
         },
         {
+          label: 'Clients',
+          href: '/workspace/clients',
+          icon: <Building2 className="w-[18px] h-[18px]" />,
+          matchPrefix: true,
+        },
+        {
           label: 'My Work History',
           href: '/workspace/history',
           icon: <History className="w-[18px] h-[18px]" />,

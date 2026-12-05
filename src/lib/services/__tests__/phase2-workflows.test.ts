@@ -21,6 +21,8 @@ import {
   toggleChecklistStep,
 } from '@/lib/services/task-service';
 import { deactivateEmployeeAccount } from '@/lib/services/employee-service';
+import { encryptCredentialList } from '@/lib/auth/credentials-crypto';
+import { getClientDetailPageData } from '@/lib/services/client-view-service';
 
 let replset: MongoMemoryReplSet;
 
@@ -273,5 +275,33 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     }).lean();
     expect(selectableClients.some((c) => c.name === leadOrg.name)).toBe(false);
     expect(selectableClients.some((c) => c.name === clientNov2022.name)).toBe(true);
+  });
+
+  it('exposes decrypted credentials to Admins only in getClientDetailPageData', async () => {
+    const encryptedCreds = encryptCredentialList([
+      { portal: 'NGO Darpan', credentialId: 'MP/2026/DARPAN', credentialPassword: 'TopSecret#Password' },
+    ]);
+    const client = await Client.create({
+      name: 'Mahakal Seva Foundation',
+      clientType: 'CLIENT',
+      orgType: 'TRUST',
+      city: 'Ujjain',
+      credentialId: encryptedCreds[0].credentialId,
+      credentialPassword: encryptedCreds[0].credentialPassword,
+      credentials: encryptedCreds,
+    });
+
+    const employeeView = await getClientDetailPageData(String(client._id), { isAdmin: false });
+    expect(employeeView).not.toBeNull();
+    expect(employeeView!.client.name).toBe('Mahakal Seva Foundation');
+    expect(employeeView!.client.credentialId).toBe('');
+    expect(employeeView!.client.credentialPassword).toBe('');
+    expect(employeeView!.client.credentials).toEqual([]);
+
+    const adminView = await getClientDetailPageData(String(client._id), { isAdmin: true });
+    expect(adminView).not.toBeNull();
+    expect(adminView!.client.credentialId).toBe('MP/2026/DARPAN');
+    expect(adminView!.client.credentialPassword).toBe('TopSecret#Password');
+    expect(adminView!.client.credentials).toHaveLength(1);
   });
 });

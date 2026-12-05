@@ -443,18 +443,12 @@ export function TaskDetailsView({
               <span className="block font-label text-label-sm text-outline uppercase">
                 NGO / Client
               </span>
-              {isAdmin ? (
-                <Link
-                  href={`/admin/clients/${task.clientId}`}
-                  className="block font-label text-label-lg text-primary hover:underline"
-                >
-                  {task.clientName}
-                </Link>
-              ) : (
-                <span className="block font-label text-label-lg text-on-surface">
-                  {task.clientName}
-                </span>
-              )}
+              <Link
+                href={isAdmin ? `/admin/clients/${task.clientId}` : `/workspace/clients/${task.clientId}`}
+                className="block font-label text-label-lg text-primary hover:underline"
+              >
+                {task.clientName}
+              </Link>
             </div>
             <div className="space-y-gutter-xs">
               <span className="block font-label text-label-sm text-outline uppercase">
