@@ -68,7 +68,7 @@ export function TaskDetailsModals({
       >
         <form onSubmit={onReleaseSubmit} className="space-y-gutter-lg" noValidate>
           <div className="space-y-gutter-xs">
-            <label className="block font-label text-label-lg text-on-surface">
+            <label className="block font-label text-label-md text-on-surface">
               Handover Note {requireHandoverNote && <span className="text-error">*</span>}
             </label>
             <Textarea
@@ -93,7 +93,7 @@ export function TaskDetailsModals({
       <Modal open={progressOpen} onOpenChange={onProgressOpenChange} title="Add Progress Update">
         <form onSubmit={onProgressSubmit} className="space-y-gutter-lg">
           <div className="space-y-gutter-xs">
-            <label className="block font-label text-label-lg text-on-surface">Completion (%)</label>
+            <label className="block font-label text-label-md text-on-surface">Completion (%)</label>
             <Input
               type="number"
               min={0}
@@ -104,7 +104,7 @@ export function TaskDetailsModals({
             />
           </div>
           <div className="space-y-gutter-xs">
-            <label className="block font-label text-label-lg text-on-surface">Progress Note</label>
+            <label className="block font-label text-label-md text-on-surface">Progress Note</label>
             <Textarea
               rows={3}
               required
@@ -131,7 +131,7 @@ export function TaskDetailsModals({
       >
         <form onSubmit={onReassignSubmit} className="space-y-gutter-lg">
           <div className="space-y-gutter-xs">
-            <label className="block font-label text-label-lg text-on-surface">New Owner</label>
+            <label className="block font-label text-label-md text-on-surface">New Owner</label>
             <Select
               value={targetOwnerId}
               onChange={(e) => onTargetOwnerChange(e.target.value)}
@@ -145,7 +145,7 @@ export function TaskDetailsModals({
             </Select>
           </div>
           <div className="space-y-gutter-xs">
-            <label className="block font-label text-label-lg text-on-surface">
+            <label className="block font-label text-label-md text-on-surface">
               Note (optional)
             </label>
             <Input

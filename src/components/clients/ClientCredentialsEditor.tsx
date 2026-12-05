@@ -55,7 +55,7 @@ export function ClientCredentialsEditor({
         <button
           type="button"
           onClick={addRow}
-          className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline"
+          className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Add Portal</span>
@@ -78,7 +78,7 @@ export function ClientCredentialsEditor({
             >
               <div className="flex items-center justify-between gap-gutter-sm">
                 <div className="flex-1 space-y-1">
-                  <label className="block font-label text-label-sm text-on-surface-variant">
+                  <label className="block font-label text-label-md text-on-surface-variant">
                     Portal / Label
                   </label>
                   <Input
@@ -101,7 +101,7 @@ export function ClientCredentialsEditor({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                 <div className="space-y-1">
-                  <label className="block font-label text-label-sm text-on-surface-variant">
+                  <label className="block font-label text-label-md text-on-surface-variant">
                     Client ID
                   </label>
                   <Input
@@ -114,7 +114,7 @@ export function ClientCredentialsEditor({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block font-label text-label-sm text-on-surface-variant">
+                  <label className="block font-label text-label-md text-on-surface-variant">
                     Client Password
                   </label>
                   <div className="relative">

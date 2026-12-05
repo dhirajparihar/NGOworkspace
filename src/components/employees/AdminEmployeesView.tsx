@@ -583,7 +583,7 @@ export function AdminEmployeesView({
                   onClick={() =>
                     setForm({ ...form, temporaryPassword: generateClientTempPassword() })
                   }
-                  className="font-label text-label-sm text-primary hover:underline"
+                  className="font-label text-label-md text-primary hover:underline"
                 >
                   Generate
                 </button>
@@ -659,7 +659,7 @@ export function AdminEmployeesView({
                         <select
                           value={reassignTargetId}
                           onChange={(e) => setReassignTargetId(e.target.value)}
-                          className="w-full rounded border border-outline-variant bg-surface px-gutter-sm py-1 font-body text-body-md"
+                          className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-sm py-1 font-body text-body-md"
                         >
                           <option value="">Select teammate...</option>
                           {activeReassignOptions.map((opt) => (

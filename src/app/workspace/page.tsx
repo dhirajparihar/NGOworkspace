@@ -87,7 +87,7 @@ export default async function EmployeeWorkspacePage() {
             className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
             <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm text-on-surface-variant">
+              <span className="font-label text-label-md text-on-surface-variant">
                 My Active Tasks
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
@@ -102,7 +102,7 @@ export default async function EmployeeWorkspacePage() {
             className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
             <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm text-on-surface-variant">
+              <span className="font-label text-label-md text-on-surface-variant">
                 Available Tasks
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
@@ -117,7 +117,7 @@ export default async function EmployeeWorkspacePage() {
             className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
             <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm text-on-surface-variant">Due Today</span>
+              <span className="font-label text-label-md text-on-surface-variant">Due Today</span>
               <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
             </div>
             <p className="mt-gutter-sm font-headline text-headline-lg text-error tabular-nums">
@@ -130,7 +130,7 @@ export default async function EmployeeWorkspacePage() {
             className="group rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
             <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm text-on-surface-variant">
+              <span className="font-label text-label-md text-on-surface-variant">
                 Completed by Me
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />

@@ -410,7 +410,7 @@ export function AdminClientsView({
                         </span>
                         <span
                           className={cn(
-                            'px-1.5 py-0.5 rounded font-label text-label-sm border',
+                            'px-1.5 py-0.5 rounded font-label text-label-md border',
                             client.clientType === 'LEAD'
                               ? 'bg-warning-container text-on-warning-container border-warning/30'
                               : 'bg-primary-container text-on-primary-container border-primary/20'
@@ -419,7 +419,7 @@ export function AdminClientsView({
                           {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
                         </span>
                         {client.status === 'INACTIVE' && (
-                          <span className="px-1.5 py-0.5 rounded bg-surface-container text-outline border border-outline-variant font-label text-label-sm">
+                          <span className="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-md">
                             Inactive
                           </span>
                         )}
@@ -439,7 +439,7 @@ export function AdminClientsView({
                     </div>
                   </td>
                   <td className="px-gutter-md py-2.5 whitespace-nowrap">
-                    <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
+                    <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-md">
                       {ORG_TYPE_LABELS[client.orgType]}
                     </span>
                   </td>

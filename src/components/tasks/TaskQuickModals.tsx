@@ -143,9 +143,9 @@ export function TaskQuickModals({
                 <button
                   type="button"
                   onClick={() => onAddClientOpenChange(true)}
-                  className="inline-flex items-center gap-0.5 font-label text-label-sm text-primary hover:underline"
+                  className="inline-flex items-center gap-0.5 font-label text-label-md text-primary hover:underline"
                 >
-                  <Plus className="w-3 h-3" aria-hidden="true" />
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>New Client</span>
                 </button>
               </div>
@@ -274,7 +274,7 @@ export function TaskQuickModals({
                       });
                       setDueDateCustomized(false);
                     }}
-                    className="font-label text-label-sm text-primary hover:underline shrink-0"
+                    className="font-label text-label-md text-primary hover:underline shrink-0"
                   >
                     Reset to +{getEffectiveDurationDays(selectedService?.durationDays)}d
                   </button>

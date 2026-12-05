@@ -492,7 +492,7 @@ export function TaskForm({
                           setDueDate(calculateDueDateFromDuration(selectedService?.durationDays));
                           setDueDateCustomized(false);
                         }}
-                        className="font-label text-label-sm text-primary hover:underline shrink-0"
+                        className="font-label text-label-md text-primary hover:underline shrink-0"
                       >
                         Reset to +{getEffectiveDurationDays(selectedService?.durationDays)}d
                       </button>

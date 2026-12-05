@@ -171,7 +171,7 @@ export function DocumentLinksSection({
           className="grid grid-cols-1 md:grid-cols-[1fr_1.4fr_auto] gap-gutter-sm items-end"
         >
           <div className="space-y-1">
-            <label className="block font-label text-label-sm text-on-surface-variant">
+            <label className="block font-label text-label-md text-on-surface-variant">
               Document Name
             </label>
             <Input
@@ -182,7 +182,7 @@ export function DocumentLinksSection({
             />
           </div>
           <div className="space-y-1">
-            <label className="block font-label text-label-sm text-on-surface-variant">
+            <label className="block font-label text-label-md text-on-surface-variant">
               Document Link (Google Drive or any URL)
             </label>
             <Input

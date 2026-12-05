@@ -523,7 +523,7 @@ export function ClientDetailsView({
                   : 'border-outline-variant hover:border-primary'
               )}
             >
-              <span className="font-label text-label-sm text-on-surface-variant">{m.label}</span>
+              <span className="font-label text-label-md text-on-surface-variant">{m.label}</span>
               <p className={cn('mt-gutter-xs font-headline text-headline-lg tabular-nums', m.tone)}>
                 {m.value}
               </p>

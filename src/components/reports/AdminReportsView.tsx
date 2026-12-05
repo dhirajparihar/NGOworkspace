@@ -106,7 +106,7 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
         {/* 1. Operational KPIs */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-md text-on-surface-variant">
               Tasks Completed
             </span>
             <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
@@ -118,7 +118,7 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
           </div>
 
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-md text-on-surface-variant">
               On-Time Completion
             </span>
             <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
@@ -132,7 +132,7 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
           </div>
 
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-md text-on-surface-variant">
               Avg. Turnaround
             </span>
             <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
@@ -144,12 +144,12 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
           </div>
 
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant">Pending Work</span>
+            <span className="font-label text-label-md text-on-surface-variant">Pending Work</span>
             <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
               <p className="font-headline text-headline-lg text-info tabular-nums">
                 {data.kpis.pendingCount}
               </p>
-              <span className="font-label text-label-sm text-error tabular-nums">
+              <span className="font-label text-label-md text-error tabular-nums">
                 {data.kpis.overdueCount} overdue
               </span>
             </div>
@@ -169,12 +169,12 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
                 </p>
               </div>
               <div className="flex items-center gap-gutter-md">
-                <span className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-on-surface-variant">
+                <span className="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
                   <span className="w-2.5 h-2.5 rounded-sm bg-primary" />
                   Completed
                 </span>
-                <span className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-on-surface-variant">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-surface-container-highest" />
+                <span className="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-primary/30 border border-primary/40" />
                   Created
                 </span>
               </div>
@@ -192,7 +192,7 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
                     >
                       <div className="flex items-end gap-1 h-32 w-full justify-center">
                         <div
-                          className="w-2.5 sm:w-3.5 bg-surface-container-highest rounded-t-sm"
+                          className="w-2.5 sm:w-3.5 bg-primary/30 border border-primary/40 rounded-t-sm"
                           style={{ height: `${createdH}%` }}
                           title={`${w.label}: ${w.created} created`}
                         />
@@ -233,7 +233,7 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
                     <span className={cn('w-2 h-2 rounded-full', item.dotTone)} aria-hidden="true" />
                     <span>{item.label}</span>
                   </span>
-                  <span className={cn('font-headline text-headline-sm tabular-nums', item.tone)}>
+                  <span className={cn('font-headline text-headline-md tabular-nums', item.tone)}>
                     {item.count}
                   </span>
                 </Link>

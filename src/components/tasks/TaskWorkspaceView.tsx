@@ -546,7 +546,7 @@ export function TaskWorkspaceView({
               <button
                 type="button"
                 onClick={() => setSelectedIds([])}
-                className="font-label text-label-sm text-on-surface-variant hover:text-on-surface underline"
+                className="font-label text-label-md text-on-surface-variant hover:text-on-surface underline"
               >
                 Clear
               </button>
@@ -775,7 +775,7 @@ export function TaskWorkspaceView({
                               type="button"
                               disabled={busy}
                               onClick={() => handlePickUp(t.id)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-md transition-colors disabled:opacity-50"
                             >
                               <Hand className="w-3 h-3" aria-hidden="true" />
                               <span>Pick Up</span>

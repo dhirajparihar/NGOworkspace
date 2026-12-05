@@ -200,7 +200,7 @@ export function AdminSettingsView({
                     type="text"
                     value={settings.consultancyName}
                     onChange={(e) => setSettings({ ...settings, consultancyName: e.target.value })}
-                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md"
+                    className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
@@ -212,7 +212,7 @@ export function AdminSettingsView({
                       type="email"
                       value={settings.contactEmail}
                       onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })}
-                      className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
                     />
                   </div>
                   <div className="space-y-1">
@@ -223,7 +223,7 @@ export function AdminSettingsView({
                       type="tel"
                       value={settings.phone}
                       onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
-                      className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md tabular-nums"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md tabular-nums"
                     />
                   </div>
                 </div>
@@ -235,7 +235,7 @@ export function AdminSettingsView({
                     type="text"
                     value={settings.address}
                     onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md"
+                    className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
                   />
                 </div>
                 <div className="space-y-1">
@@ -243,7 +243,7 @@ export function AdminSettingsView({
                   <select
                     value={settings.timezone}
                     onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
-                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md"
+                    className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
                   >
                     <option value="Asia/Kolkata">(UTC+05:30) Asia/Kolkata — IST</option>
                     <option value="UTC">(UTC+00:00) Coordinated Universal Time</option>
@@ -294,7 +294,7 @@ export function AdminSettingsView({
                     onChange={(e) =>
                       setSettings({ ...settings, defaultPriority: e.target.value as TaskPriority })
                     }
-                    className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-label text-label-md"
+                    className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
                   >
                     <option value="LOW">Low</option>
                     <option value="MEDIUM">Medium</option>
@@ -349,7 +349,7 @@ export function AdminSettingsView({
                         deadlineReminderHours: Number(e.target.value) as 24 | 48 | 72,
                       })
                     }
-                    className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-label text-label-md"
+                    className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
                   >
                     <option value={24}>24 hours before due date</option>
                     <option value={48}>48 hours before due date</option>
@@ -377,7 +377,7 @@ export function AdminSettingsView({
                 onSubmit={handlePasswordUpdate}
                 className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md"
               >
-                <h3 className="font-title text-title-md text-on-surface">Change Password</h3>
+                <h3 className="font-headline text-headline-sm text-on-surface">Change Password</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                   <div className="space-y-1">
                     <label className="block font-label text-label-md text-on-surface">
@@ -425,7 +425,7 @@ export function AdminSettingsView({
 
               <div className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
                 <div className="px-gutter-lg py-gutter-md border-b border-outline-variant">
-                  <h3 className="font-title text-title-md text-on-surface">Active Sessions</h3>
+                  <h3 className="font-headline text-headline-sm text-on-surface">Active Sessions</h3>
                 </div>
                 <div className="divide-y divide-outline-variant">
                   {sessions.map((s) => (
@@ -475,7 +475,7 @@ export function AdminSettingsView({
                         sessionTimeoutMinutes: Number(e.target.value) as 30 | 60 | 240 | 480,
                       })
                     }
-                    className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-label text-label-md"
+                    className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
                   >
                     <option value={30}>30 minutes</option>
                     <option value={60}>1 hour</option>

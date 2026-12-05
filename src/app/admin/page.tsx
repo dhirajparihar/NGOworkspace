@@ -194,7 +194,7 @@ export default async function AdminDashboardPage({
               href={k.href}
               className="rounded-lg border border-outline-variant bg-surface p-gutter-md hover:border-primary transition-colors"
             >
-              <span className="font-label text-label-sm text-on-surface-variant">{k.label}</span>
+              <span className="font-label text-label-md text-on-surface-variant">{k.label}</span>
               <p className={cn('mt-gutter-sm font-headline text-headline-lg tabular-nums', k.tone)}>
                 {k.value}
               </p>
@@ -473,7 +473,7 @@ export default async function AdminDashboardPage({
                             </span>
                             <span
                               className={cn(
-                                'px-1.5 py-0.2 rounded font-label text-label-sm border',
+                                'px-1.5 py-0.5 rounded font-label text-label-md border',
                                 c.clientType === 'LEAD'
                                   ? 'bg-warning-container text-on-warning-container border-warning/30'
                                   : 'bg-primary-container text-on-primary-container border-primary/20'

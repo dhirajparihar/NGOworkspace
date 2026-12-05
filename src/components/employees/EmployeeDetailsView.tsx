@@ -217,7 +217,7 @@ export function EmployeeDetailsView({
             }}
             className="text-left rounded-md border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
-            <span className="font-label text-label-sm text-on-surface-variant">Active Tasks</span>
+            <span className="font-label text-label-md text-on-surface-variant">Active Tasks</span>
             <p className="mt-gutter-xs font-headline text-headline-lg text-info tabular-nums">
               {currentAssignments.length}
             </p>
@@ -227,7 +227,7 @@ export function EmployeeDetailsView({
             onClick={() => setActiveTab('contributions')}
             className="text-left rounded-md border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
-            <span className="font-label text-label-sm text-on-surface-variant">Tasks Worked On</span>
+            <span className="font-label text-label-md text-on-surface-variant">Tasks Worked On</span>
             <p className="mt-gutter-xs font-headline text-headline-lg text-on-surface tabular-nums">
               {tasks.length}
             </p>
@@ -237,7 +237,7 @@ export function EmployeeDetailsView({
             onClick={() => setActiveTab('completed')}
             className="text-left rounded-md border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
-            <span className="font-label text-label-sm text-on-surface-variant">Completed Tasks</span>
+            <span className="font-label text-label-md text-on-surface-variant">Completed Tasks</span>
             <p className="mt-gutter-xs font-headline text-headline-lg text-success tabular-nums">
               {completedTasks.length}
             </p>
@@ -250,7 +250,7 @@ export function EmployeeDetailsView({
             }}
             className="text-left rounded-md border border-outline-variant bg-surface p-gutter-md hover:border-primary"
           >
-            <span className="font-label text-label-sm text-on-surface-variant">Overdue Tasks</span>
+            <span className="font-label text-label-md text-on-surface-variant">Overdue Tasks</span>
             <p
               className={cn(
                 'mt-gutter-xs font-headline text-headline-lg tabular-nums',
@@ -311,7 +311,7 @@ export function EmployeeDetailsView({
                 <button
                   type="button"
                   onClick={() => setOverdueOnly(false)}
-                  className="font-label text-label-sm text-primary hover:underline"
+                  className="font-label text-label-md text-primary hover:underline"
                 >
                   Showing overdue only · Clear
                 </button>

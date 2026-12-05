@@ -261,7 +261,7 @@ export function ClientCreateForm({
         <button
           type="button"
           onClick={() => setShowMore((prev) => !prev)}
-          className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline"
+          className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
         >
           {showMore ? (
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />

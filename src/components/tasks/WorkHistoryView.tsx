@@ -84,7 +84,7 @@ export function WorkHistoryView({
       <main className="flex-1 p-gutter-lg lg:p-gutter-xl space-y-gutter-lg overflow-y-auto">
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-md text-on-surface-variant">
               Completed by Me
             </span>
             <p className="mt-gutter-xs font-headline text-headline-lg text-success tabular-nums">
@@ -92,7 +92,7 @@ export function WorkHistoryView({
             </p>
           </div>
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-md text-on-surface-variant">
               Handovers Contributed
             </span>
             <p className="mt-gutter-xs font-headline text-headline-lg text-warning tabular-nums">
@@ -100,7 +100,7 @@ export function WorkHistoryView({
             </p>
           </div>
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-md text-on-surface-variant">
               Total Tasks Worked On
             </span>
             <p className="mt-gutter-xs font-headline text-headline-lg text-on-surface tabular-nums">

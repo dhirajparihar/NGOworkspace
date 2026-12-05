@@ -121,7 +121,7 @@ function ServiceStringListField({
         <button
           type="button"
           onClick={() => onChange([...items, ''])}
-          className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline shrink-0"
+          className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline shrink-0"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{addLabel}</span>
@@ -435,7 +435,7 @@ export function ServicesWorkspaceView({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search service, required doc, or checklist..."
             aria-label="Search services"
-            className="pl-8 pr-gutter-sm"
+            className="pl-8 pr-gutter-sm text-body-md"
           />
         </div>
 
@@ -580,7 +580,7 @@ export function ServicesWorkspaceView({
                       <td className="px-gutter-md py-2.5 whitespace-nowrap">
                         <span
                           className={cn(
-                            'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-sm',
+                            'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-md',
                             svc.isActive
                               ? 'bg-success-container text-on-success-container'
                               : 'bg-surface-container text-on-surface-variant'
@@ -746,15 +746,17 @@ export function ServicesWorkspaceView({
                 {/* Quick Metrics */}
                 <dl className="grid grid-cols-2 gap-gutter-md p-gutter-md rounded border border-outline-variant bg-surface-container-low">
                   <div>
-                    <dt className="font-label text-label-sm text-outline">Price (INR)</dt>
-                    <dd className="font-headline text-headline-sm text-on-surface mt-0.5 tabular-nums">
+                    <dt className="font-label text-label-md text-on-surface-variant">Price (INR)</dt>
+                    <dd className="font-headline text-headline-md text-on-surface mt-0.5 tabular-nums">
                       {formatInr(selectedService.price)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-label text-label-sm text-outline">Turnaround Duration</dt>
-                    <dd className="font-headline text-headline-sm text-on-surface mt-0.5 tabular-nums flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-outline" aria-hidden="true" />
+                    <dt className="font-label text-label-md text-on-surface-variant">
+                      Turnaround Duration
+                    </dt>
+                    <dd className="font-headline text-headline-md text-on-surface mt-0.5 tabular-nums flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
                       <span>
                         {selectedService.durationDays
                           ? `${selectedService.durationDays} day${selectedService.durationDays === 1 ? '' : 's'}`

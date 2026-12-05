@@ -34,7 +34,7 @@ const STATUS_STYLES: Record<TaskStatus, { container: string; dot: string }> = {
     dot: 'bg-success',
   },
   ARCHIVED: {
-    container: 'bg-surface-container text-outline border border-outline-variant',
+    container: 'bg-surface-container text-on-surface-variant border border-outline-variant',
     dot: 'bg-outline',
   },
 };
@@ -115,7 +115,7 @@ export function PriorityIndicator({ priority }: { priority: TaskPriority }) {
       icon: <Minus className="w-3.5 h-3.5" aria-hidden="true" />,
     },
     LOW: {
-      color: 'text-outline',
+      color: 'text-on-surface-variant',
       icon: <ArrowUp className="w-3.5 h-3.5 rotate-180" aria-hidden="true" />,
     },
   };

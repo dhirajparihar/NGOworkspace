@@ -462,7 +462,7 @@ export function ComplianceCalendarView({
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g. FCRA Quarterly Receipt Return"
-              className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md"
+              className="w-full rounded border border-outline-variant bg-surface text-on-surface placeholder:text-outline px-gutter-md py-1.5 font-body text-body-md"
             />
           </div>
 
@@ -473,16 +473,16 @@ export function ComplianceCalendarView({
                 <button
                   type="button"
                   onClick={() => setAddClientOpen(true)}
-                  className="inline-flex items-center gap-0.5 font-label text-label-sm text-primary hover:underline"
+                  className="inline-flex items-center gap-0.5 font-label text-label-md text-primary hover:underline"
                 >
-                  <Plus className="w-3 h-3" aria-hidden="true" />
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>New Client</span>
                 </button>
               </div>
               <select
                 value={form.clientId}
                 onChange={(e) => setForm({ ...form, clientId: e.target.value })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-sm py-1.5 font-body text-body-md"
+                className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-sm py-1.5 font-body text-body-md"
               >
                 {clientOptions.length === 0 && <option value="">No active clients yet</option>}
                 {clientOptions.map((c) => (
@@ -516,7 +516,7 @@ export function ComplianceCalendarView({
               <select
                 value={form.cadence}
                 onChange={(e) => setForm({ ...form, cadence: e.target.value as RecurrenceCadence })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-sm py-1.5 font-body text-body-md"
+                className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-sm py-1.5 font-body text-body-md"
               >
                 <option value="MONTHLY">Monthly</option>
                 <option value="QUARTERLY">Quarterly</option>
@@ -533,7 +533,7 @@ export function ComplianceCalendarView({
                 max={90}
                 value={form.leadTimeDays}
                 onChange={(e) => setForm({ ...form, leadTimeDays: Number(e.target.value) })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-sm py-1.5 font-body text-body-md tabular-nums"
+                className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-sm py-1.5 font-body text-body-md tabular-nums"
               />
             </div>
           </div>
@@ -546,7 +546,7 @@ export function ComplianceCalendarView({
               <select
                 value={form.defaultOwnerId}
                 onChange={(e) => setForm({ ...form, defaultOwnerId: e.target.value })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-sm py-1.5 font-body text-body-md"
+                className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-sm py-1.5 font-body text-body-md"
               >
                 <option value="">Open Pool (Unassigned)</option>
                 {teammates.map((t) => (
@@ -565,7 +565,7 @@ export function ComplianceCalendarView({
                 required
                 value={form.nextSpawnAt}
                 onChange={(e) => setForm({ ...form, nextSpawnAt: e.target.value })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-sm py-1.5 font-body text-body-md tabular-nums"
+                className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-sm py-1.5 font-body text-body-md tabular-nums"
               />
             </div>
           </div>
