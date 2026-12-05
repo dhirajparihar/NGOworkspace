@@ -44,6 +44,9 @@ export interface PaymentTaskOption {
   servicePrice?: number | null;
 }
 
+const EMPTY_CLIENTS: PaymentClientOption[] = [];
+const EMPTY_TASKS: PaymentTaskOption[] = [];
+
 function getTodayIstInput(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -88,8 +91,8 @@ export function CreatePaymentModal({
   open,
   onOpenChange,
   onCreated,
-  clients = [],
-  tasks = [],
+  clients = EMPTY_CLIENTS,
+  tasks = EMPTY_TASKS,
   lockedClientId,
   lockedClientName,
   lockedTaskId,
@@ -127,10 +130,11 @@ export function CreatePaymentModal({
   const [initialNote, setInitialNote] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const firstClientId = clients[0]?.id ?? '';
 
   useEffect(() => {
     if (!open) return;
-    setClientId(lockedClientId || (clients[0]?.id ?? ''));
+    setClientId(lockedClientId || firstClientId);
     setTaskId(lockedTaskId || '');
     setTitle(defaultTitle);
     setBilledAmount(defaultBilledAmount);
@@ -149,7 +153,7 @@ export function CreatePaymentModal({
     defaultTitle,
     defaultBilledAmount,
     defaultDueDate,
-    clients,
+    firstClientId,
   ]);
 
   const availableTasks = useMemo(() => {
