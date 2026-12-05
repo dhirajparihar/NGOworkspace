@@ -8,18 +8,8 @@ export async function getShellCounts(user: AuthUserDTO): Promise<{
 }> {
   await connectDB();
 
-  const taskQuery =
-    user.role === 'ADMIN'
-      ? { status: { $nin: ['COMPLETED', 'ARCHIVED'] } }
-      : {
-          $or: [
-            { currentOwnerId: user.id, status: { $nin: ['COMPLETED', 'ARCHIVED'] } },
-            { currentOwnerId: null, status: { $in: ['AVAILABLE', 'RELEASED'] } },
-          ],
-        };
-
   const [taskBadgeCount, unreadNotificationCount] = await Promise.all([
-    Task.countDocuments(taskQuery),
+    Task.countDocuments({ status: { $nin: ['COMPLETED', 'ARCHIVED'] } }),
     Notification.countDocuments({ userId: user.id, isRead: false }),
   ]);
 

@@ -17,9 +17,11 @@ import {
   createTaskRecord,
   formatTasksCsv,
   pickUpTask,
+  reassignTask,
   releaseTaskWithHandover,
   toggleChecklistStep,
 } from '@/lib/services/task-service';
+import { getTasksWorkspaceData } from '@/lib/services/task-view-service';
 import { deactivateEmployeeAccount } from '@/lib/services/employee-service';
 import { encryptCredentialList } from '@/lib/auth/credentials-crypto';
 import { getClientDetailPageData } from '@/lib/services/client-view-service';
@@ -303,5 +305,48 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     expect(adminView!.client.credentialId).toBe('MP/2026/DARPAN');
     expect(adminView!.client.credentialPassword).toBe('TopSecret#Password');
     expect(adminView!.client.credentials).toHaveLength(1);
+  });
+
+  it('allows employees to manage and reassign teammate tasks and see all tasks', async () => {
+    const pwHash = await hashPassword('Secret123!');
+    const [empADoc, empBDoc] = await User.create([
+      { name: 'Emp One', email: 'emp-one@ngo.org', role: 'EMPLOYEE', passwordHash: pwHash },
+      { name: 'Emp Two', email: 'emp-two@ngo.org', role: 'EMPLOYEE', passwordHash: pwHash },
+    ]);
+    const empA = {
+      id: String(empADoc._id),
+      name: empADoc.name,
+      email: empADoc.email,
+      phone: '',
+      title: 'Consultant',
+      role: 'EMPLOYEE' as const,
+      mustChangePassword: false,
+    };
+
+    const client = await Client.create({
+      name: 'Narmada Task Equity Trust',
+      clientType: 'CLIENT',
+      orgType: 'TRUST',
+    });
+    const service = await ServiceCategory.create({ name: '80G Renewal', sortOrder: 3 });
+
+    const created = await createTaskRecord(empA, {
+      title: '80G Application',
+      clientId: String(client._id),
+      serviceCategoryId: String(service._id),
+      initialOwnerId: String(empBDoc._id),
+      dueDate: '2026-12-30',
+    });
+
+    const workspaceData = await getTasksWorkspaceData();
+    expect(workspaceData.initialTasks.some((t) => t.id === String(created._id))).toBe(true);
+
+    // Emp A updates progress and reassigns a task currently owned by Emp B
+    await addTaskProgressUpdate(empA, String(created._id), 40, 'Reviewed draft');
+    const reassigned = await reassignTask(empA, String(created._id), empA.id, 'Taking over');
+    expect(String(reassigned.currentOwnerId)).toBe(empA.id);
+
+    const archived = await changeTaskStatus(empA, String(created._id), 'ARCHIVED');
+    expect(archived.status).toBe('ARCHIVED');
   });
 });

@@ -80,7 +80,7 @@ export function TaskDetailsView({
   teammates,
   currentUser,
   requireHandoverNote,
-  allowEmployeeTransfer,
+  allowEmployeeTransfer: _allowEmployeeTransfer,
 }: {
   initialTask: TaskDetailFullDTO;
   initialActivities: ActivityDTO[];
@@ -91,6 +91,7 @@ export function TaskDetailsView({
   requireHandoverNote: boolean;
   allowEmployeeTransfer: boolean;
 }) {
+  void _allowEmployeeTransfer;
   const router = useRouter();
   const { showToast } = useToast();
 
@@ -116,9 +117,8 @@ export function TaskDetailsView({
   const [remarkInput, setRemarkInput] = useState('');
 
   const isAdmin = currentUser.role === 'ADMIN';
-  const isOwner = task.ownerId === currentUser.id;
   const isPool = !task.ownerId && (task.status === 'AVAILABLE' || task.status === 'RELEASED');
-  const canEdit = isAdmin || isOwner;
+  const canEdit = true;
   const isCompleted = task.status === 'COMPLETED' || task.status === 'ARCHIVED';
   const isOverdue = !isCompleted && new Date(task.dueDate).getTime() < Date.now();
 
@@ -335,7 +335,7 @@ export function TaskDetailsView({
               <option value="COMPLETED" disabled={!checklistGateOpen}>
                 Completed {!checklistGateOpen ? '(Verify checklist)' : ''}
               </option>
-              {isAdmin && <option value="ARCHIVED">Archived</option>}
+              <option value="ARCHIVED">Archived</option>
             </Select>
           </div>
         )}
@@ -388,12 +388,10 @@ export function TaskDetailsView({
                     </Button>
                   )}
 
-                  {(isAdmin || (isOwner && allowEmployeeTransfer)) && (
-                    <Button variant="secondary" onClick={() => setReassignOpen(true)}>
-                      <ArrowLeftRight className="w-4 h-4" />
-                      <span>{isAdmin ? 'Assign / Reassign' : 'Transfer'}</span>
-                    </Button>
-                  )}
+                  <Button variant="secondary" onClick={() => setReassignOpen(true)}>
+                    <ArrowLeftRight className="w-4 h-4" />
+                    <span>Assign / Reassign</span>
+                  </Button>
 
                   <Link
                     href={`/tasks/${task.id}/edit`}
@@ -415,7 +413,7 @@ export function TaskDetailsView({
                     <RotateCcw className="w-4 h-4" />
                     <span>{task.status === 'ARCHIVED' ? 'Restore Task' : 'Reopen Task'}</span>
                   </Button>
-                  {isAdmin && task.status === 'COMPLETED' && (
+                  {task.status === 'COMPLETED' && (
                     <Button
                       variant="secondary"
                       loading={busy}

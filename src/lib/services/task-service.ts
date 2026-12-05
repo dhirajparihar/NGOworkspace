@@ -230,11 +230,6 @@ export async function releaseTaskWithHandover(
       throw new ApiError(400, 'INVALID_TRANSITION', 'Completed or archived tasks cannot be released.');
     }
 
-    const isOwner = String(task.currentOwnerId || '') === actor.id;
-    if (!isOwner && actor.role !== 'ADMIN') {
-      throw new ApiError(403, 'FORBIDDEN', 'Only the current owner or an Admin can release this task.');
-    }
-
     const trimmed = handoverNote.trim();
     if ((settings?.requireHandoverNote ?? true) && !trimmed) {
       throw new ApiError(
@@ -309,18 +304,9 @@ export async function reassignTask(
   note?: string
 ) {
   return withTransaction(async (session) => {
-    const [task, settings] = await Promise.all([
-      Task.findById(taskId).session(session),
-      WorkspaceSettings.findOne({ key: 'default' }).session(session).lean(),
-    ]);
+    const task = await Task.findById(taskId).session(session);
 
     if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
-
-    const isOwner = String(task.currentOwnerId || '') === actor.id;
-    const canEmployeeTransfer = settings?.allowEmployeeTransfer ?? true;
-    if (actor.role !== 'ADMIN' && (!isOwner || !canEmployeeTransfer)) {
-      throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to reassign this task.');
-    }
 
     let nextOwner = null;
     if (ownerId) {
@@ -394,23 +380,11 @@ export async function changeTaskStatus(
   session?: ClientSession | null
 ) {
   await connectDB();
-  const [task, settings] = await Promise.all([
-    Task.findById(taskId).session(session ?? null),
-    WorkspaceSettings.findOne({ key: 'default' }).session(session ?? null).lean(),
-  ]);
+  const task = await Task.findById(taskId).session(session ?? null);
 
   if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
-  const isOwner = String(task.currentOwnerId || '') === actor.id;
-  if (actor.role !== 'ADMIN' && !isOwner) {
-    throw new ApiError(403, 'FORBIDDEN', 'Only the current owner or an Admin can update status.');
-  }
-
-  if (nextStatus === 'ARCHIVED' && actor.role !== 'ADMIN') {
-    throw new ApiError(403, 'FORBIDDEN', 'Only an Admin can archive tasks.');
-  }
-
-  let resolvedStatus: TaskStatus = nextStatus;
+  const resolvedStatus: TaskStatus = nextStatus;
 
   if (nextStatus === 'COMPLETED' || nextStatus === 'PENDING_APPROVAL') {
     const unverified = task.checklist.filter((item) => !item.isVerified);
@@ -420,14 +394,6 @@ export async function changeTaskStatus(
         'CHECKLIST_INCOMPLETE',
         `Sign-off locked: verify ${unverified.length} remaining checklist document(s) before completing.`
       );
-    }
-
-    if (
-      nextStatus === 'COMPLETED' &&
-      settings?.requireAdminApprovalForCompletion &&
-      actor.role !== 'ADMIN'
-    ) {
-      resolvedStatus = 'PENDING_APPROVAL';
     }
   }
 
@@ -471,11 +437,6 @@ export async function toggleChecklistStep(
   const task = await Task.findById(taskId);
   if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
-  const isOwner = String(task.currentOwnerId || '') === actor.id;
-  if (actor.role !== 'ADMIN' && !isOwner) {
-    throw new ApiError(403, 'FORBIDDEN', 'Only the current owner or an Admin can verify checklist items.');
-  }
-
   const item = task.checklist.find((c) => String(c._id) === itemId);
   if (!item) throw new ApiError(404, 'CHECKLIST_ITEM_NOT_FOUND', 'Checklist step not found.');
 
@@ -517,11 +478,6 @@ export async function addTaskProgressUpdate(
   await connectDB();
   const task = await Task.findById(taskId);
   if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
-
-  const isOwner = String(task.currentOwnerId || '') === actor.id;
-  if (actor.role !== 'ADMIN' && !isOwner) {
-    throw new ApiError(403, 'FORBIDDEN', 'Only the current owner or an Admin can update progress.');
-  }
 
   const now = new Date();
   task.progressPercent = progressPercent;

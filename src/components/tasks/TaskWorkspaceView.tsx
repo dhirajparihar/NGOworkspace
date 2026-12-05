@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
   Download,
-  ListChecks,
   Plus,
   Search,
 } from 'lucide-react';
@@ -386,56 +385,33 @@ export function TaskWorkspaceView({
     }
   }
 
-  const tabs =
-    mode === 'admin'
-      ? [
-          { key: 'all', label: `All (${counts.all})` },
-          { key: 'released', label: `Released (${counts.released})`, dot: 'bg-warning' },
-          { key: 'available', label: `Available (${counts.available})` },
-          { key: 'mine', label: `My Tasks (${counts.mine})`, dot: 'bg-primary' },
-          { key: 'in-progress', label: `In Progress (${counts.inProgress})` },
-          { key: 'awaiting-client', label: `Awaiting Client (${counts.awaitingClient})` },
-          { key: 'overdue', label: `Overdue (${counts.overdue})`, dot: 'bg-error' },
-        ]
-      : [
-          { key: 'all', label: `All Relevant (${counts.all})` },
-          { key: 'mine', label: `My Tasks (${counts.mine})` },
-          { key: 'pool', label: `Open Pool (${counts.pool})`, dot: 'bg-warning' },
-          ...(scope === 'due-today' ? [{ key: 'due-today', label: 'Due Today', dot: 'bg-error' }] : []),
-        ];
+  const tabs = [
+    { key: 'all', label: `All (${counts.all})` },
+    { key: 'released', label: `Released (${counts.released})`, dot: 'bg-warning' },
+    { key: 'available', label: `Available (${counts.available})` },
+    { key: 'mine', label: `My Tasks (${counts.mine})`, dot: 'bg-primary' },
+    { key: 'in-progress', label: `In Progress (${counts.inProgress})` },
+    { key: 'awaiting-client', label: `Awaiting Client (${counts.awaitingClient})` },
+    { key: 'overdue', label: `Overdue (${counts.overdue})`, dot: 'bg-error' },
+    ...(scope === 'pool' ? [{ key: 'pool', label: `Open Pool (${counts.pool})`, dot: 'bg-warning' }] : []),
+    ...(scope === 'due-today' ? [{ key: 'due-today', label: 'Due Today', dot: 'bg-error' }] : []),
+  ];
 
   return (
     <>
       <PageHeader
         title="Tasks"
-        subtitle={
-          <span className="tabular-nums">
-            {mode === 'admin'
-              ? `${counts.all} active deliverables`
-              : `${counts.mine} assigned to you · ${counts.pool} open in pool`}
-          </span>
-        }
+        subtitle={<span className="tabular-nums">{counts.all} active deliverables</span>}
         actions={
           <>
-            {mode === 'admin' ? (
-              <a
-                href="/api/tasks?format=csv"
-                download="ngo-workspace-tasks.csv"
-                className="hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
-              >
-                <Download className="w-4 h-4 text-on-surface-variant" />
-                <span>Export CSV</span>
-              </a>
-            ) : (
-              <Button
-                variant="secondary"
-                onClick={() => setScope('pool')}
-                className="hidden sm:inline-flex"
-              >
-                <ListChecks className="w-4 h-4 text-on-surface-variant" />
-                <span>Pick Available Task</span>
-              </Button>
-            )}
+            <a
+              href="/api/tasks?format=csv"
+              download="ngo-workspace-tasks.csv"
+              className="hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
+            >
+              <Download className="w-4 h-4 text-on-surface-variant" />
+              <span>Export CSV</span>
+            </a>
 
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="w-4 h-4" />
@@ -475,16 +451,14 @@ export function TaskWorkspaceView({
             controlSize="sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={
-              mode === 'admin' ? 'Search client, task, or owner...' : 'Search client or task...'
-            }
+            placeholder="Search client, task, or owner..."
             className="pl-8 pr-gutter-sm text-body-md"
           />
         </div>
       </div>
 
-      {/* Bulk Actions Bar (Admin) */}
-      {mode === 'admin' && selectedIds.length > 0 && (
+      {/* Bulk Actions Bar */}
+      {selectedIds.length > 0 && (
         <div className="px-gutter-lg lg:px-gutter-xl py-gutter-xs border-b border-outline-variant bg-primary-container/35 flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm">
             <span className="font-label text-label-md text-primary tabular-nums">
@@ -580,22 +554,20 @@ export function TaskWorkspaceView({
             <table className="w-full border-collapse text-left">
               <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
                 <tr>
-                  {mode === 'admin' && (
-                    <th className="w-10 pl-gutter-md pr-gutter-xs py-gutter-sm">
-                      <input
-                        type="checkbox"
-                        aria-label="Select all visible tasks"
-                        checked={
-                          filteredTasks.length > 0 &&
-                          filteredTasks.every((t) => selectedIds.includes(t.id))
-                        }
-                        onChange={(e) =>
-                          setSelectedIds(e.target.checked ? filteredTasks.map((t) => t.id) : [])
-                        }
-                        className="w-4 h-4 rounded border-outline-variant text-primary"
-                      />
-                    </th>
-                  )}
+                  <th className="w-10 pl-gutter-md pr-gutter-xs py-gutter-sm">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible tasks"
+                      checked={
+                        filteredTasks.length > 0 &&
+                        filteredTasks.every((t) => selectedIds.includes(t.id))
+                      }
+                      onChange={(e) =>
+                        setSelectedIds(e.target.checked ? filteredTasks.map((t) => t.id) : [])
+                      }
+                      className="w-4 h-4 rounded border-outline-variant text-primary"
+                    />
+                  </th>
                   <th className="min-w-[220px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
                     Task
                   </th>
@@ -636,25 +608,23 @@ export function TaskWorkspaceView({
                         selected ? 'bg-primary-container/35' : 'hover:bg-surface-container-low'
                       )}
                     >
-                      {mode === 'admin' && (
-                        <td
-                          className="pl-gutter-md pr-gutter-xs py-2.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(t.id)}
-                            onChange={(e) =>
-                              setSelectedIds((prev) =>
-                                e.target.checked
-                                  ? [...prev, t.id]
-                                  : prev.filter((id) => id !== t.id)
-                              )
-                            }
-                            className="w-4 h-4 rounded border-outline-variant text-primary"
-                          />
-                        </td>
-                      )}
+                      <td
+                        className="pl-gutter-md pr-gutter-xs py-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(t.id)}
+                          onChange={(e) =>
+                            setSelectedIds((prev) =>
+                              e.target.checked
+                                ? [...prev, t.id]
+                                : prev.filter((id) => id !== t.id)
+                            )
+                          }
+                          className="w-4 h-4 rounded border-outline-variant text-primary"
+                        />
+                      </td>
                       <td className="px-gutter-md py-2.5">
                         <div className="flex items-center gap-gutter-sm">
                           <span className="font-mono text-mono-sm text-outline shrink-0">

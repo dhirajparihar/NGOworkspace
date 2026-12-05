@@ -130,11 +130,6 @@ export async function PATCH(
     const task = await Task.findById(id);
     if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
-    const isOwner = String(task.currentOwnerId || '') === user.id;
-    if (user.role !== 'ADMIN' && !isOwner) {
-      throw new ApiError(403, 'FORBIDDEN', 'Only the current owner or an Admin can edit this task.');
-    }
-
     if (parsed.data.title !== undefined) task.title = parsed.data.title;
     if (parsed.data.description !== undefined) task.description = parsed.data.description;
     if (parsed.data.clientId) {

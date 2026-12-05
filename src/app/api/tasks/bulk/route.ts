@@ -9,7 +9,7 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requireApiAuth({ role: 'ADMIN' });
+    const { user } = await requireApiAuth();
     const body = await req.json();
     const parsed = bulkTaskActionSchema.safeParse(body);
     if (!parsed.success) {

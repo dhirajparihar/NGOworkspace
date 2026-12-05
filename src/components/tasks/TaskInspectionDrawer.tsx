@@ -38,7 +38,7 @@ export interface DrawerActivityDTO {
 }
 
 export function TaskInspectionDrawer({
-  mode,
+  mode: _mode,
   task,
   activities,
   teammates,
@@ -74,6 +74,7 @@ export function TaskInspectionDrawer({
   onCloseMobile: () => void;
   onCloseAll: () => void;
 }) {
+  void _mode;
   if (!task) return null;
 
   return (
@@ -140,8 +141,7 @@ export function TaskInspectionDrawer({
               </Button>
             )}
 
-            {(mode === 'admin' || task.ownerId === currentUserId) &&
-              task.status !== 'COMPLETED' && (
+            {task.status !== 'COMPLETED' && (
                 <>
                   <Select
                     controlSize="sm"
@@ -161,23 +161,21 @@ export function TaskInspectionDrawer({
                     <option value="COMPLETED">Completed</option>
                   </Select>
 
-                  {mode === 'admin' && (
-                    <Select
-                      controlSize="sm"
-                      className="w-auto"
-                      aria-label="Assign or reassign owner"
-                      value={task.ownerId || ''}
-                      disabled={busy}
-                      onChange={(e) => onReassign(task.id, e.target.value)}
-                    >
-                      <option value="">Open Pool (Unassigned)</option>
-                      {teammates.map((tm) => (
-                        <option key={tm.id} value={tm.id}>
-                          {tm.id === currentUserId ? `${tm.name} (You)` : tm.name}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
+                  <Select
+                    controlSize="sm"
+                    className="w-auto"
+                    aria-label="Assign or reassign owner"
+                    value={task.ownerId || ''}
+                    disabled={busy}
+                    onChange={(e) => onReassign(task.id, e.target.value)}
+                  >
+                    <option value="">Open Pool (Unassigned)</option>
+                    {teammates.map((tm) => (
+                      <option key={tm.id} value={tm.id}>
+                        {tm.id === currentUserId ? `${tm.name} (You)` : tm.name}
+                      </option>
+                    ))}
+                  </Select>
 
                   {task.ownerId && (
                     <Button

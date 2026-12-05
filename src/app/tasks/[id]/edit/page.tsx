@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { Types } from 'mongoose';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
@@ -19,11 +19,6 @@ export default async function EditTaskPage({
 
   const task = await Task.findById(id).lean();
   if (!task) notFound();
-
-  const isOwner = String(task.currentOwnerId || '') === user.id;
-  if (user.role !== 'ADMIN' && !isOwner) {
-    redirect('/forbidden');
-  }
 
   const [counts, clients, services, users] = await Promise.all([
     getShellCounts(user),

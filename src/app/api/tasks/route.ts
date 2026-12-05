@@ -16,23 +16,14 @@ export async function GET(req: NextRequest) {
 
     const query: Record<string, unknown> = { status: { $ne: 'ARCHIVED' } };
 
-    if (user.role === 'EMPLOYEE') {
-      if (scope === 'mine') {
-        query.currentOwnerId = user.id;
-      } else if (scope === 'pool') {
-        query.currentOwnerId = null;
-        query.status = { $in: ['AVAILABLE', 'RELEASED'] };
-      } else {
-        query.$or = [
-          { currentOwnerId: user.id },
-          { currentOwnerId: null, status: { $in: ['AVAILABLE', 'RELEASED'] } },
-        ];
-      }
-    } else {
-      if (scope === 'released') query.status = 'RELEASED';
-      else if (scope === 'available') query.status = 'AVAILABLE';
-      else if (scope === 'mine') query.currentOwnerId = user.id;
-      else if (scope === 'in-progress') query.status = 'IN_PROGRESS';
+    if (scope === 'released') query.status = 'RELEASED';
+    else if (scope === 'available') query.status = 'AVAILABLE';
+    else if (scope === 'mine') query.currentOwnerId = user.id;
+    else if (scope === 'in-progress') query.status = 'IN_PROGRESS';
+    else if (scope === 'awaiting-client') query.status = 'AWAITING_CLIENT';
+    else if (scope === 'overdue') {
+      query.status = { $nin: ['COMPLETED', 'ARCHIVED'] };
+      query.dueDate = { $lt: new Date() };
     }
 
     const tasks = await Task.find(query)

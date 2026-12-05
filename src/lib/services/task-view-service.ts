@@ -1,0 +1,62 @@
+import { connectDB } from '@/lib/db';
+import { Client, ServiceCategory, Task, User, WorkspaceSettings } from '@/models';
+import type { TaskRowDTO } from '@/components/tasks/TaskWorkspaceView';
+
+export async function getTasksWorkspaceData(): Promise<{
+  initialTasks: TaskRowDTO[];
+  clients: Array<{ id: string; name: string }>;
+  services: Array<{ id: string; name: string }>;
+  teammates: Array<{ id: string; name: string }>;
+  requireHandoverNote: boolean;
+}> {
+  await connectDB();
+
+  const [tasks, clients, services, users, settings] = await Promise.all([
+    Task.find({ status: { $ne: 'ARCHIVED' } })
+      .populate('clientId', 'name')
+      .populate('serviceCategoryId', 'name')
+      .populate('currentOwnerId', 'name')
+      .sort({ dueDate: 1 })
+      .lean(),
+    Client.find({ status: 'ACTIVE', clientType: { $ne: 'LEAD' } })
+      .sort({ name: 1 })
+      .select('_id name')
+      .lean(),
+    ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1 }).select('_id name').lean(),
+    User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
+    WorkspaceSettings.findOne({ key: 'default' }).lean(),
+  ]);
+
+  const initialTasks: TaskRowDTO[] = tasks.map((t) => ({
+    id: String(t._id),
+    code: t.code,
+    title: t.title,
+    clientId: String((t.clientId as unknown as { _id?: unknown })?._id || t.clientId),
+    clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
+    serviceName: (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
+    ownerId: t.currentOwnerId
+      ? String((t.currentOwnerId as unknown as { _id?: unknown })?._id || t.currentOwnerId)
+      : null,
+    ownerName: (t.currentOwnerId as unknown as { name?: string } | null)?.name || null,
+    status: t.status,
+    priority: t.priority,
+    progressPercent: t.progressPercent,
+    dueDate: t.dueDate.toISOString(),
+    lastUpdatedAt: t.lastUpdatedAt.toISOString(),
+    latestHandoverNote: t.latestHandoverNote
+      ? {
+          authorName: t.latestHandoverNote.authorName,
+          note: t.latestHandoverNote.note,
+          releasedAt: t.latestHandoverNote.releasedAt.toISOString(),
+        }
+      : null,
+  }));
+
+  return {
+    initialTasks,
+    clients: clients.map((c) => ({ id: String(c._id), name: c.name })),
+    services: services.map((s) => ({ id: String(s._id), name: s.name })),
+    teammates: users.map((u) => ({ id: String(u._id), name: u.name })),
+    requireHandoverNote: settings?.requireHandoverNote ?? true,
+  };
+}
