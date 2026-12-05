@@ -5,6 +5,10 @@ import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { createTaskSchema } from '@/lib/validation/task';
 import { createTaskRecord, formatTasksCsv } from '@/lib/services/task-service';
 import {
+  TASK_LIST_PROJECTION,
+  buildTaskListFilter,
+} from '@/lib/services/task-view-service';
+import {
   getDueUrgency,
   getIstTodayKey,
   parseTaskSort,
@@ -19,32 +23,38 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const scope = sp.get('scope') || 'all';
     const format = sp.get('format') || 'json';
+    const includeOlderCompleted = sp.get('completed') === 'all';
     const ownerFilter = sp.get('owner') || 'all';
     const serviceFilter = sp.get('service') || 'all';
     const search = (sp.get('q') || '').trim().toLowerCase();
     const sortBy = parseTaskSort(sp.get('sort') || undefined);
 
-    const query: Record<string, unknown> = { status: { $ne: 'ARCHIVED' } };
+    const { query: baseListQuery, cutoff } = buildTaskListFilter(includeOlderCompleted);
+    let query: Record<string, unknown> = baseListQuery;
 
-    if (scope === 'released') query.status = 'RELEASED';
-    else if (scope === 'available') query.status = 'AVAILABLE';
-    else if (scope === 'mine') query.currentOwnerId = user.id;
+    if (scope === 'released') query = { status: 'RELEASED' };
+    else if (scope === 'available') query = { status: 'AVAILABLE' };
+    else if (scope === 'mine') query = { status: { $ne: 'ARCHIVED' }, currentOwnerId: user.id };
     else if (scope === 'pool') {
-      query.currentOwnerId = null;
-      query.status = { $in: ['AVAILABLE', 'RELEASED'] };
-    } else if (scope === 'in-progress') query.status = 'IN_PROGRESS';
-    else if (scope === 'awaiting-client') query.status = 'AWAITING_CLIENT';
+      query = { currentOwnerId: null, status: { $in: ['AVAILABLE', 'RELEASED'] } };
+    } else if (scope === 'in-progress') query = { status: 'IN_PROGRESS' };
+    else if (scope === 'awaiting-client') query = { status: 'AWAITING_CLIENT' };
     else if (scope === 'overdue') {
-      query.status = { $nin: ['COMPLETED', 'ARCHIVED'] };
-      query.dueDate = { $lt: new Date() };
+      query = { status: { $nin: ['COMPLETED', 'ARCHIVED'] }, dueDate: { $lt: new Date() } };
     }
 
-    const tasks = await Task.find(query)
-      .populate('clientId', 'name')
-      .populate('serviceCategoryId', 'name')
-      .populate('currentOwnerId', 'name')
-      .sort({ dueDate: 1 })
-      .lean();
+    const [tasks, hiddenCompletedCount] = await Promise.all([
+      Task.find(query)
+        .select(TASK_LIST_PROJECTION)
+        .populate('clientId', 'name')
+        .populate('serviceCategoryId', 'name')
+        .populate('currentOwnerId', 'name')
+        .sort({ dueDate: 1 })
+        .lean(),
+      scope === 'all' && !includeOlderCompleted
+        ? Task.countDocuments({ status: 'COMPLETED', lastUpdatedAt: { $lt: cutoff } })
+        : Promise.resolve(0),
+    ]);
 
     const nowMs = Date.now();
     const todayKey = getIstTodayKey(nowMs);
@@ -117,7 +127,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ items: sortedMapped });
+    return NextResponse.json({ items: sortedMapped, hiddenCompletedCount });
   } catch (err) {
     return handleApiError(err);
   }

@@ -10,6 +10,7 @@ export interface TaskWorkspaceInitialFilters {
   owner?: string;
   service?: string;
   q?: string;
+  completed?: string;
 }
 
 export function parseTaskSort(value?: string): TaskSortOption {

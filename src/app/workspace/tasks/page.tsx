@@ -15,7 +15,7 @@ export default async function EmployeeTasksPage({
 
   const [counts, data] = await Promise.all([
     getShellCounts(user),
-    getTasksWorkspaceData(),
+    getTasksWorkspaceData({ includeOlderCompleted: sp.completed === 'all' }),
   ]);
 
   return (
@@ -30,6 +30,8 @@ export default async function EmployeeTasksPage({
         requireHandoverNote={data.requireHandoverNote}
         initialScope={sp.scope}
         initialFilters={sp}
+        hiddenCompletedCount={data.hiddenCompletedCount}
+        includeOlderCompleted={data.includeOlderCompleted}
       />
     </AppShell>
   );

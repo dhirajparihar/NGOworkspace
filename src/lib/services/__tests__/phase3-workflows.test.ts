@@ -5,6 +5,7 @@ import {
   Client,
   Counter,
   DocumentFile,
+  Notification,
   RecurringComplianceRule,
   ServiceCategory,
   Task,
@@ -17,6 +18,8 @@ import {
   computePeriodKey,
   spawnDueRecurringTasks,
 } from '@/lib/services/recurring-service';
+import { markTaskNotificationsRead } from '@/lib/services/notification-service';
+import { getTasksWorkspaceData } from '@/lib/services/task-view-service';
 
 let replset: MongoMemoryReplSet;
 
@@ -139,5 +142,94 @@ describe('Phase 3 Document Links & Recurring Compliance Engine', () => {
     // Second run on same date should spawn 0 tasks because nextSpawnAt advanced to Q1 2027
     const secondRun = await spawnDueRecurringTasks(new Date('2026-12-03T00:00:00.000Z'));
     expect(secondRun.spawnedCount).toBe(0);
+  });
+
+  it('auto-marks only matching task notifications read and scopes older completed tasks', async () => {
+    const client = await Client.findOne();
+    const service = await ServiceCategory.findOne();
+    const userA = await User.findOne();
+    const userB = await User.create({
+      name: 'Second Consultant',
+      email: 'second-b3@test.org',
+      role: 'EMPLOYEE',
+      passwordHash: await hashPassword('Pass123!'),
+    });
+
+    const oldDate = new Date(Date.now() - 45 * 86_400_000);
+    const [activeTask, oldCompletedTask] = await Task.create([
+      {
+        code: 'TSK-251',
+        title: 'Active Task B3',
+        clientId: client!._id,
+        serviceCategoryId: service!._id,
+        createdById: userA!._id,
+        currentOwnerId: userA!._id,
+        status: 'IN_PROGRESS',
+        dueDate: new Date(Date.now() + 5 * 86_400_000),
+        lastUpdatedById: userA!._id,
+        lastUpdatedAt: new Date(),
+      },
+      {
+        code: 'TSK-252',
+        title: 'Old Completed Task B3',
+        clientId: client!._id,
+        serviceCategoryId: service!._id,
+        createdById: userA!._id,
+        currentOwnerId: userA!._id,
+        status: 'COMPLETED',
+        progressPercent: 100,
+        dueDate: oldDate,
+        completedAt: oldDate,
+        lastUpdatedById: userA!._id,
+        lastUpdatedAt: oldDate,
+      },
+    ]);
+
+    await Notification.create([
+      {
+        userId: userA!._id,
+        category: 'ASSIGNMENT',
+        title: 'Assigned active',
+        body: 'Task assigned',
+        taskId: activeTask._id,
+        taskCode: activeTask.code,
+        isRead: false,
+      },
+      {
+        userId: userA!._id,
+        category: 'HANDOVER',
+        title: 'Other task note',
+        body: 'Other task',
+        taskId: oldCompletedTask._id,
+        taskCode: oldCompletedTask.code,
+        isRead: false,
+      },
+      {
+        userId: userB._id,
+        category: 'DEADLINE',
+        title: 'Another user notif',
+        body: 'For user B',
+        taskId: activeTask._id,
+        taskCode: activeTask.code,
+        isRead: false,
+      },
+    ]);
+
+    const modified = await markTaskNotificationsRead(String(userA!._id), String(activeTask._id));
+    expect(modified).toBe(1);
+
+    const userAUnread = await Notification.countDocuments({ userId: userA!._id, isRead: false });
+    const userBUnread = await Notification.countDocuments({ userId: userB._id, isRead: false });
+    expect(userAUnread).toBe(1);
+    expect(userBUnread).toBe(1);
+
+    const defaultScope = await getTasksWorkspaceData({ includeOlderCompleted: false });
+    expect(defaultScope.hiddenCompletedCount).toBe(1);
+    expect(defaultScope.initialTasks.some((t) => t.code === 'TSK-251')).toBe(true);
+    expect(defaultScope.initialTasks.some((t) => t.code === 'TSK-252')).toBe(false);
+
+    const fullScope = await getTasksWorkspaceData({ includeOlderCompleted: true });
+    expect(fullScope.hiddenCompletedCount).toBe(0);
+    expect(fullScope.initialTasks.some((t) => t.code === 'TSK-252')).toBe(true);
   });
 });

@@ -2,6 +2,10 @@ import { connectDB } from '@/lib/db';
 import { Client, ServiceCategory, Task, User, WorkspaceSettings } from '@/models';
 import type { TaskRowDTO } from '@/components/tasks/TaskWorkspaceView';
 
+export const COMPLETED_WINDOW_DAYS = 30;
+export const TASK_LIST_PROJECTION =
+  'code title clientId serviceCategoryId currentOwnerId status priority progressPercent dueDate lastUpdatedAt latestHandoverNote';
+
 export interface WorkspaceServiceOption {
   id: string;
   name: string;
@@ -10,22 +14,46 @@ export interface WorkspaceServiceOption {
   requiredDocuments: string[];
 }
 
-export async function getTasksWorkspaceData(): Promise<{
+export function buildTaskListFilter(includeOlderCompleted = false, nowMs: number = Date.now()) {
+  const cutoff = new Date(nowMs - COMPLETED_WINDOW_DAYS * 86_400_000);
+  const query = includeOlderCompleted
+    ? { status: { $ne: 'ARCHIVED' } }
+    : {
+        $or: [
+          { status: { $nin: ['COMPLETED', 'ARCHIVED'] } },
+          { status: 'COMPLETED', lastUpdatedAt: { $gte: cutoff } },
+        ],
+      };
+  return { query, cutoff };
+}
+
+export async function getTasksWorkspaceData(options?: {
+  includeOlderCompleted?: boolean;
+}): Promise<{
   initialTasks: TaskRowDTO[];
   clients: Array<{ id: string; name: string }>;
   services: WorkspaceServiceOption[];
   teammates: Array<{ id: string; name: string }>;
   requireHandoverNote: boolean;
+  hiddenCompletedCount: number;
+  includeOlderCompleted: boolean;
 }> {
   await connectDB();
 
-  const [tasks, clients, services, users, settings] = await Promise.all([
-    Task.find({ status: { $ne: 'ARCHIVED' } })
+  const includeOlderCompleted = Boolean(options?.includeOlderCompleted);
+  const { query, cutoff } = buildTaskListFilter(includeOlderCompleted);
+
+  const [tasks, hiddenCompletedCount, clients, services, users, settings] = await Promise.all([
+    Task.find(query)
+      .select(TASK_LIST_PROJECTION)
       .populate('clientId', 'name')
       .populate('serviceCategoryId', 'name')
       .populate('currentOwnerId', 'name')
       .sort({ dueDate: 1 })
       .lean(),
+    includeOlderCompleted
+      ? Promise.resolve(0)
+      : Task.countDocuments({ status: 'COMPLETED', lastUpdatedAt: { $lt: cutoff } }),
     Client.find({ status: 'ACTIVE', clientType: { $ne: 'LEAD' } })
       .sort({ name: 1 })
       .select('_id name')
@@ -78,5 +106,7 @@ export async function getTasksWorkspaceData(): Promise<{
     })),
     teammates: users.map((u) => ({ id: String(u._id), name: u.name })),
     requireHandoverNote: settings?.requireHandoverNote ?? true,
+    hiddenCompletedCount,
+    includeOlderCompleted,
   };
 }

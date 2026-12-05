@@ -81,6 +81,8 @@ export function TaskWorkspaceView({
   requireHandoverNote,
   initialScope,
   initialFilters,
+  hiddenCompletedCount: initialHiddenCompletedCount = 0,
+  includeOlderCompleted: initialIncludeOlderCompleted = false,
 }: {
   mode: 'admin' | 'employee';
   initialTasks: TaskRowDTO[];
@@ -91,6 +93,8 @@ export function TaskWorkspaceView({
   requireHandoverNote: boolean;
   initialScope?: string;
   initialFilters?: TaskWorkspaceInitialFilters;
+  hiddenCompletedCount?: number;
+  includeOlderCompleted?: boolean;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -99,6 +103,17 @@ export function TaskWorkspaceView({
   useEffect(() => {
     setTasks(initialTasks);
   }, [initialTasks]);
+
+  const [showOlderCompleted, setShowOlderCompleted] = useState<boolean>(
+    initialIncludeOlderCompleted
+  );
+  const [hiddenCompletedCount, setHiddenCompletedCount] = useState<number>(
+    initialHiddenCompletedCount
+  );
+  useEffect(() => {
+    setShowOlderCompleted(initialIncludeOlderCompleted);
+    setHiddenCompletedCount(initialHiddenCompletedCount);
+  }, [initialIncludeOlderCompleted, initialHiddenCompletedCount]);
 
   const [scope, setScope] = useState<string>(initialFilters?.scope || initialScope || 'all');
   const [search, setSearch] = useState(initialFilters?.q || '');
@@ -140,10 +155,11 @@ export function TaskWorkspaceView({
     if (ownerFilter !== 'all') params.set('owner', ownerFilter);
     if (serviceFilter !== 'all') params.set('service', serviceFilter);
     if (search.trim()) params.set('q', search.trim());
+    if (showOlderCompleted) params.set('completed', 'all');
     const qs = params.toString();
     const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', nextUrl);
-  }, [scope, viewMode, sortBy, ownerFilter, serviceFilter, search]);
+  }, [scope, viewMode, sortBy, ownerFilter, serviceFilter, search, showOlderCompleted]);
 
   // Release modal
   const [releaseTaskId, setReleaseTaskId] = useState<string | null>(null);
@@ -318,13 +334,28 @@ export function TaskWorkspaceView({
     );
   }
 
-  async function refreshTasks() {
-    const res = await fetch('/api/tasks');
+  async function refreshTasks(includeAllCompleted = showOlderCompleted) {
+    const url = includeAllCompleted ? '/api/tasks?completed=all' : '/api/tasks';
+    const res = await fetch(url);
     if (res.ok) {
       const data = await res.json();
       setTasks(data.items || []);
+      if (typeof data.hiddenCompletedCount === 'number') {
+        setHiddenCompletedCount(data.hiddenCompletedCount);
+      }
     }
     router.refresh();
+  }
+
+  async function toggleOlderCompleted() {
+    const next = !showOlderCompleted;
+    setBusy(true);
+    try {
+      setShowOlderCompleted(next);
+      await refreshTasks(next);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handlePickUp(taskId: string) {
@@ -672,6 +703,19 @@ export function TaskWorkspaceView({
                 className="font-label text-label-md text-primary hover:underline px-1"
               >
                 Clear
+              </button>
+            )}
+
+            {(hiddenCompletedCount > 0 || showOlderCompleted) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={toggleOlderCompleted}
+                className="px-2 py-1 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container font-label text-label-sm text-on-surface-variant disabled:opacity-50"
+              >
+                {showOlderCompleted
+                  ? 'Hide older completed (>30d)'
+                  : `+${hiddenCompletedCount} older completed`}
               </button>
             )}
           </div>

@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Types } from 'mongoose';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
+import { markTaskNotificationsRead } from '@/lib/services/notification-service';
 import { connectDB } from '@/lib/db';
 import { DocumentFile, Task, TaskActivity, User, WorkspaceSettings } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
@@ -26,6 +27,8 @@ export default async function TaskDetailPage({
     .lean();
 
   if (!task) notFound();
+
+  await markTaskNotificationsRead(user.id, String(task._id));
 
   const serviceObj = task.serviceCategoryId as unknown as {
     name?: string;

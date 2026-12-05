@@ -97,6 +97,7 @@ const TaskSchema = new Schema<ITask>(
 );
 
 TaskSchema.index({ status: 1, dueDate: 1 });
+TaskSchema.index({ status: 1, lastUpdatedAt: -1 });
 TaskSchema.index({ currentOwnerId: 1, status: 1 });
 TaskSchema.index({ clientId: 1, status: 1 });
 TaskSchema.index({ contributorIds: 1, status: 1 });
