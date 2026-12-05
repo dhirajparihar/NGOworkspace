@@ -802,10 +802,7 @@ export function TaskWorkspaceView({
                         </div>
                       </td>
                       <td className="px-gutter-md py-2.5 whitespace-nowrap">
-                        <StatusBadge
-                          status={t.status}
-                          isOverdue={urgency.tone === 'overdue'}
-                        />
+                        <StatusBadge status={t.status} />
                       </td>
                       <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell">
                         <PriorityIndicator priority={t.priority} />
