@@ -19,7 +19,7 @@ import {
   PaymentScopeFilter,
   PaymentSortOption,
   PaymentSummaryKPI,
-} from '@/lib/services/payment-service';
+} from '@/lib/payments/payment-helpers';
 import {
   cn,
   formatDate,

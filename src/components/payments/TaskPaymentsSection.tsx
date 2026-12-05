@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Copy, IndianRupee, Plus } from 'lucide-react';
-import { PaymentRecordDTO } from '@/lib/services/payment-service';
+import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
   cn,
   formatDate,

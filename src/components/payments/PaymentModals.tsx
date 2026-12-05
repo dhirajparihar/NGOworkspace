@@ -17,7 +17,7 @@ import {
   PAYMENT_MODES,
   PaymentMode,
 } from '@/models/constants';
-import { PaymentRecordDTO } from '@/lib/services/payment-service';
+import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
   cn,
   formatDate,

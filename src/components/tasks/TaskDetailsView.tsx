@@ -25,7 +25,7 @@ import { Input, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
 import { TaskDetailsModals } from './TaskDetailsModals';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
-import { PaymentRecordDTO } from '@/lib/services/payment-service';
+import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { TaskPaymentsSection } from '@/components/payments/TaskPaymentsSection';
 import {
   cn,

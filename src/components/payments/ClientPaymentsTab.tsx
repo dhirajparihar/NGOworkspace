@@ -6,7 +6,7 @@ import { Copy, Plus } from 'lucide-react';
 import {
   computePaymentKpis,
   PaymentRecordDTO,
-} from '@/lib/services/payment-service';
+} from '@/lib/payments/payment-helpers';
 import {
   cn,
   formatDate,

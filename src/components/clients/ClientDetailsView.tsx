@@ -34,7 +34,7 @@ import {
 import { MpCityCombobox } from './MpCityCombobox';
 import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
-import { PaymentRecordDTO } from '@/lib/services/payment-service';
+import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { ClientPaymentsTab } from '@/components/payments/ClientPaymentsTab';
 
 export interface ClientDetailDTO {
