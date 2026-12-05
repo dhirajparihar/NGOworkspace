@@ -8,7 +8,8 @@ import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { EmployeePoolCards } from '@/components/tasks/EmployeePoolCards';
-import { formatDate, formatRelativeTime } from '@/lib/utils';
+import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
+import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
 
 export default async function EmployeeWorkspacePage() {
   const { user } = await requirePageAuth();
@@ -170,7 +171,7 @@ export default async function EmployeeWorkspacePage() {
                     <thead className="bg-surface-container-low border-b border-outline-variant">
                       <tr>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          NGO / Client
+                          Task &amp; Client
                         </th>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
                           Service Type
@@ -187,35 +188,56 @@ export default async function EmployeeWorkspacePage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant">
-                      {myTasks.slice(0, 6).map((t) => (
-                        <tr key={String(t._id)} className="hover:bg-surface-container-low">
-                          <td className="px-gutter-md py-gutter-sm">
-                            <Link href={`/tasks/${t._id}`} className="block">
-                              <span className="font-label text-label-lg text-on-surface block">
-                                {(t.clientId as unknown as { name?: string })?.name}
-                              </span>
-                              <span className="font-mono text-mono-sm text-outline">
-                                {t.code} · {t.title}
-                              </span>
-                            </Link>
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
-                            {(t.serviceCategoryId as unknown as { name?: string })?.name}
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm">
-                            <StatusBadge
-                              status={t.status}
-                              isOverdue={new Date(t.dueDate).getTime() < now.getTime()}
-                            />
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm hidden md:table-cell">
-                            <PriorityIndicator priority={t.priority} />
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">
-                            {formatDate(t.dueDate)}
-                          </td>
-                        </tr>
-                      ))}
+                      {myTasks.slice(0, 6).map((t) => {
+                        const urgency = getDueUrgency(
+                          t.dueDate.toISOString(),
+                          t.status,
+                          now.getTime()
+                        );
+                        return (
+                          <tr key={String(t._id)} className="hover:bg-surface-container-low">
+                            <td className="px-gutter-md py-gutter-sm">
+                              <Link href={`/tasks/${t._id}`} className="block space-y-0.5">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="font-mono text-mono-sm text-outline shrink-0">
+                                    {t.code}
+                                  </span>
+                                  <span className="font-label text-label-lg text-on-surface truncate">
+                                    {t.title}
+                                  </span>
+                                </div>
+                                <span className="font-body text-body-sm text-on-surface-variant block truncate">
+                                  {(t.clientId as unknown as { name?: string })?.name}
+                                </span>
+                              </Link>
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
+                              {(t.serviceCategoryId as unknown as { name?: string })?.name}
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm">
+                              <StatusBadge status={t.status} />
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm hidden md:table-cell">
+                              <PriorityIndicator priority={t.priority} />
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm tabular-nums">
+                              <div className="flex flex-col items-start gap-0.5">
+                                <span className="font-body text-body-sm text-on-surface">
+                                  {formatDate(t.dueDate)}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'px-1.5 py-0.5 rounded font-label text-label-sm leading-none',
+                                    DUE_URGENCY_BADGE_CLASSES[urgency.tone]
+                                  )}
+                                >
+                                  {urgency.label}
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 )}

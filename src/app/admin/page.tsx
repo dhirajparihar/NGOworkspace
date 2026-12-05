@@ -7,6 +7,7 @@ import { Client, CLIENT_TYPE_LABELS, MONTH_OPTIONS, Task, TaskActivity, User } f
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/Badge';
+import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
 
 export default async function AdminDashboardPage({
@@ -224,35 +225,47 @@ export default async function AdminDashboardPage({
                 </div>
               ) : (
                 <div className="divide-y divide-outline-variant">
-                  {myActiveTasks.slice(0, 4).map((t) => (
-                    <Link
-                      key={String(t._id)}
-                      href={`/tasks/${t._id}`}
-                      className="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-gutter-sm">
-                          <span className="font-mono text-mono-sm text-outline">{t.code}</span>
-                          <span className="font-label text-label-lg text-on-surface truncate">
-                            {t.title}
-                          </span>
+                  {myActiveTasks.slice(0, 4).map((t) => {
+                    const urgency = getDueUrgency(t.dueDate.toISOString(), t.status, now);
+                    return (
+                      <Link
+                        key={String(t._id)}
+                        href={`/tasks/${t._id}`}
+                        className="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-gutter-sm">
+                            <span className="font-mono text-mono-sm text-outline shrink-0">
+                              {t.code}
+                            </span>
+                            <span className="font-label text-label-lg text-on-surface truncate">
+                              {t.title}
+                            </span>
+                          </div>
+                          <p className="font-body text-body-sm text-on-surface-variant truncate">
+                            {(t.clientId as unknown as { name?: string })?.name} ·{' '}
+                            {(t.serviceCategoryId as unknown as { name?: string })?.name}
+                          </p>
                         </div>
-                        <p className="font-body text-body-sm text-on-surface-variant">
-                          {(t.clientId as unknown as { name?: string })?.name} ·{' '}
-                          {(t.serviceCategoryId as unknown as { name?: string })?.name}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-gutter-md shrink-0">
-                        <StatusBadge
-                          status={t.status}
-                          isOverdue={new Date(t.dueDate).getTime() < now}
-                        />
-                        <span className="font-body text-body-sm text-outline tabular-nums">
-                          Due {formatDate(t.dueDate)}
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
+                        <div className="flex items-center gap-gutter-sm shrink-0">
+                          <StatusBadge status={t.status} />
+                          <div className="flex flex-col items-end gap-0.5 tabular-nums">
+                            <span className="font-body text-body-sm text-on-surface">
+                              {formatDate(t.dueDate)}
+                            </span>
+                            <span
+                              className={cn(
+                                'px-1.5 py-0.5 rounded font-label text-label-sm leading-none',
+                                DUE_URGENCY_BADGE_CLASSES[urgency.tone]
+                              )}
+                            >
+                              {urgency.label}
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -280,7 +293,7 @@ export default async function AdminDashboardPage({
                     <thead className="bg-surface-container-low border-b border-outline-variant">
                       <tr>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          NGO / Client
+                          Task &amp; Client
                         </th>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
                           Service Type
@@ -297,37 +310,61 @@ export default async function AdminDashboardPage({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant">
-                      {attentionTasks.map((t) => (
-                        <tr key={String(t._id)} className="hover:bg-surface-container-low">
-                          <td className="px-gutter-md py-gutter-sm">
-                            <Link href={`/tasks/${t._id}`} className="block">
-                              <span className="font-label text-label-lg text-on-surface block">
-                                {(t.clientId as unknown as { name?: string })?.name}
-                              </span>
-                              <span className="font-mono text-mono-sm text-outline">
-                                {t.code} · {t.title}
-                              </span>
-                            </Link>
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
-                            {(t.serviceCategoryId as unknown as { name?: string })?.name}
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface">
-                            {(t.currentOwnerId as unknown as { name?: string } | null)?.name || (
-                              <span className="text-warning font-label">Open Pool</span>
-                            )}
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm">
-                            <StatusBadge
-                              status={t.status}
-                              isOverdue={new Date(t.dueDate).getTime() < now}
-                            />
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-md tabular-nums">
-                            {formatDate(t.dueDate)}
-                          </td>
-                        </tr>
-                      ))}
+                      {attentionTasks.map((t) => {
+                        const urgency = getDueUrgency(t.dueDate.toISOString(), t.status, now);
+                        return (
+                          <tr key={String(t._id)} className="hover:bg-surface-container-low">
+                            <td className="px-gutter-md py-gutter-sm">
+                              <Link href={`/tasks/${t._id}`} className="block space-y-0.5">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="font-mono text-mono-sm text-outline shrink-0">
+                                    {t.code}
+                                  </span>
+                                  <span className="font-label text-label-lg text-on-surface truncate">
+                                    {t.title}
+                                  </span>
+                                </div>
+                                <span className="font-body text-body-sm text-on-surface-variant block truncate">
+                                  {(t.clientId as unknown as { name?: string })?.name}
+                                </span>
+                              </Link>
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
+                              {(t.serviceCategoryId as unknown as { name?: string })?.name}
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface">
+                              {(t.currentOwnerId as unknown as { name?: string } | null)?.name || (
+                                <span
+                                  className={cn(
+                                    'font-label text-label-sm',
+                                    t.status === 'AVAILABLE' ? 'text-success' : 'text-warning'
+                                  )}
+                                >
+                                  Open Pool
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm">
+                              <StatusBadge status={t.status} />
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm tabular-nums">
+                              <div className="flex flex-col items-start gap-0.5">
+                                <span className="font-body text-body-sm text-on-surface">
+                                  {formatDate(t.dueDate)}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'px-1.5 py-0.5 rounded font-label text-label-sm leading-none',
+                                    DUE_URGENCY_BADGE_CLASSES[urgency.tone]
+                                  )}
+                                >
+                                  {urgency.label}
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

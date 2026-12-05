@@ -29,8 +29,11 @@ import {
   DUE_URGENCY_BADGE_CLASSES,
   TaskSortOption,
   TaskViewMode,
+  TaskWorkspaceInitialFilters,
   getDueUrgency,
   getIstTodayKey,
+  parseTaskSort,
+  parseTaskViewMode,
   sortTasks,
 } from '@/lib/tasks/task-workspace-helpers';
 import { calculateDueDateFromDuration, cn, formatDate, getInitials } from '@/lib/utils';
@@ -58,6 +61,8 @@ export interface TaskRowDTO {
   } | null;
 }
 
+const TASKS_VIEW_STORAGE_KEY = 'ngo_tasks_view_mode';
+
 export function TaskWorkspaceView({
   mode,
   initialTasks,
@@ -67,6 +72,7 @@ export function TaskWorkspaceView({
   currentUser,
   requireHandoverNote,
   initialScope,
+  initialFilters,
 }: {
   mode: 'admin' | 'employee';
   initialTasks: TaskRowDTO[];
@@ -76,6 +82,7 @@ export function TaskWorkspaceView({
   currentUser: { id: string; name: string };
   requireHandoverNote: boolean;
   initialScope?: string;
+  initialFilters?: TaskWorkspaceInitialFilters;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -85,14 +92,50 @@ export function TaskWorkspaceView({
     setTasks(initialTasks);
   }, [initialTasks]);
 
-  const [scope, setScope] = useState<string>(initialScope || 'all');
-  const [search, setSearch] = useState('');
-  const [ownerFilter, setOwnerFilter] = useState<string>('all');
-  const [serviceFilter, setServiceFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<TaskSortOption>('due_asc');
-  const [viewMode, setViewMode] = useState<TaskViewMode>('list');
+  const [scope, setScope] = useState<string>(initialFilters?.scope || initialScope || 'all');
+  const [search, setSearch] = useState(initialFilters?.q || '');
+  const [ownerFilter, setOwnerFilter] = useState<string>(initialFilters?.owner || 'all');
+  const [serviceFilter, setServiceFilter] = useState<string>(initialFilters?.service || 'all');
+  const [sortBy, setSortBy] = useState<TaskSortOption>(() => parseTaskSort(initialFilters?.sort));
+  const [viewMode, setViewMode] = useState<TaskViewMode>(
+    () => parseTaskViewMode(initialFilters?.view) || 'list'
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (parseTaskViewMode(initialFilters?.view)) return;
+    try {
+      const saved = window.localStorage.getItem(TASKS_VIEW_STORAGE_KEY);
+      if (saved === 'list' || saved === 'board') {
+        setViewMode(saved);
+      }
+    } catch {
+      // Ignore storage access restrictions.
+    }
+  }, [initialFilters?.view]);
+
+  function handleViewModeChange(next: TaskViewMode) {
+    setViewMode(next);
+    try {
+      window.localStorage.setItem(TASKS_VIEW_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage access restrictions.
+    }
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (scope && scope !== 'all') params.set('scope', scope);
+    if (viewMode !== 'list') params.set('view', viewMode);
+    if (sortBy !== 'due_asc') params.set('sort', sortBy);
+    if (ownerFilter !== 'all') params.set('owner', ownerFilter);
+    if (serviceFilter !== 'all') params.set('service', serviceFilter);
+    if (search.trim()) params.set('q', search.trim());
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', nextUrl);
+  }, [scope, viewMode, sortBy, ownerFilter, serviceFilter, search]);
 
   // Release modal
   const [releaseTaskId, setReleaseTaskId] = useState<string | null>(null);
@@ -130,7 +173,19 @@ export function TaskWorkspaceView({
     router.refresh();
   }
 
-  const nowMs = Date.now();
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const updateNow = () => setNowMs(Date.now());
+    const timer = window.setInterval(updateNow, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') updateNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
   const todayKey = useMemo(() => getIstTodayKey(nowMs), [nowMs]);
 
   const counts = useMemo(() => {
@@ -439,7 +494,7 @@ export function TaskWorkspaceView({
             <button
               type="button"
               aria-pressed={viewMode === 'list'}
-              onClick={() => setViewMode('list')}
+              onClick={() => handleViewModeChange('list')}
               className={cn(
                 'inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-label text-label-md transition-colors',
                 viewMode === 'list'
@@ -453,7 +508,7 @@ export function TaskWorkspaceView({
             <button
               type="button"
               aria-pressed={viewMode === 'board'}
-              onClick={() => setViewMode('board')}
+              onClick={() => handleViewModeChange('board')}
               className={cn(
                 'inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-label text-label-md transition-colors',
                 viewMode === 'board'

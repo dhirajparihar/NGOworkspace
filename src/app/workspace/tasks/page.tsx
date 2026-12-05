@@ -3,11 +3,12 @@ import { getShellCounts } from '@/lib/services/shell-counts';
 import { getTasksWorkspaceData } from '@/lib/services/task-view-service';
 import { AppShell } from '@/components/layout/AppShell';
 import { TaskWorkspaceView } from '@/components/tasks/TaskWorkspaceView';
+import type { TaskWorkspaceInitialFilters } from '@/lib/tasks/task-workspace-helpers';
 
 export default async function EmployeeTasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scope?: string }>;
+  searchParams: Promise<TaskWorkspaceInitialFilters>;
 }) {
   const { user } = await requirePageAuth();
   const sp = await searchParams;
@@ -28,6 +29,7 @@ export default async function EmployeeTasksPage({
         currentUser={{ id: user.id, name: user.name }}
         requireHandoverNote={data.requireHandoverNote}
         initialScope={sp.scope}
+        initialFilters={sp}
       />
     </AppShell>
   );

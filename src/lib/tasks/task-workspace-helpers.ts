@@ -3,6 +3,32 @@ import { TaskPriority, TaskStatus } from '@/models/constants';
 export type TaskSortOption = 'due_asc' | 'priority_desc' | 'updated_desc' | 'progress_asc';
 export type TaskViewMode = 'list' | 'board';
 
+export interface TaskWorkspaceInitialFilters {
+  scope?: string;
+  view?: string;
+  sort?: string;
+  owner?: string;
+  service?: string;
+  q?: string;
+}
+
+export function parseTaskSort(value?: string): TaskSortOption {
+  if (
+    value === 'due_asc' ||
+    value === 'priority_desc' ||
+    value === 'updated_desc' ||
+    value === 'progress_asc'
+  ) {
+    return value;
+  }
+  return 'due_asc';
+}
+
+export function parseTaskViewMode(value?: string): TaskViewMode | null {
+  if (value === 'list' || value === 'board') return value;
+  return null;
+}
+
 export interface DueUrgencyInfo {
   label: string;
   tone: 'overdue' | 'today' | 'soon' | 'normal' | 'done';

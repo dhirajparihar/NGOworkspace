@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn } from '../utils';
+import { cn, formatDate, formatUtcDate } from '../utils';
 
 describe('cn tailwind-merge custom token support', () => {
   it('preserves custom font-size tokens alongside semantic text-color tokens', () => {
@@ -23,5 +23,12 @@ describe('cn tailwind-merge custom token support', () => {
   it('still deduplicates conflicting font sizes or conflicting text colors', () => {
     expect(cn('text-label-sm text-label-lg')).toBe('text-label-lg');
     expect(cn('text-on-surface text-error')).toBe('text-error');
+  });
+
+  it('formats dates consistently in IST vs UTC', () => {
+    // 2026-12-05T20:00:00Z is Dec 06 01:30 AM in Asia/Kolkata (+05:30)
+    const utcNight = '2026-12-05T20:00:00.000Z';
+    expect(formatDate(utcNight)).toBe('Dec 06, 2026');
+    expect(formatUtcDate(utcNight)).toBe('Dec 05, 2026');
   });
 });

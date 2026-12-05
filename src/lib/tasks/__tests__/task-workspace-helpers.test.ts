@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getDueUrgency, sortTasks } from '../task-workspace-helpers';
+import {
+  getDueUrgency,
+  parseTaskSort,
+  parseTaskViewMode,
+  sortTasks,
+} from '../task-workspace-helpers';
 import { TaskPriority, TaskStatus } from '@/models/constants';
 
 describe('Task workspace helpers', () => {
@@ -76,5 +81,13 @@ describe('Task workspace helpers', () => {
     expect(sortTasks(sample, 'priority_desc').map((t) => t.id)).toEqual(['t3', 't2', 't1']);
     expect(sortTasks(sample, 'updated_desc').map((t) => t.id)).toEqual(['t3', 't1', 't2']);
     expect(sortTasks(sample, 'progress_asc').map((t) => t.id)).toEqual(['t3', 't1', 't2']);
+  });
+
+  it('safely parses saved/URL task sort and view mode query params', () => {
+    expect(parseTaskSort('priority_desc')).toBe('priority_desc');
+    expect(parseTaskSort('invalid')).toBe('due_asc');
+    expect(parseTaskViewMode('board')).toBe('board');
+    expect(parseTaskViewMode('list')).toBe('list');
+    expect(parseTaskViewMode('grid')).toBeNull();
   });
 });
