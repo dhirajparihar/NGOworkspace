@@ -505,7 +505,7 @@ export function AdminClientsView({
                               View Client
                             </Link>
                           </DropdownMenu.Item>
-                          {(client.clientType || 'CLIENT') === 'CLIENT' && (
+                          {(client.clientType || 'CLIENT') === 'CLIENT' ? (
                             <DropdownMenu.Item asChild>
                               <Link
                                 href={`/tasks/new?clientId=${client.id}`}
@@ -514,27 +514,22 @@ export function AdminClientsView({
                                 Create Task
                               </Link>
                             </DropdownMenu.Item>
+                          ) : (
+                            <DropdownMenu.Item
+                              onSelect={() => handleConvertToClient(client)}
+                              className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-primary hover:bg-primary-container/30 cursor-pointer outline-none"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Convert to Client</span>
+                            </DropdownMenu.Item>
                           )}
-                          {isAdmin && (
-                            <>
-                              {client.clientType === 'LEAD' && (
-                                <DropdownMenu.Item
-                                  onSelect={() => handleConvertToClient(client)}
-                                  className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-primary hover:bg-primary-container/30 cursor-pointer outline-none"
-                                >
-                                  <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>Convert to Client</span>
-                                </DropdownMenu.Item>
-                              )}
-                              <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
-                              <DropdownMenu.Item
-                                onSelect={() => handleArchiveClient(client)}
-                                className="px-gutter-md py-1.5 font-body text-body-md text-error hover:bg-error-container/40 cursor-pointer outline-none"
-                              >
-                                {client.status === 'ACTIVE' ? 'Archive Client' : 'Restore Client'}
-                              </DropdownMenu.Item>
-                            </>
-                          )}
+                          <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                          <DropdownMenu.Item
+                            onSelect={() => handleArchiveClient(client)}
+                            className="px-gutter-md py-1.5 font-body text-body-md text-error hover:bg-error-container/40 cursor-pointer outline-none"
+                          >
+                            {client.status === 'ACTIVE' ? 'Archive Client' : 'Restore Client'}
+                          </DropdownMenu.Item>
                         </DropdownMenu.Content>
                       </DropdownMenu.Portal>
                     </DropdownMenu.Root>

@@ -14,8 +14,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireApiAuth();
-    const isAdmin = auth.user.role === 'ADMIN';
+    await requireApiAuth();
     const { id } = await params;
     await connectDB();
 
@@ -48,7 +47,7 @@ export async function GET(
       (t) => t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < now
     ).length;
 
-    const decryptedCreds = isAdmin ? decryptClientCredentials(client) : [];
+    const decryptedCreds = decryptClientCredentials(client);
 
     return NextResponse.json({
       client: {
@@ -67,13 +66,9 @@ export async function GET(
         phone: client.phone,
         email: client.email,
         city: client.city || '',
-        ...(isAdmin
-          ? {
-              credentialId: decryptedCreds[0]?.credentialId || '',
-              credentialPassword: decryptedCreds[0]?.credentialPassword || '',
-              credentials: decryptedCreds,
-            }
-          : {}),
+        credentialId: decryptedCreds[0]?.credentialId || '',
+        credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+        credentials: decryptedCreds,
         notes: client.notes,
         status: client.status,
         lastActivityAt: client.lastActivityAt,
@@ -122,7 +117,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireApiAuth({ role: 'ADMIN' });
+    await requireApiAuth();
     const { id } = await params;
     const body = await req.json();
     const parsed = updateClientSchema.safeParse(body);

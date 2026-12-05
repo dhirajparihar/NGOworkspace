@@ -57,7 +57,7 @@ function buildEmptyForm(defaultClientType: ClientType) {
 
 export function ClientCreateForm({
   compact = false,
-  isAdmin = false,
+  isAdmin: _isAdmin = true,
   defaultClientType = 'CLIENT',
   submitLabel = 'Add Client',
   onCreated,
@@ -70,6 +70,7 @@ export function ClientCreateForm({
   onCreated: (client: CreatedClientDTO) => void;
   onCancel: () => void;
 }) {
+  void _isAdmin;
   const { showToast } = useToast();
   const [form, setForm] = useState(() => buildEmptyForm(defaultClientType));
   const [showMore, setShowMore] = useState(!compact);
@@ -87,6 +88,9 @@ export function ClientCreateForm({
 
     setSaving(true);
     try {
+      const cleanedCreds = form.credentials.filter(
+        (c) => c.credentialId.trim() !== '' || c.credentialPassword !== ''
+      );
       const payload: Record<string, unknown> = {
         name: trimmedName,
         clientType: form.clientType,
@@ -98,16 +102,11 @@ export function ClientCreateForm({
         phone: form.phone,
         email: form.email,
         city: form.city,
+        credentials: cleanedCreds,
+        credentialId: cleanedCreds[0]?.credentialId || '',
+        credentialPassword: cleanedCreds[0]?.credentialPassword || '',
         notes: form.notes,
       };
-      if (isAdmin) {
-        const cleanedCreds = form.credentials.filter(
-          (c) => c.credentialId.trim() !== '' || c.credentialPassword !== ''
-        );
-        payload.credentials = cleanedCreds;
-        payload.credentialId = cleanedCreds[0]?.credentialId || '';
-        payload.credentialPassword = cleanedCreds[0]?.credentialPassword || '';
-      }
 
       const res = await fetch('/api/clients', {
         method: 'POST',
@@ -272,9 +271,7 @@ export function ClientCreateForm({
           <span>
             {showMore
               ? 'Hide optional details'
-              : isAdmin
-                ? 'Add phone, email, credentials & notes (optional)'
-                : 'Add phone, email & notes (optional)'}
+              : 'Add phone, email, credentials & notes (optional)'}
           </span>
         </button>
       )}
@@ -302,12 +299,10 @@ export function ClientCreateForm({
             </div>
           </div>
 
-          {isAdmin && (
-            <ClientCredentialsEditor
-              credentials={form.credentials}
-              onChange={(credentials) => setForm({ ...form, credentials })}
-            />
-          )}
+          <ClientCredentialsEditor
+            credentials={form.credentials}
+            onChange={(credentials) => setForm({ ...form, credentials })}
+          />
 
           <div className="space-y-1">
             <label className="block font-label text-label-md text-on-surface">

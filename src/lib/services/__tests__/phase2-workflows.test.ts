@@ -280,7 +280,7 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     expect(selectableClients.some((c) => c.name === clientNov2022.name)).toBe(true);
   });
 
-  it('exposes decrypted credentials to Admins only in getClientDetailPageData', async () => {
+  it('exposes decrypted credentials to both Employees and Admins in getClientDetailPageData', async () => {
     const encryptedCreds = encryptCredentialList([
       { portal: 'NGO Darpan', credentialId: 'MP/2026/DARPAN', credentialPassword: 'TopSecret#Password' },
     ]);
@@ -297,9 +297,9 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     const employeeView = await getClientDetailPageData(String(client._id), { isAdmin: false });
     expect(employeeView).not.toBeNull();
     expect(employeeView!.client.name).toBe('Mahakal Seva Foundation');
-    expect(employeeView!.client.credentialId).toBe('');
-    expect(employeeView!.client.credentialPassword).toBe('');
-    expect(employeeView!.client.credentials).toEqual([]);
+    expect(employeeView!.client.credentialId).toBe('MP/2026/DARPAN');
+    expect(employeeView!.client.credentialPassword).toBe('TopSecret#Password');
+    expect(employeeView!.client.credentials).toHaveLength(1);
 
     const adminView = await getClientDetailPageData(String(client._id), { isAdmin: true });
     expect(adminView).not.toBeNull();

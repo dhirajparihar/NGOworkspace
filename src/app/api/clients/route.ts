@@ -13,8 +13,7 @@ let legacyPortalIndexDropped = false;
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireApiAuth();
-    const isAdmin = auth.user.role === 'ADMIN';
+    await requireApiAuth();
     await connectDB();
 
     const sp = req.nextUrl.searchParams;
@@ -103,7 +102,7 @@ export async function GET(req: NextRequest) {
 
     const items = clients.map((c) => {
       const stats = countMap.get(String(c._id)) ?? { activeTasks: 0, completedTasks: 0 };
-      const decryptedCreds = isAdmin ? decryptClientCredentials(c) : [];
+      const decryptedCreds = decryptClientCredentials(c);
       return {
         id: String(c._id),
         name: c.name,
@@ -118,13 +117,9 @@ export async function GET(req: NextRequest) {
         phone: c.phone,
         email: c.email,
         city: c.city || '',
-        ...(isAdmin
-          ? {
-              credentialId: decryptedCreds[0]?.credentialId || '',
-              credentialPassword: decryptedCreds[0]?.credentialPassword || '',
-              credentials: decryptedCreds,
-            }
-          : {}),
+        credentialId: decryptedCreds[0]?.credentialId || '',
+        credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+        credentials: decryptedCreds,
         notes: c.notes,
         status: c.status,
         lastActivityAt: c.lastActivityAt,
@@ -151,8 +146,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireApiAuth();
-    const isAdmin = auth.user.role === 'ADMIN';
+    await requireApiAuth();
     const body = await req.json();
     const parsed = createClientSchema.safeParse(body);
     if (!parsed.success) {
@@ -190,31 +184,27 @@ export async function POST(req: NextRequest) {
       ...rest
     } = parsed.data;
 
-    let encryptedCredentials = [] as ReturnType<typeof encryptCredentialList>;
-    if (isAdmin) {
-      const normalizedInput =
-        credentials && credentials.length > 0
-          ? credentials
-          : credentialId || credentialPassword
-            ? [{ portal: 'Primary Portal', credentialId, credentialPassword }]
-            : [];
-      encryptedCredentials = encryptCredentialList(normalizedInput);
-    }
+    const normalizedInput =
+      credentials && credentials.length > 0
+        ? credentials
+        : credentialId || credentialPassword
+          ? [{ portal: 'Primary Portal', credentialId, credentialPassword }]
+          : [];
+    const encryptedCredentials = encryptCredentialList(normalizedInput);
 
     const primaryEncrypted = encryptedCredentials[0];
     const client = await Client.create({
       ...rest,
       organizationRegDate: parseOptionalUtcDate(organizationRegDate),
       leadFollowUpDate: parseOptionalUtcDate(leadFollowUpDate),
-      credentialId: primaryEncrypted?.credentialId || (isAdmin ? credentialId : ''),
-      credentialPassword:
-        primaryEncrypted?.credentialPassword || (isAdmin ? encryptSecret(credentialPassword) : ''),
+      credentialId: primaryEncrypted?.credentialId || credentialId,
+      credentialPassword: primaryEncrypted?.credentialPassword || encryptSecret(credentialPassword),
       credentials: encryptedCredentials,
       status: 'ACTIVE',
       lastActivityAt: new Date(),
     });
 
-    const decryptedCreds = isAdmin ? decryptClientCredentials(client) : [];
+    const decryptedCreds = decryptClientCredentials(client);
 
     return NextResponse.json(
       {
@@ -236,13 +226,9 @@ export async function POST(req: NextRequest) {
           city: client.city || '',
           notes: client.notes,
           status: client.status,
-          ...(isAdmin
-            ? {
-                credentialId: decryptedCreds[0]?.credentialId || '',
-                credentialPassword: decryptedCreds[0]?.credentialPassword || '',
-                credentials: decryptedCreds,
-              }
-            : {}),
+          credentialId: decryptedCreds[0]?.credentialId || '',
+          credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+          credentials: decryptedCreds,
         },
       },
       { status: 201 }

@@ -83,7 +83,7 @@ export function ClientDetailsView({
   tasks,
   documents: initialDocuments,
   activities,
-  isAdmin = true,
+  isAdmin: _isAdmin = true,
   backHref = '/admin/clients',
 }: {
   initialClient: ClientDetailDTO;
@@ -93,6 +93,7 @@ export function ClientDetailsView({
   isAdmin?: boolean;
   backHref?: string;
 }) {
+  void _isAdmin;
   const router = useRouter();
   const { showToast } = useToast();
 
@@ -290,12 +291,10 @@ export function ClientDetailsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-gutter-sm">
-          {isAdmin && (
-            <Button variant="secondary" onClick={openEditModal}>
-              <Edit className="w-4 h-4 text-on-surface-variant" />
-              <span>Edit Details</span>
-            </Button>
-          )}
+          <Button variant="secondary" onClick={openEditModal}>
+            <Edit className="w-4 h-4 text-on-surface-variant" />
+            <span>Edit Details</span>
+          </Button>
           {(client.clientType || 'CLIENT') === 'CLIENT' ? (
             <Link
               href={`/tasks/new?clientId=${client.id}`}
@@ -304,12 +303,12 @@ export function ClientDetailsView({
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Create Task</span>
             </Link>
-          ) : isAdmin ? (
+          ) : (
             <Button onClick={handleConvertToClient} loading={convertingLead}>
               <UserCheck className="w-4 h-4" aria-hidden="true" />
               <span>Convert to Client</span>
             </Button>
-          ) : null}
+          )}
         </div>
       </header>
 
@@ -382,110 +381,108 @@ export function ClientDetailsView({
             )}
           </dl>
 
-          {isAdmin && (
-            <div className="pt-gutter-sm border-t border-outline-variant space-y-gutter-sm">
-              <div className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
-                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Client Credentials (Admin Only · Encrypted)</span>
-              </div>
-              {(() => {
-                const credList = toCredentialDrafts(client).filter(
-                  (item) => item.credentialId || item.credentialPassword
-                );
-                if (credList.length === 0) {
-                  return <p className="font-body text-body-sm text-outline">No credentials saved.</p>;
-                }
-                return (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-                    {credList.map((cred, idx) => {
-                      const isVisible = Boolean(visiblePasswords[idx]);
-                      return (
-                        <div
-                          key={idx}
-                          className="rounded border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm space-y-1.5"
-                        >
-                          <div className="font-label text-label-sm text-on-surface">
-                            {cred.portal || 'Primary Portal'}
+          <div className="pt-gutter-sm border-t border-outline-variant space-y-gutter-sm">
+            <div className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Client Credentials (Encrypted)</span>
+            </div>
+            {(() => {
+              const credList = toCredentialDrafts(client).filter(
+                (item) => item.credentialId || item.credentialPassword
+              );
+              if (credList.length === 0) {
+                return <p className="font-body text-body-sm text-outline">No credentials saved.</p>;
+              }
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                  {credList.map((cred, idx) => {
+                    const isVisible = Boolean(visiblePasswords[idx]);
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm space-y-1.5"
+                      >
+                        <div className="font-label text-label-sm text-on-surface">
+                          {cred.portal || 'Primary Portal'}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                          <div className="min-w-0">
+                            <span className="font-label text-label-sm text-on-surface-variant mr-1.5">
+                              ID:
+                            </span>
+                            <span className="font-mono text-mono-sm text-on-surface">
+                              {cred.credentialId || '—'}
+                            </span>
+                            {cred.credentialId && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await navigator.clipboard.writeText(cred.credentialId);
+                                  showToast('Client ID copied to clipboard.');
+                                }}
+                                aria-label={`Copy ${cred.portal} client ID`}
+                                className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
-                          <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-                            <div className="min-w-0">
-                              <span className="font-label text-label-sm text-on-surface-variant mr-1.5">
-                                ID:
-                              </span>
-                              <span className="font-mono text-mono-sm text-on-surface">
-                                {cred.credentialId || '—'}
-                              </span>
-                              {cred.credentialId && (
+                          <div className="min-w-0">
+                            <span className="font-label text-label-sm text-on-surface-variant mr-1.5">
+                              Pass:
+                            </span>
+                            <span className="font-mono text-mono-sm text-on-surface">
+                              {cred.credentialPassword
+                                ? isVisible
+                                  ? cred.credentialPassword
+                                  : '••••••••'
+                                : '—'}
+                            </span>
+                            {cred.credentialPassword && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setVisiblePasswords((prev) => ({
+                                      ...prev,
+                                      [idx]: !prev[idx],
+                                    }))
+                                  }
+                                  aria-label={
+                                    isVisible
+                                      ? `Hide ${cred.portal} password`
+                                      : `Show ${cred.portal} password`
+                                  }
+                                  className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
+                                >
+                                  {isVisible ? (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    await navigator.clipboard.writeText(cred.credentialId);
-                                    showToast('Client ID copied to clipboard.');
+                                    await navigator.clipboard.writeText(cred.credentialPassword);
+                                    showToast('Client password copied to clipboard.');
                                   }}
-                                  aria-label={`Copy ${cred.portal} client ID`}
+                                  aria-label={`Copy ${cred.portal} password`}
                                   className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
                                 </button>
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-label text-label-sm text-on-surface-variant mr-1.5">
-                                Pass:
-                              </span>
-                              <span className="font-mono text-mono-sm text-on-surface">
-                                {cred.credentialPassword
-                                  ? isVisible
-                                    ? cred.credentialPassword
-                                    : '••••••••'
-                                  : '—'}
-                              </span>
-                              {cred.credentialPassword && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setVisiblePasswords((prev) => ({
-                                        ...prev,
-                                        [idx]: !prev[idx],
-                                      }))
-                                    }
-                                    aria-label={
-                                      isVisible
-                                        ? `Hide ${cred.portal} password`
-                                        : `Show ${cred.portal} password`
-                                    }
-                                    className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
-                                  >
-                                    {isVisible ? (
-                                      <EyeOff className="w-3.5 h-3.5" />
-                                    ) : (
-                                      <Eye className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      await navigator.clipboard.writeText(cred.credentialPassword);
-                                      showToast('Client password copied to clipboard.');
-                                    }}
-                                    aria-label={`Copy ${cred.portal} password`}
-                                    className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
-                                  >
-                                    <Copy className="w-3.5 h-3.5" />
-                                  </button>
-                                </>
-                              )}
-                            </div>
+                              </>
+                            )}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-          )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
 
           {client.notes && (
             <div className="pt-gutter-sm border-t border-outline-variant">

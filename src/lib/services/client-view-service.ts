@@ -61,13 +61,14 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
 
 export async function getClientDetailPageData(
   id: string,
-  options: { isAdmin: boolean }
+  _options?: { isAdmin?: boolean }
 ): Promise<{
   client: ClientDetailDTO;
   tasks: ClientTaskDTO[];
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
 } | null> {
+  void _options;
   if (!Types.ObjectId.isValid(id)) return null;
   await connectDB();
 
@@ -92,7 +93,7 @@ export async function getClientDetailPageData(
           .lean()
       : [];
 
-  const decryptedCreds = options.isAdmin ? decryptClientCredentials(client) : [];
+  const decryptedCreds = decryptClientCredentials(client);
 
   return {
     client: {
@@ -111,9 +112,9 @@ export async function getClientDetailPageData(
       phone: client.phone,
       email: client.email,
       city: client.city || '',
-      credentialId: options.isAdmin ? decryptedCreds[0]?.credentialId || '' : '',
-      credentialPassword: options.isAdmin ? decryptedCreds[0]?.credentialPassword || '' : '',
-      credentials: options.isAdmin ? decryptedCreds : [],
+      credentialId: decryptedCreds[0]?.credentialId || '',
+      credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+      credentials: decryptedCreds,
       notes: client.notes,
       status: client.status,
     },

@@ -50,7 +50,7 @@ export function ClientCredentialsEditor({
       <div className="flex items-center justify-between gap-gutter-sm">
         <div className="flex items-center gap-1.5 font-label text-label-md text-on-surface">
           <Lock className="w-3.5 h-3.5 text-on-surface-variant" aria-hidden="true" />
-          <span>Client Credentials (Admin Only · Encrypted)</span>
+          <span>Client Credentials (Encrypted)</span>
         </div>
         <button
           type="button"
