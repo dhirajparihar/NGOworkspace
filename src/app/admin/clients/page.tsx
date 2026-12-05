@@ -2,11 +2,17 @@ import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
 import { Client, Task } from '@/models';
+import { ClientType } from '@/models/constants';
 import { AppShell } from '@/components/layout/AppShell';
 import { AdminClientsView, ClientRowDTO } from '@/components/clients/AdminClientsView';
 
-export default async function AdminClientsPage() {
+export default async function AdminClientsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ regMonth?: string; city?: string; clientType?: string }>;
+}) {
   const { user } = await requirePageAuth({ role: 'ADMIN' });
+  const sp = searchParams ? await searchParams : {};
   await connectDB();
 
   const [counts, clients] = await Promise.all([
@@ -37,12 +43,17 @@ export default async function AdminClientsPage() {
     return {
       id: String(c._id),
       name: c.name,
+      clientType: c.clientType || 'CLIENT',
       orgType: c.orgType,
       registrationNumber: c.registrationNumber,
+      organizationRegDate: c.organizationRegDate
+        ? new Date(c.organizationRegDate).toISOString()
+        : null,
+      leadFollowUpDate: c.leadFollowUpDate ? new Date(c.leadFollowUpDate).toISOString() : null,
       contactPerson: c.contactPerson,
       phone: c.phone,
       email: c.email,
-      address: c.address,
+      city: c.city || '',
       notes: c.notes,
       status: c.status,
       activeTasks: s.activeTasks,
@@ -51,9 +62,22 @@ export default async function AdminClientsPage() {
     };
   });
 
+  const initialRegMonth =
+    sp.regMonth && Number(sp.regMonth) >= 1 && Number(sp.regMonth) <= 12
+      ? String(Number(sp.regMonth))
+      : 'all';
+  const initialClientType: 'all' | ClientType =
+    sp.clientType === 'CLIENT' || sp.clientType === 'LEAD' ? sp.clientType : 'all';
+  const initialCity = sp.city || 'all';
+
   return (
     <AppShell user={user} {...counts}>
-      <AdminClientsView initialClients={initialClients} />
+      <AdminClientsView
+        initialClients={initialClients}
+        initialRegMonth={initialRegMonth}
+        initialCity={initialCity}
+        initialClientType={initialClientType}
+      />
     </AppShell>
   );
 }

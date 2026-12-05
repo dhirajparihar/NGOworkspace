@@ -27,7 +27,12 @@ export default async function EditTaskPage({
 
   const [counts, clients, services, users] = await Promise.all([
     getShellCounts(user),
-    Client.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
+    Client.find({
+      status: 'ACTIVE',
+      $or: [{ clientType: { $ne: 'LEAD' } }, { _id: task.clientId }],
+    })
+      .sort({ name: 1 })
+      .lean(),
     ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
   ]);
@@ -36,6 +41,7 @@ export default async function EditTaskPage({
     <AppShell user={user} {...counts}>
       <TaskForm
         mode="edit"
+        isAdmin={user.role === 'ADMIN'}
         clients={clients.map((c) => ({ id: String(c._id), label: c.name }))}
         services={services.map((s) => ({
           id: String(s._id),

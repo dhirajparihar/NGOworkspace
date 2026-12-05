@@ -10,34 +10,49 @@ import {
   Copy,
   Download,
   Edit,
+  Eye,
+  EyeOff,
   FileText,
+  Lock,
   Plus,
   RefreshCw,
   Search,
+  UserCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge, PriorityIndicator } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
+import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
 import {
   AccountStatus,
+  CLIENT_TYPES,
+  CLIENT_TYPE_LABELS,
+  ClientType,
   ORG_TYPES,
   ORG_TYPE_LABELS,
   OrgType,
   TaskPriority,
   TaskStatus,
 } from '@/models/constants';
+import { MpCityCombobox } from './MpCityCombobox';
+import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
 
 export interface ClientDetailDTO {
   id: string;
   name: string;
+  clientType: ClientType;
   orgType: OrgType;
   registrationNumber: string;
+  organizationRegDate: string | null;
+  leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
   email: string;
-  address: string;
+  city: string;
+  credentialId: string;
+  credentialPassword: string;
+  credentials?: CredentialDraftItem[];
   notes: string;
   status: AccountStatus;
   portalToken: string;
@@ -96,20 +111,69 @@ export function ClientDetailsView({
   const [taskSearch, setTaskSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
   const [copied, setCopied] = useState(false);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
+  const [convertingLead, setConvertingLead] = useState(false);
 
   // Edit modal
   const [editOpen, setEditOpen] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  function toCredentialDrafts(c: ClientDetailDTO): CredentialDraftItem[] {
+    if (c.credentials && c.credentials.length > 0) {
+      return c.credentials.map((item) => ({
+        portal: item.portal || 'Primary Portal',
+        credentialId: item.credentialId || '',
+        credentialPassword: item.credentialPassword || '',
+      }));
+    }
+    if (c.credentialId || c.credentialPassword) {
+      return [
+        {
+          portal: 'Primary Portal',
+          credentialId: c.credentialId || '',
+          credentialPassword: c.credentialPassword || '',
+        },
+      ];
+    }
+    return [{ portal: 'Primary Portal', credentialId: '', credentialPassword: '' }];
+  }
+
   const [editForm, setEditForm] = useState({
     name: client.name,
+    clientType: client.clientType || ('CLIENT' as ClientType),
     orgType: client.orgType,
     registrationNumber: client.registrationNumber,
+    organizationRegDate: client.organizationRegDate
+      ? client.organizationRegDate.slice(0, 10)
+      : '',
+    leadFollowUpDate: client.leadFollowUpDate ? client.leadFollowUpDate.slice(0, 10) : '',
     contactPerson: client.contactPerson,
     phone: client.phone,
     email: client.email,
-    address: client.address,
+    city: client.city || '',
+    credentials: toCredentialDrafts(client),
     notes: client.notes,
   });
+
+  function openEditModal() {
+    setEditForm({
+      name: client.name,
+      clientType: client.clientType || 'CLIENT',
+      orgType: client.orgType,
+      registrationNumber: client.registrationNumber,
+      organizationRegDate: client.organizationRegDate
+        ? client.organizationRegDate.slice(0, 10)
+        : '',
+      leadFollowUpDate: client.leadFollowUpDate ? client.leadFollowUpDate.slice(0, 10) : '',
+      contactPerson: client.contactPerson,
+      phone: client.phone,
+      email: client.email,
+      city: client.city || '',
+      credentials: toCredentialDrafts(client),
+      notes: client.notes,
+    });
+    setEditOpen(true);
+  }
 
   const nowMs = Date.now();
   const summary = useMemo(() => {
@@ -173,14 +237,54 @@ export function ClientDetailsView({
     }
   }
 
-  async function handleSaveEdit(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingEdit(true);
+  async function handleConvertToClient() {
+    setConvertingLead(true);
     try {
       const res = await fetch(`/api/clients/${client.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify({ clientType: 'CLIENT', leadFollowUpDate: null }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Unable to convert lead.', 'error');
+        return;
+      }
+      setClient((prev) => ({ ...prev, ...data.client }));
+      showToast(`${client.name} converted to Client. Task creation is now unlocked.`);
+      router.refresh();
+    } finally {
+      setConvertingLead(false);
+    }
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      const cleanedCreds = editForm.credentials.filter(
+        (c) => c.credentialId.trim() !== '' || c.credentialPassword !== ''
+      );
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editForm.name,
+          clientType: editForm.clientType,
+          orgType: editForm.orgType,
+          registrationNumber: editForm.registrationNumber,
+          organizationRegDate: editForm.organizationRegDate || null,
+          leadFollowUpDate:
+            editForm.clientType === 'LEAD' ? editForm.leadFollowUpDate || null : null,
+          contactPerson: editForm.contactPerson,
+          phone: editForm.phone,
+          email: editForm.email,
+          city: editForm.city,
+          credentials: cleanedCreds,
+          credentialId: cleanedCreds[0]?.credentialId || '',
+          credentialPassword: cleanedCreds[0]?.credentialPassword || '',
+          notes: editForm.notes,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -209,6 +313,16 @@ export function ClientDetailsView({
           </nav>
           <div className="flex flex-wrap items-center gap-gutter-sm">
             <h1 className="font-headline text-headline-lg text-on-surface">{client.name}</h1>
+            <span
+              className={cn(
+                'inline-flex items-center px-gutter-sm py-0.5 rounded font-label text-label-sm border',
+                client.clientType === 'LEAD'
+                  ? 'bg-warning-container text-on-warning-container border-warning/30'
+                  : 'bg-primary-container text-on-primary-container border-primary/20'
+              )}
+            >
+              {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
+            </span>
             <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
               {ORG_TYPE_LABELS[client.orgType]}
             </span>
@@ -220,18 +334,25 @@ export function ClientDetailsView({
           </div>
         </div>
 
-        <div className="flex items-center gap-gutter-sm">
-          <Button variant="secondary" onClick={() => setEditOpen(true)}>
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <Button variant="secondary" onClick={openEditModal}>
             <Edit className="w-4 h-4 text-on-surface-variant" />
             <span>Edit Details</span>
           </Button>
-          <Link
-            href={`/tasks/new?clientId=${client.id}`}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Create Task</span>
-          </Link>
+          {(client.clientType || 'CLIENT') === 'CLIENT' ? (
+            <Link
+              href={`/tasks/new?clientId=${client.id}`}
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Create Task</span>
+            </Link>
+          ) : (
+            <Button onClick={handleConvertToClient} loading={convertingLead}>
+              <UserCheck className="w-4 h-4" aria-hidden="true" />
+              <span>Convert to Client</span>
+            </Button>
+          )}
         </div>
       </header>
 
@@ -239,9 +360,15 @@ export function ClientDetailsView({
         {/* Client Info */}
         <section
           aria-label="Client information"
-          className="border border-outline-variant rounded-md bg-surface px-gutter-lg py-gutter-md"
+          className="border border-outline-variant rounded-md bg-surface px-gutter-lg py-gutter-md space-y-gutter-md"
         >
-          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-gutter-xl gap-y-gutter-md">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-gutter-xl gap-y-gutter-md">
+            <div>
+              <dt className="font-label text-label-sm text-on-surface-variant">Client Type</dt>
+              <dd className="mt-0.5 font-body text-body-md text-on-surface">
+                {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
+              </dd>
+            </div>
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">Organization Type</dt>
               <dd className="mt-0.5 font-body text-body-md text-on-surface">
@@ -254,6 +381,20 @@ export function ClientDetailsView({
               </dt>
               <dd className="mt-0.5 font-mono text-mono-sm text-on-surface">
                 {client.registrationNumber || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-label text-label-sm text-on-surface-variant">
+                Organization Reg. Date
+              </dt>
+              <dd className="mt-0.5 font-body text-body-md text-on-surface tabular-nums">
+                {formatUtcDate(client.organizationRegDate)}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-label text-label-sm text-on-surface-variant">City (MP)</dt>
+              <dd className="mt-0.5 font-body text-body-md text-on-surface">
+                {client.city || '—'}
               </dd>
             </div>
             <div>
@@ -272,21 +413,126 @@ export function ClientDetailsView({
               <dt className="font-label text-label-sm text-on-surface-variant">Email Address</dt>
               <dd className="mt-0.5 font-body text-body-md text-primary">{client.email || '—'}</dd>
             </div>
-            <div>
-              <dt className="font-label text-label-sm text-on-surface-variant">Address</dt>
-              <dd className="mt-0.5 font-body text-body-md text-on-surface">
-                {client.address || '—'}
-              </dd>
-            </div>
-            {client.notes && (
-              <div className="sm:col-span-2 lg:col-span-3 pt-gutter-sm border-t border-outline-variant">
-                <dt className="font-label text-label-sm text-on-surface-variant">Notes</dt>
-                <dd className="mt-0.5 font-body text-body-md text-on-surface whitespace-pre-wrap">
-                  {client.notes}
+            {(client.clientType === 'LEAD' || client.leadFollowUpDate) && (
+              <div>
+                <dt className="font-label text-label-sm text-on-surface-variant">
+                  Lead Follow-Up Date
+                </dt>
+                <dd className="mt-0.5 font-body text-body-md text-on-surface tabular-nums">
+                  {formatUtcDate(client.leadFollowUpDate)}
                 </dd>
               </div>
             )}
           </dl>
+
+          <div className="pt-gutter-sm border-t border-outline-variant space-y-gutter-sm">
+            <div className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Client Credentials (Admin Only · Encrypted)</span>
+            </div>
+            {(() => {
+              const credList = toCredentialDrafts(client).filter(
+                (item) => item.credentialId || item.credentialPassword
+              );
+              if (credList.length === 0) {
+                return <p className="font-body text-body-sm text-outline">No credentials saved.</p>;
+              }
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                  {credList.map((cred, idx) => {
+                    const isVisible = Boolean(visiblePasswords[idx]);
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm space-y-1.5"
+                      >
+                        <div className="font-label text-label-sm text-on-surface">
+                          {cred.portal || 'Primary Portal'}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+                          <div className="min-w-0">
+                            <span className="font-label text-label-sm text-on-surface-variant mr-1.5">
+                              ID:
+                            </span>
+                            <span className="font-mono text-mono-sm text-on-surface">
+                              {cred.credentialId || '—'}
+                            </span>
+                            {cred.credentialId && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await navigator.clipboard.writeText(cred.credentialId);
+                                  showToast('Client ID copied to clipboard.');
+                                }}
+                                aria-label={`Copy ${cred.portal} client ID`}
+                                className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-label text-label-sm text-on-surface-variant mr-1.5">
+                              Pass:
+                            </span>
+                            <span className="font-mono text-mono-sm text-on-surface">
+                              {cred.credentialPassword
+                                ? isVisible
+                                  ? cred.credentialPassword
+                                  : '••••••••'
+                                : '—'}
+                            </span>
+                            {cred.credentialPassword && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setVisiblePasswords((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                                  }
+                                  aria-label={
+                                    isVisible
+                                      ? `Hide ${cred.portal} password`
+                                      : `Show ${cred.portal} password`
+                                  }
+                                  className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
+                                >
+                                  {isVisible ? (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await navigator.clipboard.writeText(cred.credentialPassword);
+                                    showToast('Client password copied to clipboard.');
+                                  }}
+                                  aria-label={`Copy ${cred.portal} password`}
+                                  className="ml-1.5 inline-flex align-middle text-on-surface-variant hover:text-primary"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+
+          {client.notes && (
+            <div className="pt-gutter-sm border-t border-outline-variant">
+              <dt className="font-label text-label-sm text-on-surface-variant">Notes</dt>
+              <dd className="mt-0.5 font-body text-body-md text-on-surface whitespace-pre-wrap">
+                {client.notes}
+              </dd>
+            </div>
+          )}
         </section>
 
         {/* External Client Upload & Status Portal Link */}
@@ -619,7 +865,25 @@ export function ClientDetailsView({
           </div>
           <div className="grid grid-cols-2 gap-gutter-md">
             <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">Type</label>
+              <label className="block font-label text-label-md text-on-surface">Client Type</label>
+              <select
+                value={editForm.clientType}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, clientType: e.target.value as ClientType })
+                }
+                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
+              >
+                {CLIENT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {CLIENT_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="block font-label text-label-md text-on-surface">
+                Organization Type
+              </label>
               <select
                 value={editForm.orgType}
                 onChange={(e) => setEditForm({ ...editForm, orgType: e.target.value as OrgType })}
@@ -632,6 +896,45 @@ export function ClientDetailsView({
                 ))}
               </select>
             </div>
+          </div>
+          {editForm.clientType === 'LEAD' && (
+            <div className="space-y-1">
+              <label className="block font-label text-label-md text-on-surface">
+                Lead Follow-Up Date
+              </label>
+              <input
+                type="date"
+                value={editForm.leadFollowUpDate}
+                onChange={(e) => setEditForm({ ...editForm, leadFollowUpDate: e.target.value })}
+                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
+              />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <div className="space-y-1">
+              <label className="block font-label text-label-md text-on-surface">
+                City (Madhya Pradesh)
+              </label>
+              <MpCityCombobox
+                value={editForm.city}
+                onChange={(city) => setEditForm({ ...editForm, city })}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block font-label text-label-md text-on-surface">
+                Org. Reg. Date
+              </label>
+              <input
+                type="date"
+                value={editForm.organizationRegDate}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, organizationRegDate: e.target.value })
+                }
+                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-gutter-md">
             <div className="space-y-1">
               <label className="block font-label text-label-md text-on-surface">Reg. No.</label>
               <input
@@ -643,8 +946,6 @@ export function ClientDetailsView({
                 className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-mono text-mono-sm text-on-surface"
               />
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-gutter-md">
             <div className="space-y-1">
               <label className="block font-label text-label-md text-on-surface">
                 Contact Person
@@ -656,6 +957,8 @@ export function ClientDetailsView({
                 className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
               />
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-gutter-md">
             <div className="space-y-1">
               <label className="block font-label text-label-md text-on-surface">Phone</label>
               <input
@@ -665,25 +968,20 @@ export function ClientDetailsView({
                 className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
               />
             </div>
+            <div className="space-y-1">
+              <label className="block font-label text-label-md text-on-surface">Email</label>
+              <input
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
+              />
+            </div>
           </div>
-          <div className="space-y-1">
-            <label className="block font-label text-label-md text-on-surface">Email</label>
-            <input
-              type="email"
-              value={editForm.email}
-              onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-              className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="block font-label text-label-md text-on-surface">Address</label>
-            <input
-              type="text"
-              value={editForm.address}
-              onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-              className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-            />
-          </div>
+          <ClientCredentialsEditor
+            credentials={editForm.credentials}
+            onChange={(credentials) => setEditForm({ ...editForm, credentials })}
+          />
           <div className="space-y-1">
             <label className="block font-label text-label-md text-on-surface">
               Additional Notes

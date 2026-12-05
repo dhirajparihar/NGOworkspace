@@ -201,4 +201,82 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     expect(csv).toContain(`"'=CMD(""calc"")"`);
     expect(csv).toContain(`"'+Global Water"`);
   });
+
+  it('blocks task creation for LEAD clients and filters org reg month across any year', async () => {
+    const adminDoc = await User.findOne({ role: 'ADMIN' });
+    const service = await ServiceCategory.findOne();
+    const admin = {
+      id: String(adminDoc!._id),
+      name: adminDoc!.name,
+      email: adminDoc!.email,
+      phone: '',
+      title: 'Director',
+      role: 'ADMIN' as const,
+      mustChangePassword: false,
+    };
+
+    const [leadOrg, clientNov2022, clientNov2025] = await Client.create([
+      {
+        name: 'Indore Lead Org',
+        clientType: 'LEAD',
+        orgType: 'TRUST',
+        city: 'Indore',
+        organizationRegDate: new Date('2024-12-10T00:00:00.000Z'),
+        credentialId: 'lead-id',
+        credentialPassword: 'lead-password',
+        portalToken: 'portal-lead-1',
+      },
+      {
+        name: 'Bhopal Nov 2022 Client',
+        clientType: 'CLIENT',
+        orgType: 'SOCIETY',
+        city: 'Bhopal',
+        organizationRegDate: new Date('2022-11-05T00:00:00.000Z'),
+        portalToken: 'portal-nov-2022',
+      },
+      {
+        name: 'Ujjain Nov 2025 Client',
+        clientType: 'CLIENT',
+        orgType: 'SECTION_8',
+        city: 'Ujjain',
+        organizationRegDate: new Date('2025-11-28T00:00:00.000Z'),
+        portalToken: 'portal-nov-2025',
+      },
+    ]);
+
+    await expect(
+      createTaskRecord(admin, {
+        title: 'Blocked Lead Task',
+        clientId: String(leadOrg._id),
+        serviceCategoryId: String(service!._id),
+        initialOwnerId: null,
+        dueDate: '2026-12-25',
+      })
+    ).rejects.toMatchObject({ code: 'CLIENT_IS_LEAD' });
+
+    const createdForClient = await createTaskRecord(admin, {
+      title: 'Allowed Client Task',
+      clientId: String(clientNov2022._id),
+      serviceCategoryId: String(service!._id),
+      initialOwnerId: null,
+      dueDate: '2026-12-25',
+    });
+    expect(String(createdForClient.clientId)).toBe(String(clientNov2022._id));
+
+    const novClients = await Client.find({
+      organizationRegDate: { $ne: null },
+      $expr: { $eq: [{ $month: { date: '$organizationRegDate', timezone: 'UTC' } }, 11] },
+    }).lean();
+    const novNames = novClients.map((c) => c.name);
+    expect(novNames).toContain(clientNov2022.name);
+    expect(novNames).toContain(clientNov2025.name);
+    expect(novNames).not.toContain(leadOrg.name);
+
+    const selectableClients = await Client.find({
+      status: 'ACTIVE',
+      clientType: { $ne: 'LEAD' },
+    }).lean();
+    expect(selectableClients.some((c) => c.name === leadOrg.name)).toBe(false);
+    expect(selectableClients.some((c) => c.name === clientNov2022.name)).toBe(true);
+  });
 });

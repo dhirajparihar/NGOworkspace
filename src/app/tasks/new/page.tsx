@@ -16,18 +16,25 @@ export default async function NewTaskPage({
 
   const [counts, clients, services, users, settings] = await Promise.all([
     getShellCounts(user),
-    Client.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
+    Client.find({ status: 'ACTIVE', clientType: { $ne: 'LEAD' } }).sort({ name: 1 }).lean(),
     ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
     WorkspaceSettings.findOne({ key: 'default' }).lean(),
   ]);
 
   const defaultDue = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+  const preselectedClientId =
+    sp.clientId && clients.some((c) => String(c._id) === sp.clientId)
+      ? sp.clientId
+      : clients[0]
+        ? String(clients[0]._id)
+        : '';
 
   return (
     <AppShell user={user} {...counts}>
       <TaskForm
         mode="create"
+        isAdmin={user.role === 'ADMIN'}
         clients={clients.map((c) => ({ id: String(c._id), label: c.name }))}
         services={services.map((s) => ({
           id: String(s._id),
@@ -41,7 +48,7 @@ export default async function NewTaskPage({
         initialData={{
           title: '',
           description: '',
-          clientId: sp.clientId || (clients[0] ? String(clients[0]._id) : ''),
+          clientId: preselectedClientId,
           serviceCategoryId: services[0] ? String(services[0]._id) : '',
           initialOwnerId: sp.ownerId || '',
           priority: settings?.defaultPriority ?? 'MEDIUM',

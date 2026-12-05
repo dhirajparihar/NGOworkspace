@@ -4,6 +4,7 @@ import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
 import { Client, DocumentFile, Task, TaskActivity } from '@/models';
+import { decryptClientCredentials } from '@/lib/auth/credentials-crypto';
 import { AppShell } from '@/components/layout/AppShell';
 import { ClientDetailsView } from '@/components/clients/ClientDetailsView';
 
@@ -39,18 +40,30 @@ export default async function AdminClientDetailPage({
           .lean()
       : [];
 
+  const decryptedCreds = decryptClientCredentials(client);
+
   return (
     <AppShell user={user} {...counts}>
       <ClientDetailsView
         initialClient={{
           id: String(client._id),
           name: client.name,
+          clientType: client.clientType || 'CLIENT',
           orgType: client.orgType,
           registrationNumber: client.registrationNumber,
+          organizationRegDate: client.organizationRegDate
+            ? new Date(client.organizationRegDate).toISOString()
+            : null,
+          leadFollowUpDate: client.leadFollowUpDate
+            ? new Date(client.leadFollowUpDate).toISOString()
+            : null,
           contactPerson: client.contactPerson,
           phone: client.phone,
           email: client.email,
-          address: client.address,
+          city: client.city || '',
+          credentialId: decryptedCreds[0]?.credentialId || '',
+          credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+          credentials: decryptedCreds,
           notes: client.notes,
           status: client.status,
           portalToken: client.portalToken,

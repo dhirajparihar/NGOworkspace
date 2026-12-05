@@ -23,6 +23,18 @@ export function formatDate(date: Date | string | null | undefined): string {
   }).format(d);
 }
 
+export function formatUtcDate(date: Date | string | null | undefined): string {
+  if (!date) return '—';
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(d);
+}
+
 export function formatRelativeTime(date: Date | string | null | undefined): string {
   if (!date) return 'Never';
   const d = typeof date === 'string' ? new Date(date) : date;

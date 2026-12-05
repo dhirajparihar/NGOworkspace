@@ -93,6 +93,11 @@ export function TaskWorkspaceView({
   });
 
   function handleClientCreated(created: CreatedClientDTO) {
+    if (created.clientType === 'LEAD') {
+      showToast(`${created.name} saved as Lead (only Clients appear in task selection).`);
+      router.refresh();
+      return;
+    }
     setClientOptions((prev) => {
       if (prev.some((c) => c.id === created.id)) return prev;
       return [...prev, { id: created.id, name: created.name }].sort((a, b) =>
@@ -741,6 +746,7 @@ export function TaskWorkspaceView({
         addClientOpen={addClientOpen}
         onAddClientOpenChange={setAddClientOpen}
         onClientCreated={handleClientCreated}
+        isAdmin={mode === 'admin'}
         busy={busy}
       />
     </>

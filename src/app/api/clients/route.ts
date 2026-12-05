@@ -2,37 +2,71 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Client, Task } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
-import { createClientSchema } from '@/lib/validation/client';
+import { createClientSchema, parseOptionalUtcDate } from '@/lib/validation/client';
+import {
+  decryptClientCredentials,
+  encryptCredentialList,
+  encryptSecret,
+} from '@/lib/auth/credentials-crypto';
 import { generateOpaqueToken } from '@/lib/auth/tokens';
 
 export async function GET(req: NextRequest) {
   try {
-    await requireApiAuth();
+    const auth = await requireApiAuth();
+    const isAdmin = auth.user.role === 'ADMIN';
     await connectDB();
 
     const sp = req.nextUrl.searchParams;
     const search = (sp.get('search') || '').trim();
+    const clientType = sp.get('clientType') || 'all';
     const orgType = sp.get('orgType') || 'all';
+    const city = (sp.get('city') || 'all').trim();
+    const regMonth = sp.get('regMonth') || 'all';
     const status = sp.get('status') || 'all';
     const sort = sp.get('sort') || 'name';
     const page = Math.max(1, Number(sp.get('page') || 1));
     const limit = Math.min(50, Math.max(1, Number(sp.get('limit') || 20)));
 
-    const filter: Record<string, unknown> = {};
-    if (orgType !== 'all') filter.orgType = orgType;
-    if (status !== 'all') filter.status = status;
+    const andClauses: Record<string, unknown>[] = [];
+    if (clientType === 'CLIENT') {
+      andClauses.push({ $or: [{ clientType: 'CLIENT' }, { clientType: { $exists: false } }] });
+    } else if (clientType === 'LEAD') {
+      andClauses.push({ clientType: 'LEAD' });
+    }
+    if (orgType !== 'all') andClauses.push({ orgType });
+    if (city && city !== 'all') andClauses.push({ city });
+    if (status !== 'all') andClauses.push({ status });
+    if (regMonth !== 'all') {
+      const monthNum = Number(regMonth);
+      if (Number.isInteger(monthNum) && monthNum >= 1 && monthNum <= 12) {
+        andClauses.push({
+          organizationRegDate: { $ne: null },
+          $expr: {
+            $eq: [{ $month: { date: '$organizationRegDate', timezone: 'UTC' } }, monthNum],
+          },
+        });
+      }
+    }
     if (search) {
       const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [
-        { name: regex },
-        { registrationNumber: regex },
-        { contactPerson: regex },
-        { email: regex },
-      ];
+      andClauses.push({
+        $or: [
+          { name: regex },
+          { registrationNumber: regex },
+          { contactPerson: regex },
+          { email: regex },
+          { city: regex },
+        ],
+      });
     }
+    const filter = andClauses.length > 0 ? { $and: andClauses } : {};
 
     const sortSpec: Record<string, 1 | -1> =
-      sort === 'activity' ? { lastActivityAt: -1, name: 1 } : { name: 1 };
+      sort === 'activity'
+        ? { lastActivityAt: -1, name: 1 }
+        : sort === 'regDate'
+          ? { organizationRegDate: -1, name: 1 }
+          : { name: 1 };
 
     const [total, clients] = await Promise.all([
       Client.countDocuments(filter),
@@ -68,15 +102,28 @@ export async function GET(req: NextRequest) {
 
     const items = clients.map((c) => {
       const stats = countMap.get(String(c._id)) ?? { activeTasks: 0, completedTasks: 0 };
+      const decryptedCreds = isAdmin ? decryptClientCredentials(c) : [];
       return {
         id: String(c._id),
         name: c.name,
+        clientType: c.clientType || 'CLIENT',
         orgType: c.orgType,
         registrationNumber: c.registrationNumber,
+        organizationRegDate: c.organizationRegDate
+          ? new Date(c.organizationRegDate).toISOString()
+          : null,
+        leadFollowUpDate: c.leadFollowUpDate ? new Date(c.leadFollowUpDate).toISOString() : null,
         contactPerson: c.contactPerson,
         phone: c.phone,
         email: c.email,
-        address: c.address,
+        city: c.city || '',
+        ...(isAdmin
+          ? {
+              credentialId: decryptedCreds[0]?.credentialId || '',
+              credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+              credentials: decryptedCreds,
+            }
+          : {}),
         notes: c.notes,
         status: c.status,
         portalEnabled: c.portalEnabled,
@@ -105,6 +152,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const auth = await requireApiAuth();
+    const isAdmin = auth.user.role === 'ADMIN';
     const body = await req.json();
     const parsed = createClientSchema.safeParse(body);
     if (!parsed.success) {
@@ -129,28 +177,71 @@ export async function POST(req: NextRequest) {
     }
 
     const portalToken = generateOpaqueToken(18);
+    const {
+      organizationRegDate,
+      leadFollowUpDate,
+      credentialId,
+      credentialPassword,
+      credentials,
+      ...rest
+    } = parsed.data;
+
+    let encryptedCredentials = [] as ReturnType<typeof encryptCredentialList>;
+    if (isAdmin) {
+      const normalizedInput =
+        credentials && credentials.length > 0
+          ? credentials
+          : credentialId || credentialPassword
+            ? [{ portal: 'Primary Portal', credentialId, credentialPassword }]
+            : [];
+      encryptedCredentials = encryptCredentialList(normalizedInput);
+    }
+
+    const primaryEncrypted = encryptedCredentials[0];
     const client = await Client.create({
-      ...parsed.data,
+      ...rest,
+      organizationRegDate: parseOptionalUtcDate(organizationRegDate),
+      leadFollowUpDate: parseOptionalUtcDate(leadFollowUpDate),
+      credentialId: primaryEncrypted?.credentialId || (isAdmin ? credentialId : ''),
+      credentialPassword:
+        primaryEncrypted?.credentialPassword || (isAdmin ? encryptSecret(credentialPassword) : ''),
+      credentials: encryptedCredentials,
       portalToken,
       portalEnabled: true,
       status: 'ACTIVE',
       lastActivityAt: new Date(),
     });
 
+    const decryptedCreds = isAdmin ? decryptClientCredentials(client) : [];
+
     return NextResponse.json(
       {
         client: {
           id: String(client._id),
           name: client.name,
+          clientType: client.clientType || 'CLIENT',
           orgType: client.orgType,
           registrationNumber: client.registrationNumber,
+          organizationRegDate: client.organizationRegDate
+            ? client.organizationRegDate.toISOString()
+            : null,
+          leadFollowUpDate: client.leadFollowUpDate
+            ? client.leadFollowUpDate.toISOString()
+            : null,
           contactPerson: client.contactPerson,
           phone: client.phone,
           email: client.email,
-          address: client.address,
+          city: client.city || '',
           notes: client.notes,
           status: client.status,
-          ...(auth.user.role === 'ADMIN' ? { portalToken: client.portalToken } : {}),
+          ...(isAdmin
+            ? {
+                credentialId: decryptedCreds[0]?.credentialId || '',
+                credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+                credentials: decryptedCreds,
+                portalToken: client.portalToken,
+              }
+            : {}),
           portalEnabled: client.portalEnabled,
         },
       },

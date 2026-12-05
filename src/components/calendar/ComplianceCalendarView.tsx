@@ -76,6 +76,11 @@ export function ComplianceCalendarView({
   });
 
   function handleClientCreated(created: CreatedClientDTO) {
+    if (created.clientType === 'LEAD') {
+      showToast(`${created.name} saved as Lead (only Clients appear in task selection).`);
+      router.refresh();
+      return;
+    }
     setClientOptions((prev) => {
       if (prev.some((c) => c.id === created.id)) return prev;
       return [...prev, { id: created.id, name: created.name }].sort((a, b) =>
@@ -580,6 +585,7 @@ export function ComplianceCalendarView({
         open={addClientOpen}
         onOpenChange={setAddClientOpen}
         onCreated={handleClientCreated}
+        isAdmin={isAdmin}
       />
     </>
   );

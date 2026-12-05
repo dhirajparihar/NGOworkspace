@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Client, DocumentFile, Task, TaskActivity } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
-import { updateClientSchema } from '@/lib/validation/client';
+import { updateClientSchema, parseOptionalUtcDate } from '@/lib/validation/client';
+import {
+  decryptClientCredentials,
+  encryptCredentialList,
+  encryptSecret,
+} from '@/lib/auth/credentials-crypto';
 import { generateOpaqueToken } from '@/lib/auth/tokens';
 
 export async function GET(
@@ -43,16 +48,28 @@ export async function GET(
       (t) => t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < now
     ).length;
 
+    const decryptedCreds = decryptClientCredentials(client);
+
     return NextResponse.json({
       client: {
         id: String(client._id),
         name: client.name,
+        clientType: client.clientType || 'CLIENT',
         orgType: client.orgType,
         registrationNumber: client.registrationNumber,
+        organizationRegDate: client.organizationRegDate
+          ? new Date(client.organizationRegDate).toISOString()
+          : null,
+        leadFollowUpDate: client.leadFollowUpDate
+          ? new Date(client.leadFollowUpDate).toISOString()
+          : null,
         contactPerson: client.contactPerson,
         phone: client.phone,
         email: client.email,
-        address: client.address,
+        city: client.city || '',
+        credentialId: decryptedCreds[0]?.credentialId || '',
+        credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+        credentials: decryptedCreds,
         notes: client.notes,
         status: client.status,
         portalToken: client.portalToken,
@@ -114,8 +131,52 @@ export async function PATCH(
     }
 
     await connectDB();
-    const { regeneratePortalToken, ...rest } = parsed.data;
+    const {
+      regeneratePortalToken,
+      organizationRegDate,
+      leadFollowUpDate,
+      credentials,
+      credentialId,
+      credentialPassword,
+      ...rest
+    } = parsed.data;
     const updatePayload: Record<string, unknown> = { ...rest };
+    if (organizationRegDate !== undefined) {
+      updatePayload.organizationRegDate = parseOptionalUtcDate(organizationRegDate);
+    }
+    if (leadFollowUpDate !== undefined) {
+      updatePayload.leadFollowUpDate = parseOptionalUtcDate(leadFollowUpDate);
+    }
+    if (credentials !== undefined) {
+      const encryptedCreds = encryptCredentialList(credentials);
+      updatePayload.credentials = encryptedCreds;
+      updatePayload.credentialId = encryptedCreds[0]?.credentialId || '';
+      updatePayload.credentialPassword = encryptedCreds[0]?.credentialPassword || '';
+    } else if (credentialId !== undefined || credentialPassword !== undefined) {
+      const existing = await Client.findById(id).lean();
+      if (!existing) throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Client not found.');
+      const nextId = credentialId !== undefined ? credentialId : existing.credentialId || '';
+      const nextPass =
+        credentialPassword !== undefined
+          ? encryptSecret(credentialPassword)
+          : existing.credentialPassword || '';
+      updatePayload.credentialId = nextId;
+      updatePayload.credentialPassword = nextPass;
+      if (Array.isArray(existing.credentials) && existing.credentials.length > 0) {
+        updatePayload.credentials = [
+          {
+            portal: existing.credentials[0].portal || 'Primary Portal',
+            credentialId: nextId,
+            credentialPassword: nextPass,
+          },
+          ...existing.credentials.slice(1),
+        ];
+      } else if (nextId || nextPass) {
+        updatePayload.credentials = [
+          { portal: 'Primary Portal', credentialId: nextId, credentialPassword: nextPass },
+        ];
+      }
+    }
     if (regeneratePortalToken) {
       updatePayload.portalToken = generateOpaqueToken(18);
     }
@@ -128,16 +189,28 @@ export async function PATCH(
 
     if (!updated) throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Client not found.');
 
+    const decryptedCreds = decryptClientCredentials(updated);
+
     return NextResponse.json({
       client: {
         id: String(updated._id),
         name: updated.name,
+        clientType: updated.clientType || 'CLIENT',
         orgType: updated.orgType,
         registrationNumber: updated.registrationNumber,
+        organizationRegDate: updated.organizationRegDate
+          ? new Date(updated.organizationRegDate).toISOString()
+          : null,
+        leadFollowUpDate: updated.leadFollowUpDate
+          ? new Date(updated.leadFollowUpDate).toISOString()
+          : null,
         contactPerson: updated.contactPerson,
         phone: updated.phone,
         email: updated.email,
-        address: updated.address,
+        city: updated.city || '',
+        credentialId: decryptedCreds[0]?.credentialId || '',
+        credentialPassword: decryptedCreds[0]?.credentialPassword || '',
+        credentials: decryptedCreds,
         notes: updated.notes,
         status: updated.status,
         portalToken: updated.portalToken,

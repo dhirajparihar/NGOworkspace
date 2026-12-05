@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Building2,
+  Download,
   MoreHorizontal,
   Plus,
   Search,
+  UserCheck,
 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Button } from '@/components/ui/Button';
@@ -16,19 +18,33 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { NumericBadge } from '@/components/ui/Badge';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/Toast';
-import { formatRelativeTime } from '@/lib/utils';
-import { AccountStatus, ORG_TYPES, ORG_TYPE_LABELS, OrgType } from '@/models/constants';
+import { cn, formatRelativeTime, formatUtcDate } from '@/lib/utils';
+import { formatClientsCsv } from '@/lib/utils/client-csv';
+import {
+  AccountStatus,
+  CLIENT_TYPES,
+  CLIENT_TYPE_LABELS,
+  ClientType,
+  MONTH_OPTIONS,
+  MP_CITIES,
+  ORG_TYPES,
+  ORG_TYPE_LABELS,
+  OrgType,
+} from '@/models/constants';
 import { ClientCreateForm, CreatedClientDTO } from './ClientCreateForm';
 
 export interface ClientRowDTO {
   id: string;
   name: string;
+  clientType: ClientType;
   orgType: OrgType;
   registrationNumber: string;
+  organizationRegDate: string | null;
+  leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
   email: string;
-  address: string;
+  city: string;
   notes: string;
   status: AccountStatus;
   activeTasks: number;
@@ -36,15 +52,28 @@ export interface ClientRowDTO {
   lastActivityAt: string | null;
 }
 
-export function AdminClientsView({ initialClients }: { initialClients: ClientRowDTO[] }) {
+export function AdminClientsView({
+  initialClients,
+  initialRegMonth = 'all',
+  initialCity = 'all',
+  initialClientType = 'all',
+}: {
+  initialClients: ClientRowDTO[];
+  initialRegMonth?: string;
+  initialCity?: string;
+  initialClientType?: 'all' | ClientType;
+}) {
   const router = useRouter();
   const { showToast } = useToast();
 
   const [clients, setClients] = useState<ClientRowDTO[]>(initialClients);
   const [search, setSearch] = useState('');
+  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | ClientType>(initialClientType);
   const [typeFilter, setTypeFilter] = useState<'all' | OrgType>('all');
+  const [cityFilter, setCityFilter] = useState<string>(initialCity);
+  const [regMonthFilter, setRegMonthFilter] = useState<'all' | string>(initialRegMonth);
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus>('all');
-  const [sortBy, setSortBy] = useState<'name' | 'active' | 'activity'>('name');
+  const [sortBy, setSortBy] = useState<'name' | 'active' | 'activity' | 'regDate'>('name');
 
   // Add Client Drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -52,10 +81,19 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = clients.filter((c) => {
+      if (clientTypeFilter !== 'all' && (c.clientType || 'CLIENT') !== clientTypeFilter) {
+        return false;
+      }
       if (typeFilter !== 'all' && c.orgType !== typeFilter) return false;
+      if (cityFilter !== 'all' && (c.city || '') !== cityFilter) return false;
       if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (regMonthFilter !== 'all') {
+        if (!c.organizationRegDate) return false;
+        const regMonth = new Date(c.organizationRegDate).getUTCMonth() + 1;
+        if (String(regMonth) !== regMonthFilter) return false;
+      }
       if (q) {
-        const hay = `${c.name} ${c.registrationNumber} ${c.contactPerson} ${c.email}`.toLowerCase();
+        const hay = `${c.name} ${c.registrationNumber} ${c.city} ${c.contactPerson} ${c.email}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -71,12 +109,31 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
         return tb - ta;
       });
     }
+    if (sortBy === 'regDate') {
+      return [...list].sort((a, b) => {
+        const ta = a.organizationRegDate ? new Date(a.organizationRegDate).getTime() : 0;
+        const tb = b.organizationRegDate ? new Date(b.organizationRegDate).getTime() : 0;
+        return tb - ta || a.name.localeCompare(b.name);
+      });
+    }
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
-  }, [clients, search, typeFilter, statusFilter, sortBy]);
+  }, [clients, search, clientTypeFilter, typeFilter, cityFilter, regMonthFilter, statusFilter, sortBy]);
 
   function handleClientCreated(client: CreatedClientDTO) {
     const created: ClientRowDTO = {
-      ...client,
+      id: client.id,
+      name: client.name,
+      clientType: client.clientType || 'CLIENT',
+      orgType: client.orgType,
+      registrationNumber: client.registrationNumber,
+      organizationRegDate: client.organizationRegDate ?? null,
+      leadFollowUpDate: client.leadFollowUpDate ?? null,
+      contactPerson: client.contactPerson,
+      phone: client.phone,
+      email: client.email,
+      city: client.city || '',
+      notes: client.notes,
+      status: client.status,
       activeTasks: 0,
       completedTasks: 0,
       lastActivityAt: new Date().toISOString(),
@@ -84,6 +141,29 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
     setClients((prev) => [created, ...prev]);
     setDrawerOpen(false);
     router.refresh();
+  }
+
+  async function handleConvertToClient(client: ClientRowDTO) {
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientType: 'CLIENT', leadFollowUpDate: null }),
+      });
+      if (!res.ok) {
+        showToast('Failed to convert lead to client.', 'error');
+        return;
+      }
+      setClients((prev) =>
+        prev.map((c) =>
+          c.id === client.id ? { ...c, clientType: 'CLIENT', leadFollowUpDate: null } : c
+        )
+      );
+      showToast(`${client.name} converted to Client. Task creation is now enabled.`);
+      router.refresh();
+    } catch {
+      showToast('Network error converting lead.', 'error');
+    }
   }
 
   async function handleArchiveClient(client: ClientRowDTO) {
@@ -107,9 +187,26 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
     }
   }
 
+  function handleExportCsv() {
+    const csv = formatClientsCsv(filtered);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'ngo-workspace-clients.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${filtered.length} client record${filtered.length === 1 ? '' : 's'} to CSV.`);
+  }
+
   function clearFilters() {
     setSearch('');
+    setClientTypeFilter('all');
     setTypeFilter('all');
+    setCityFilter('all');
+    setRegMonthFilter('all');
     setStatusFilter('all');
   }
 
@@ -117,18 +214,24 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
     <>
       <PageHeader
         title="Clients"
-        badge={<NumericBadge count={clients.length} />}
+        badge={<NumericBadge count={filtered.length} />}
         actions={
-          <Button onClick={() => setDrawerOpen(true)}>
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Add Client</span>
-          </Button>
+          <div className="flex items-center gap-gutter-sm">
+            <Button variant="secondary" onClick={handleExportCsv} disabled={filtered.length === 0}>
+              <Download className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
+              <span>Export CSV</span>
+            </Button>
+            <Button onClick={() => setDrawerOpen(true)}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Add Client</span>
+            </Button>
+          </div>
         }
       />
 
       {/* Toolbar */}
       <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm">
-        <div className="relative w-full sm:w-80">
+        <div className="relative w-full sm:w-72">
           <Search
             className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -137,7 +240,7 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search NGO name, reg. no., or contact..."
+            placeholder="Search NGO, city, reg. no., or contact..."
             aria-label="Search clients"
             className="pl-8 pr-gutter-sm"
           />
@@ -145,15 +248,57 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
 
         <div className="flex flex-wrap items-center gap-gutter-sm">
           <select
+            aria-label="Filter by client type"
+            value={clientTypeFilter}
+            onChange={(e) => setClientTypeFilter(e.target.value as 'all' | ClientType)}
+            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">Client / Lead: All</option>
+            {CLIENT_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {CLIENT_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+
+          <select
             aria-label="Filter by organization type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as 'all' | OrgType)}
             className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
           >
-            <option value="all">All Types</option>
+            <option value="all">All Org Types</option>
             {ORG_TYPES.map((t) => (
               <option key={t} value={t}>
                 {ORG_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by city"
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary max-w-[170px]"
+          >
+            <option value="all">City: All (MP)</option>
+            {MP_CITIES.map((city) => (
+              <option key={city} value={city}>
+                {city}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by registration month"
+            value={regMonthFilter}
+            onChange={(e) => setRegMonthFilter(e.target.value)}
+            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">Reg. Month: All</option>
+            {MONTH_OPTIONS.map((m) => (
+              <option key={m.value} value={m.value}>
+                Reg. Month: {m.short}
               </option>
             ))}
           </select>
@@ -172,10 +317,13 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
           <select
             aria-label="Sort clients"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'name' | 'active' | 'activity')}
+            onChange={(e) =>
+              setSortBy(e.target.value as 'name' | 'active' | 'activity' | 'regDate')
+            }
             className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
           >
             <option value="name">Sort: Name (A–Z)</option>
+            <option value="regDate">Sort: Reg. Date (Newest)</option>
             <option value="active">Sort: Pending Tasks</option>
             <option value="activity">Sort: Last Activity</option>
           </select>
@@ -195,8 +343,8 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
               </p>
               <p className="font-body text-body-md text-on-surface-variant">
                 {clients.length === 0
-                  ? 'Add your first NGO organization to start coordinating deliverables.'
-                  : 'Clear your active search or filters to view all clients.'}
+                  ? 'Add your first NGO organization or lead to start managing records.'
+                  : 'Clear your active search or filters to view all records.'}
               </p>
             </div>
             {clients.length === 0 ? (
@@ -214,11 +362,17 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
           <table className="w-full border-collapse text-left">
             <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
               <tr>
-                <th className="min-w-[260px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                <th className="min-w-[240px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
                   NGO / Organization Name
                 </th>
                 <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
                   Organization Type
+                </th>
+                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden sm:table-cell">
+                  City
+                </th>
+                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden lg:table-cell">
+                  Org. Reg. Date
                 </th>
                 <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell">
                   Contact Person
@@ -246,9 +400,19 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
                 >
                   <td className="px-gutter-md py-2.5">
                     <div className="flex flex-col">
-                      <div className="flex items-center gap-gutter-xs">
+                      <div className="flex flex-wrap items-center gap-gutter-xs">
                         <span className="font-label text-label-lg text-on-surface">
                           {client.name}
+                        </span>
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.5 rounded font-label text-label-sm border',
+                            client.clientType === 'LEAD'
+                              ? 'bg-warning-container text-on-warning-container border-warning/30'
+                              : 'bg-primary-container text-on-primary-container border-primary/20'
+                          )}
+                        >
+                          {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
                         </span>
                         {client.status === 'INACTIVE' && (
                           <span className="px-1.5 py-0.5 rounded bg-surface-container text-outline border border-outline-variant font-label text-label-sm">
@@ -256,16 +420,33 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
                           </span>
                         )}
                       </div>
-                      {client.registrationNumber && (
-                        <span className="font-mono text-mono-sm text-outline">
-                          {client.registrationNumber}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-gutter-sm">
+                        {client.registrationNumber && (
+                          <span className="font-mono text-mono-sm text-outline">
+                            {client.registrationNumber}
+                          </span>
+                        )}
+                        {client.clientType === 'LEAD' && client.leadFollowUpDate && (
+                          <span className="font-body text-body-sm text-on-warning-container">
+                            Follow-up: {formatUtcDate(client.leadFollowUpDate)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </td>
                   <td className="px-gutter-md py-2.5 whitespace-nowrap">
                     <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
                       {ORG_TYPE_LABELS[client.orgType]}
+                    </span>
+                  </td>
+                  <td className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell">
+                    <span className="font-body text-body-md text-on-surface">
+                      {client.city || '—'}
+                    </span>
+                  </td>
+                  <td className="px-gutter-md py-2.5 whitespace-nowrap tabular-nums hidden lg:table-cell">
+                    <span className="font-body text-body-md text-on-surface-variant">
+                      {formatUtcDate(client.organizationRegDate)}
                     </span>
                   </td>
                   <td className="px-gutter-md py-2.5 whitespace-nowrap hidden md:table-cell">
@@ -310,7 +491,7 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
                       <DropdownMenu.Portal>
                         <DropdownMenu.Content
                           align="end"
-                          className="z-50 w-44 rounded-md bg-surface border border-outline-variant shadow-overlay py-1"
+                          className="z-50 w-48 rounded-md bg-surface border border-outline-variant shadow-overlay py-1"
                         >
                           <DropdownMenu.Item asChild>
                             <Link
@@ -320,14 +501,24 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
                               View Client
                             </Link>
                           </DropdownMenu.Item>
-                          <DropdownMenu.Item asChild>
-                            <Link
-                              href={`/tasks/new?clientId=${client.id}`}
-                              className="block px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low outline-none"
+                          {(client.clientType || 'CLIENT') === 'CLIENT' ? (
+                            <DropdownMenu.Item asChild>
+                              <Link
+                                href={`/tasks/new?clientId=${client.id}`}
+                                className="block px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low outline-none"
+                              >
+                                Create Task
+                              </Link>
+                            </DropdownMenu.Item>
+                          ) : (
+                            <DropdownMenu.Item
+                              onSelect={() => handleConvertToClient(client)}
+                              className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-primary hover:bg-primary-container/30 cursor-pointer outline-none"
                             >
-                              Create Task
-                            </Link>
-                          </DropdownMenu.Item>
+                              <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Convert to Client</span>
+                            </DropdownMenu.Item>
+                          )}
                           <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
                           <DropdownMenu.Item
                             onSelect={() => handleArchiveClient(client)}
@@ -350,10 +541,11 @@ export function AdminClientsView({ initialClients }: { initialClients: ClientRow
       <SlideOverDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
-        title="Add Client"
-        subtitle="Register an NGO organization and generate its upload portal link."
+        title="Add Client / Lead"
+        subtitle="Register an NGO client or lead and generate its upload portal link."
       >
         <ClientCreateForm
+          isAdmin
           onCreated={handleClientCreated}
           onCancel={() => setDrawerOpen(false)}
         />

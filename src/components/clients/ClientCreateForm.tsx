@@ -5,46 +5,74 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
-import { AccountStatus, ORG_TYPES, ORG_TYPE_LABELS, OrgType } from '@/models/constants';
+import {
+  AccountStatus,
+  CLIENT_TYPES,
+  CLIENT_TYPE_LABELS,
+  ClientType,
+  ORG_TYPES,
+  ORG_TYPE_LABELS,
+  OrgType,
+} from '@/models/constants';
+import { MpCityCombobox } from './MpCityCombobox';
+import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
 
 export interface CreatedClientDTO {
   id: string;
   name: string;
+  clientType: ClientType;
   orgType: OrgType;
   registrationNumber: string;
+  organizationRegDate: string | null;
+  leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
   email: string;
-  address: string;
+  city: string;
+  credentialId?: string;
+  credentialPassword?: string;
+  credentials?: CredentialDraftItem[];
   notes: string;
   status: AccountStatus;
   portalEnabled?: boolean;
 }
 
-const EMPTY_CLIENT_FORM = {
-  name: '',
-  orgType: 'TRUST' as OrgType,
-  registrationNumber: '',
-  contactPerson: '',
-  phone: '',
-  email: '',
-  address: '',
-  notes: '',
-};
+function buildEmptyForm(defaultClientType: ClientType) {
+  return {
+    name: '',
+    clientType: defaultClientType,
+    orgType: 'TRUST' as OrgType,
+    registrationNumber: '',
+    organizationRegDate: '',
+    leadFollowUpDate: '',
+    contactPerson: '',
+    phone: '',
+    email: '',
+    city: '',
+    credentials: [
+      { portal: 'Primary Portal', credentialId: '', credentialPassword: '' },
+    ] as CredentialDraftItem[],
+    notes: '',
+  };
+}
 
 export function ClientCreateForm({
   compact = false,
+  isAdmin = false,
+  defaultClientType = 'CLIENT',
   submitLabel = 'Add Client',
   onCreated,
   onCancel,
 }: {
   compact?: boolean;
+  isAdmin?: boolean;
+  defaultClientType?: ClientType;
   submitLabel?: string;
   onCreated: (client: CreatedClientDTO) => void;
   onCancel: () => void;
 }) {
   const { showToast } = useToast();
-  const [form, setForm] = useState(EMPTY_CLIENT_FORM);
+  const [form, setForm] = useState(() => buildEmptyForm(defaultClientType));
   const [showMore, setShowMore] = useState(!compact);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -60,10 +88,32 @@ export function ClientCreateForm({
 
     setSaving(true);
     try {
+      const payload: Record<string, unknown> = {
+        name: trimmedName,
+        clientType: form.clientType,
+        orgType: form.orgType,
+        registrationNumber: form.registrationNumber,
+        organizationRegDate: form.organizationRegDate || null,
+        leadFollowUpDate: form.clientType === 'LEAD' ? form.leadFollowUpDate || null : null,
+        contactPerson: form.contactPerson,
+        phone: form.phone,
+        email: form.email,
+        city: form.city,
+        notes: form.notes,
+      };
+      if (isAdmin) {
+        const cleanedCreds = form.credentials.filter(
+          (c) => c.credentialId.trim() !== '' || c.credentialPassword !== ''
+        );
+        payload.credentials = cleanedCreds;
+        payload.credentialId = cleanedCreds[0]?.credentialId || '';
+        payload.credentialPassword = cleanedCreds[0]?.credentialPassword || '';
+      }
+
       const res = await fetch('/api/clients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, name: trimmedName }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -74,8 +124,8 @@ export function ClientCreateForm({
       }
 
       const created: CreatedClientDTO = data.client;
-      setForm(EMPTY_CLIENT_FORM);
-      showToast(`Added ${created.name}`);
+      setForm(buildEmptyForm(defaultClientType));
+      showToast(`Added ${created.name} (${CLIENT_TYPE_LABELS[created.clientType]})`);
       onCreated(created);
     } catch {
       setErrorMsg('Network error adding client.');
@@ -113,6 +163,26 @@ export function ClientCreateForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
         <div className="space-y-1">
           <label className="block font-label text-label-md text-on-surface">
+            Client Type <span className="text-error">*</span>
+          </label>
+          <Select
+            value={form.clientType}
+            onChange={(e) => setForm({ ...form, clientType: e.target.value as ClientType })}
+          >
+            {CLIENT_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {CLIENT_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </Select>
+          {form.clientType === 'LEAD' && (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Leads stay in Clients directory and are hidden from task creation.
+            </p>
+          )}
+        </div>
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
             Organization Type <span className="text-error">*</span>
           </label>
           <Select
@@ -126,6 +196,46 @@ export function ClientCreateForm({
             ))}
           </Select>
         </div>
+      </div>
+
+      {form.clientType === 'LEAD' && (
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            Lead Follow-Up Date (optional)
+          </label>
+          <Input
+            type="date"
+            aria-label="Lead Follow-Up Date"
+            value={form.leadFollowUpDate}
+            onChange={(e) => setForm({ ...form, leadFollowUpDate: e.target.value })}
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            City (Madhya Pradesh)
+          </label>
+          <MpCityCombobox
+            value={form.city}
+            onChange={(city) => setForm({ ...form, city })}
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            Organization Reg. Date
+          </label>
+          <Input
+            type="date"
+            aria-label="Organization Reg. Date"
+            value={form.organizationRegDate}
+            onChange={(e) => setForm({ ...form, organizationRegDate: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
         <div className="space-y-1">
           <label className="block font-label text-label-md text-on-surface">
             Registration Number
@@ -138,16 +248,15 @@ export function ClientCreateForm({
             placeholder="REG-TR-2026-001"
           />
         </div>
-      </div>
-
-      <div className="space-y-1">
-        <label className="block font-label text-label-md text-on-surface">Contact Person</label>
-        <Input
-          type="text"
-          value={form.contactPerson}
-          onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
-          placeholder="Primary NGO coordinator"
-        />
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">Contact Person</label>
+          <Input
+            type="text"
+            value={form.contactPerson}
+            onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
+            placeholder="Primary NGO coordinator"
+          />
+        </div>
       </div>
 
       {compact && (
@@ -161,7 +270,13 @@ export function ClientCreateForm({
           ) : (
             <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
           )}
-          <span>{showMore ? 'Hide optional contact details' : 'Add phone, email, address & notes (optional)'}</span>
+          <span>
+            {showMore
+              ? 'Hide optional details'
+              : isAdmin
+                ? 'Add phone, email, credentials & notes (optional)'
+                : 'Add phone, email & notes (optional)'}
+          </span>
         </button>
       )}
 
@@ -188,14 +303,12 @@ export function ClientCreateForm({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="block font-label text-label-md text-on-surface">Address</label>
-            <Input
-              type="text"
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
+          {isAdmin && (
+            <ClientCredentialsEditor
+              credentials={form.credentials}
+              onChange={(credentials) => setForm({ ...form, credentials })}
             />
-          </div>
+          )}
 
           <div className="space-y-1">
             <label className="block font-label text-label-md text-on-surface">

@@ -37,6 +37,7 @@ export function TaskQuickModals({
   addClientOpen,
   onAddClientOpenChange,
   onClientCreated,
+  isAdmin = false,
   busy,
 }: {
   releaseOpen: boolean;
@@ -58,6 +59,7 @@ export function TaskQuickModals({
   addClientOpen: boolean;
   onAddClientOpenChange: (open: boolean) => void;
   onClientCreated: (client: CreatedClientDTO) => void;
+  isAdmin?: boolean;
   busy: boolean;
 }) {
   return (
@@ -220,6 +222,7 @@ export function TaskQuickModals({
         open={addClientOpen}
         onOpenChange={onAddClientOpenChange}
         onCreated={onClientCreated}
+        isAdmin={isAdmin}
       />
     </>
   );

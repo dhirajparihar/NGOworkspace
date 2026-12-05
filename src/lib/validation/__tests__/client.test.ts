@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { MP_CITIES } from '@/models/constants';
+import {
+  decryptClientCredentials,
+  decryptSecret,
+  encryptCredentialList,
+  encryptSecret,
+  isEncryptedSecret,
+} from '@/lib/auth/credentials-crypto';
+import { formatClientsCsv } from '@/lib/utils/client-csv';
+import { createClientSchema, parseOptionalUtcDate, updateClientSchema } from '../client';
+
+describe('Client validation schema & helpers', () => {
+  it('accepts valid client payload with MP city, org reg date, client type, and credentials', () => {
+    const parsed = createClientSchema.safeParse({
+      name: 'Narmada Seva Samiti',
+      clientType: 'LEAD',
+      orgType: 'SOCIETY',
+      registrationNumber: 'MP-REG-2024-99',
+      organizationRegDate: '2024-11-18',
+      contactPerson: 'Aarav Verma',
+      phone: '9826012345',
+      email: 'contact@narmadaseva.org',
+      city: 'Indore',
+      credentialId: 'darpan_nss_01',
+      credentialPassword: 'Pass#123',
+      notes: 'Initial inquiry',
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.clientType).toBe('LEAD');
+      expect(parsed.data.city).toBe('Indore');
+      expect(parsed.data.organizationRegDate).toBe('2024-11-18');
+      expect(parsed.data.credentialId).toBe('darpan_nss_01');
+      expect(parsed.data.credentialPassword).toBe('Pass#123');
+    }
+  });
+
+  it('keeps optional fields optional and defaults clientType to CLIENT', () => {
+    const parsed = createClientSchema.safeParse({
+      name: 'Bhopal Welfare Trust',
+      orgType: 'TRUST',
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.clientType).toBe('CLIENT');
+      expect(parsed.data.city).toBe('');
+      expect(parsed.data.organizationRegDate).toBeNull();
+      expect(parsed.data.credentialId).toBe('');
+      expect(parsed.data.credentialPassword).toBe('');
+    }
+  });
+
+  it('rejects non-MP cities and invalid registration dates', () => {
+    const badCity = createClientSchema.safeParse({
+      name: 'Test NGO',
+      orgType: 'TRUST',
+      city: 'Mumbai',
+    });
+    expect(badCity.success).toBe(false);
+
+    const badDate = createClientSchema.safeParse({
+      name: 'Test NGO',
+      orgType: 'TRUST',
+      organizationRegDate: 'not-a-date',
+    });
+    expect(badDate.success).toBe(false);
+  });
+
+  it('allows clearing optional reg date and city on update', () => {
+    const parsed = updateClientSchema.safeParse({
+      clientType: 'CLIENT',
+      city: '',
+      organizationRegDate: null,
+    });
+    expect(parsed.success).toBe(true);
+    expect(parseOptionalUtcDate('2025-12-01')?.toISOString()).toBe('2025-12-01T00:00:00.000Z');
+    expect(parseOptionalUtcDate('')).toBeNull();
+    expect(MP_CITIES).toContain('Bhopal');
+    expect(MP_CITIES).toContain('Indore');
+    expect(MP_CITIES).toContain('Jabalpur');
+    expect(MP_CITIES).toContain('Gwalior');
+  });
+
+  it('encrypts and decrypts multi-portal client credentials using AES-256-GCM', () => {
+    const encrypted = encryptSecret('Darpan@Secret#99');
+    expect(isEncryptedSecret(encrypted)).toBe(true);
+    expect(encrypted).not.toContain('Darpan@Secret#99');
+    expect(decryptSecret(encrypted)).toBe('Darpan@Secret#99');
+    expect(decryptSecret('legacy-plain')).toBe('legacy-plain');
+
+    const storedCreds = encryptCredentialList([
+      { portal: 'NGO Darpan', credentialId: 'MP/2025/001', credentialPassword: 'pw1' },
+      { portal: 'Income Tax (12A/80G)', credentialId: 'AAATN1234F', credentialPassword: 'pw2' },
+    ]);
+    expect(storedCreds).toHaveLength(2);
+    expect(isEncryptedSecret(storedCreds[0].credentialPassword)).toBe(true);
+    expect(isEncryptedSecret(storedCreds[1].credentialPassword)).toBe(true);
+
+    const decrypted = decryptClientCredentials({ credentials: storedCreds });
+    expect(decrypted).toEqual([
+      { portal: 'NGO Darpan', credentialId: 'MP/2025/001', credentialPassword: 'pw1' },
+      { portal: 'Income Tax (12A/80G)', credentialId: 'AAATN1234F', credentialPassword: 'pw2' },
+    ]);
+  });
+
+  it('exports clients to CSV with formula sanitization and excludes credentials', () => {
+    const csv = formatClientsCsv([
+      {
+        name: '=Malwa Trust',
+        clientType: 'LEAD',
+        orgType: 'TRUST',
+        city: 'Ujjain',
+        registrationNumber: 'REG-99',
+        organizationRegDate: '2025-11-12T00:00:00.000Z',
+        leadFollowUpDate: '2026-12-10T00:00:00.000Z',
+        contactPerson: '+Aarav',
+        phone: '9826000000',
+        email: 'lead@malwa.org',
+        status: 'ACTIVE',
+        activeTasks: 0,
+        completedTasks: 0,
+      },
+    ]);
+    expect(csv).toContain(`"'=Malwa Trust"`);
+    expect(csv).toContain(`"'+Aarav"`);
+    expect(csv).toContain('Ujjain');
+    expect(csv).not.toContain('Password');
+  });
+});

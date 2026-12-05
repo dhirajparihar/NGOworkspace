@@ -22,7 +22,10 @@ export default async function AdminTasksPage({
       .populate('currentOwnerId', 'name')
       .sort({ dueDate: 1 })
       .lean(),
-    Client.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
+    Client.find({ status: 'ACTIVE', clientType: { $ne: 'LEAD' } })
+      .sort({ name: 1 })
+      .select('_id name')
+      .lean(),
     ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1 }).select('_id name').lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
     WorkspaceSettings.findOne({ key: 'default' }).lean(),

@@ -3,11 +3,11 @@ import { Plus } from 'lucide-react';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
-import { Task, TaskActivity, User } from '@/models';
+import { Client, CLIENT_TYPE_LABELS, MONTH_OPTIONS, Task, TaskActivity, User } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/Badge';
-import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
+import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
 
 export default async function AdminDashboardPage({
   searchParams,
@@ -22,7 +22,11 @@ export default async function AdminDashboardPage({
 
   await connectDB();
 
-  const [counts, allTasks, employees, recentActivities] = await Promise.all([
+  const currentUtcMonth = new Date().getUTCMonth() + 1;
+  const currentMonthLabel =
+    MONTH_OPTIONS.find((m) => Number(m.value) === currentUtcMonth)?.label || 'This Month';
+
+  const [counts, allTasks, employees, recentActivities, monthAnniversaries] = await Promise.all([
     getShellCounts(user),
     Task.find({ status: { $ne: 'ARCHIVED' } })
       .populate('clientId', 'name')
@@ -35,6 +39,16 @@ export default async function AdminDashboardPage({
       .populate('taskId', 'code title')
       .sort({ createdAt: -1 })
       .limit(8)
+      .lean(),
+    Client.find({
+      organizationRegDate: { $ne: null },
+      $expr: {
+        $eq: [{ $month: { date: '$organizationRegDate', timezone: 'UTC' } }, currentUtcMonth],
+      },
+    })
+      .sort({ name: 1 })
+      .limit(6)
+      .select('name clientType city organizationRegDate')
       .lean(),
   ]);
 
@@ -425,6 +439,60 @@ export default async function AdminDashboardPage({
                   </Link>
                   <span className="font-label text-error tabular-nums">{overdueTasks.length}</span>
                 </div>
+              )}
+            </section>
+
+            <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Registered in {currentMonthLabel}
+                </h2>
+                <Link
+                  href={`/admin/clients?regMonth=${currentUtcMonth}`}
+                  className="font-label text-label-md text-primary hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+              {monthAnniversaries.length === 0 ? (
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  No NGOs with a {currentMonthLabel} registration date yet.
+                </p>
+              ) : (
+                <ul className="divide-y divide-outline-variant">
+                  {monthAnniversaries.map((c) => (
+                    <li key={String(c._id)} className="py-2 first:pt-0 last:pb-0">
+                      <Link
+                        href={`/admin/clients/${c._id}`}
+                        className="flex items-center justify-between gap-2 group"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-label text-label-md text-on-surface group-hover:text-primary truncate">
+                              {c.name}
+                            </span>
+                            <span
+                              className={cn(
+                                'px-1.5 py-0.2 rounded font-label text-label-sm border',
+                                c.clientType === 'LEAD'
+                                  ? 'bg-warning-container text-on-warning-container border-warning/30'
+                                  : 'bg-primary-container text-on-primary-container border-primary/20'
+                              )}
+                            >
+                              {CLIENT_TYPE_LABELS[c.clientType || 'CLIENT']}
+                            </span>
+                          </div>
+                          {c.city && (
+                            <p className="font-body text-body-sm text-outline truncate">{c.city}</p>
+                          )}
+                        </div>
+                        <span className="font-body text-body-sm text-on-surface-variant tabular-nums shrink-0">
+                          {formatUtcDate(c.organizationRegDate)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               )}
             </section>
 

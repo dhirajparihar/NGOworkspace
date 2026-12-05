@@ -40,7 +40,10 @@ export async function spawnDueRecurringTasks(now = new Date()): Promise<{
   if (dueRules.length === 0) return { spawnedCount: 0, skippedCount: 0 };
 
   const fallbackAdmin = await User.findOne({ role: 'ADMIN', status: 'ACTIVE' }).lean();
-  const fallbackClient = await Client.findOne({ status: 'ACTIVE' }).lean();
+  const fallbackClient = await Client.findOne({
+    status: 'ACTIVE',
+    clientType: { $ne: 'LEAD' },
+  }).lean();
   if (!fallbackAdmin || !fallbackClient) return { spawnedCount: 0, skippedCount: dueRules.length };
 
   const actor: AuthUserDTO = {

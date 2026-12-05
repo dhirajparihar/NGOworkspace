@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { DocumentFile, Task, TaskActivity } from '@/models';
+import { Client, DocumentFile, Task, TaskActivity } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { updateTaskSchema } from '@/lib/validation/task';
 import { changeTaskStatus } from '@/lib/services/task-service';
@@ -125,7 +125,20 @@ export async function PATCH(
 
     if (parsed.data.title !== undefined) task.title = parsed.data.title;
     if (parsed.data.description !== undefined) task.description = parsed.data.description;
-    if (parsed.data.clientId) task.clientId = new Types.ObjectId(parsed.data.clientId);
+    if (parsed.data.clientId) {
+      const targetClient = await Client.findById(parsed.data.clientId).lean();
+      if (!targetClient) {
+        throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
+      }
+      if (targetClient.clientType === 'LEAD') {
+        throw new ApiError(
+          400,
+          'CLIENT_IS_LEAD',
+          'Tasks can only be assigned to Clients, not Leads.'
+        );
+      }
+      task.clientId = new Types.ObjectId(parsed.data.clientId);
+    }
     if (parsed.data.serviceCategoryId)
       task.serviceCategoryId = new Types.ObjectId(parsed.data.serviceCategoryId);
     if (parsed.data.priority) task.priority = parsed.data.priority;

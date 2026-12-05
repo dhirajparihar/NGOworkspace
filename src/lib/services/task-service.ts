@@ -49,6 +49,13 @@ export async function createTaskRecord(
     ]);
 
     if (!client) throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
+    if (client.clientType === 'LEAD') {
+      throw new ApiError(
+        400,
+        'CLIENT_IS_LEAD',
+        'Tasks can only be created for Clients, not Leads. Convert this Lead to a Client first.'
+      );
+    }
     if (!service)
       throw new ApiError(404, 'SERVICE_NOT_FOUND', 'Selected service category was not found.');
 

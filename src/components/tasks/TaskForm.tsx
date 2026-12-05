@@ -36,6 +36,7 @@ export interface TaskFormInitialData {
 
 export function TaskForm({
   mode,
+  isAdmin = false,
   clients,
   services,
   owners,
@@ -43,6 +44,7 @@ export function TaskForm({
   backHref,
 }: {
   mode: 'create' | 'edit';
+  isAdmin?: boolean;
   clients: SelectOptionDTO[];
   services: ServiceOptionDTO[];
   owners: SelectOptionDTO[];
@@ -99,6 +101,11 @@ export function TaskForm({
   }
 
   function handleClientCreated(created: CreatedClientDTO) {
+    if (created.clientType === 'LEAD') {
+      showToast(`${created.name} saved as Lead (only Clients appear in task selection).`);
+      router.refresh();
+      return;
+    }
     setClientOptions((prev) => {
       if (prev.some((c) => c.id === created.id)) return prev;
       return [...prev, { id: created.id, label: created.name }].sort((a, b) =>
@@ -436,6 +443,7 @@ export function TaskForm({
         open={addClientOpen}
         onOpenChange={setAddClientOpen}
         onCreated={handleClientCreated}
+        isAdmin={isAdmin}
       />
     </>
   );
