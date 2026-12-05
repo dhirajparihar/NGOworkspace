@@ -276,7 +276,7 @@ export function AdminEmployeesView({
             aria-label="Filter by account status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | AccountStatus)}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
+            className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
           >
             <option value="all">All Status</option>
             <option value="ACTIVE">Active</option>
@@ -287,7 +287,7 @@ export function AdminEmployeesView({
             aria-label="Sort employees"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'name' | 'active' | 'activity')}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
+            className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
           >
             <option value="name">Sort: Name (A–Z)</option>
             <option value="active">Sort: Active Tasks</option>

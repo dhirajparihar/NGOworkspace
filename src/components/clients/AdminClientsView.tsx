@@ -208,6 +208,14 @@ export function AdminClientsView({
     showToast(`Exported ${filtered.length} client record${filtered.length === 1 ? '' : 's'} to CSV.`);
   }
 
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    clientTypeFilter !== 'all' ||
+    typeFilter !== 'all' ||
+    cityFilter !== 'all' ||
+    regMonthFilter !== 'all' ||
+    statusFilter !== 'all';
+
   function clearFilters() {
     setSearch('');
     setClientTypeFilter('all');
@@ -238,103 +246,116 @@ export function AdminClientsView({
       />
 
       {/* Toolbar */}
-      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search NGO, city, reg. no., or contact..."
-            aria-label="Search clients"
-            className="pl-8 pr-gutter-sm"
-          />
-        </div>
+      <div className="px-gutter-lg lg:px-gutter-xl py-2 border-b border-outline-variant bg-surface-container-low space-y-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <Search
+              className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              controlSize="sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search NGO, city, reg. no., or contact..."
+              aria-label="Search clients"
+              className="pl-8 pr-gutter-sm text-body-md"
+            />
+          </div>
 
-        <div className="flex flex-wrap items-center gap-gutter-sm">
-          <select
-            aria-label="Filter by client type"
-            value={clientTypeFilter}
-            onChange={(e) => setClientTypeFilter(e.target.value as 'all' | ClientType)}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">Client / Lead: All</option>
-            {CLIENT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {CLIENT_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <select
+              aria-label="Filter by client type"
+              value={clientTypeFilter}
+              onChange={(e) => setClientTypeFilter(e.target.value as 'all' | ClientType)}
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+            >
+              <option value="all">Type: All</option>
+              {CLIENT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {CLIENT_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label="Filter by organization type"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as 'all' | OrgType)}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">All Org Types</option>
-            {ORG_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {ORG_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label="Filter by organization type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as 'all' | OrgType)}
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+            >
+              <option value="all">Org: All</option>
+              {ORG_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {ORG_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label="Filter by city"
-            value={cityFilter}
-            onChange={(e) => setCityFilter(e.target.value)}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary max-w-[170px]"
-          >
-            <option value="all">City: All (MP)</option>
-            {MP_CITIES.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label="Filter by city"
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary max-w-[165px]"
+            >
+              <option value="all">City: All (MP)</option>
+              {MP_CITIES.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label="Filter by registration month"
-            value={regMonthFilter}
-            onChange={(e) => setRegMonthFilter(e.target.value)}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">Reg. Month: All</option>
-            {MONTH_OPTIONS.map((m) => (
-              <option key={m.value} value={m.value}>
-                Reg. Month: {m.short}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label="Filter by registration month"
+              value={regMonthFilter}
+              onChange={(e) => setRegMonthFilter(e.target.value)}
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+            >
+              <option value="all">Reg: All</option>
+              {MONTH_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  Reg: {m.short}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | AccountStatus)}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">All Status</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | AccountStatus)}
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+            >
+              <option value="all">Status: All</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
 
-          <select
-            aria-label="Sort clients"
-            value={sortBy}
-            onChange={(e) =>
-              setSortBy(e.target.value as 'name' | 'active' | 'activity' | 'regDate')
-            }
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
-          >
-            <option value="name">Sort: Name (A–Z)</option>
-            <option value="regDate">Sort: Reg. Date (Newest)</option>
-            <option value="active">Sort: Pending Tasks</option>
-            <option value="activity">Sort: Last Activity</option>
-          </select>
+            <select
+              aria-label="Sort clients"
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as 'name' | 'active' | 'activity' | 'regDate')
+              }
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+            >
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="regDate">Sort: Reg. Date (Newest)</option>
+              <option value="active">Sort: Pending Tasks</option>
+              <option value="activity">Sort: Last Activity</option>
+            </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="font-label text-label-md text-primary hover:underline px-1"
+              >
+                Clear
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -370,31 +391,28 @@ export function AdminClientsView({
           <table className="w-full border-collapse text-left">
             <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
               <tr>
-                <th className="min-w-[240px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                  NGO / Organization Name
+                <th className="min-w-[190px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                  NGO / Organization
                 </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                  Organization Type
+                <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                  Type
                 </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden sm:table-cell">
+                <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
                   City
                 </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden lg:table-cell">
-                  Org. Reg. Date
+                <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden lg:table-cell">
+                  Reg. Date
                 </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell">
-                  Contact Person
+                <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell">
+                  Contact
                 </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap text-right">
-                  Active Tasks
+                <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                  Tasks
                 </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap text-right hidden sm:table-cell">
-                  Completed Tasks
-                </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
+                <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
                   Last Activity
                 </th>
-                <th className="px-gutter-sm py-gutter-sm text-right w-24">
+                <th className="px-gutter-xs py-2.5 text-right w-24">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -408,17 +426,20 @@ export function AdminClientsView({
                   onKeyDown={(e) =>
                     handleRowKeyDown(e, () => router.push(`${basePath}/${client.id}`))
                   }
-                  className="hover:bg-surface-container-low focus-visible:outline-none focus-visible:bg-surface-container-low cursor-pointer transition-colors duration-state-change"
+                  className={cn(
+                    'hover:bg-surface-container-low focus-visible:outline-none focus-visible:bg-surface-container-low cursor-pointer transition-colors duration-state-change',
+                    client.status === 'INACTIVE' && 'opacity-75'
+                  )}
                 >
-                  <td className="px-gutter-md py-2.5">
-                    <div className="flex flex-col">
+                  <td className="px-gutter-sm py-2.5 max-w-[260px]">
+                    <div className="flex flex-col min-w-0">
                       <div className="flex flex-wrap items-center gap-gutter-xs">
-                        <span className="font-label text-label-lg text-on-surface">
+                        <span className="font-label text-label-lg text-on-surface truncate">
                           {client.name}
                         </span>
                         <span
                           className={cn(
-                            'px-1.5 py-0.5 rounded font-label text-label-sm border',
+                            'px-1.5 py-0.5 rounded font-label text-label-sm border shrink-0',
                             client.clientType === 'LEAD'
                               ? 'bg-warning-container text-on-warning-container border-warning/30'
                               : 'bg-primary-container text-on-primary-container border-primary/20'
@@ -427,15 +448,20 @@ export function AdminClientsView({
                           {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
                         </span>
                         {client.status === 'INACTIVE' && (
-                          <span className="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
+                          <span className="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm shrink-0">
                             Inactive
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-gutter-sm">
+                      <div className="flex flex-wrap items-center gap-1.5 font-body text-body-sm text-outline">
                         {client.registrationNumber && (
                           <span className="font-mono text-mono-sm text-outline">
                             {client.registrationNumber}
+                          </span>
+                        )}
+                        {client.city && (
+                          <span className="xl:hidden">
+                            {client.registrationNumber ? `· ${client.city}` : client.city}
                           </span>
                         )}
                         {client.clientType === 'LEAD' && client.leadFollowUpDate && (
@@ -446,48 +472,50 @@ export function AdminClientsView({
                       </div>
                     </div>
                   </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap">
+                  <td className="px-gutter-sm py-2.5 whitespace-nowrap">
                     <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
                       {ORG_TYPE_LABELS[client.orgType]}
                     </span>
                   </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell">
+                  <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden xl:table-cell">
                     <span className="font-body text-body-md text-on-surface">
                       {client.city || '—'}
                     </span>
                   </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap tabular-nums hidden lg:table-cell">
+                  <td className="px-gutter-sm py-2.5 whitespace-nowrap tabular-nums hidden lg:table-cell">
                     <span className="font-body text-body-md text-on-surface-variant">
                       {formatUtcDate(client.organizationRegDate)}
                     </span>
                   </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap hidden md:table-cell">
-                    <div className="flex flex-col">
-                      <span className="font-body text-body-md text-on-surface">
+                  <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden md:table-cell max-w-[180px]">
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-body text-body-md text-on-surface truncate">
                         {client.contactPerson || '—'}
                       </span>
                       {client.email && (
-                        <span className="font-body text-body-sm text-outline">{client.email}</span>
+                        <span className="font-body text-body-sm text-outline truncate">
+                          {client.email}
+                        </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap text-right tabular-nums">
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-info-container text-on-info-container font-label text-label-md">
-                      {client.activeTasks}
-                    </span>
+                  <td className="px-gutter-sm py-2.5 whitespace-nowrap tabular-nums">
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-info-container text-on-info-container font-label text-label-sm">
+                        {client.activeTasks} active
+                      </span>
+                      <span className="hidden sm:inline font-body text-body-sm text-on-surface-variant">
+                        · {client.completedTasks} done
+                      </span>
+                    </div>
                   </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap text-right tabular-nums hidden sm:table-cell">
-                    <span className="font-body text-body-md text-primary">
-                      {client.completedTasks}
-                    </span>
-                  </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap tabular-nums hidden xl:table-cell">
+                  <td className="px-gutter-sm py-2.5 whitespace-nowrap tabular-nums hidden xl:table-cell">
                     <span className="font-body text-body-sm text-outline">
                       {formatRelativeTime(client.lastActivityAt)}
                     </span>
                   </td>
                   <td
-                    className="px-gutter-sm py-gutter-sm text-right"
+                    className="px-gutter-xs py-2.5 text-right"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="inline-flex items-center justify-end gap-1">

@@ -659,7 +659,7 @@ export function TaskWorkspaceView({
               aria-label="Filter by owner"
               value={ownerFilter}
               onChange={(e) => setOwnerFilter(e.target.value)}
-              className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
             >
               <option value="all">All Owners</option>
               <option value="pool">Open Pool (Unassigned)</option>
@@ -674,7 +674,7 @@ export function TaskWorkspaceView({
               aria-label="Filter by service"
               value={serviceFilter}
               onChange={(e) => setServiceFilter(e.target.value)}
-              className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
             >
               <option value="all">All Services</option>
               {services.map((s) => (
@@ -688,7 +688,7 @@ export function TaskWorkspaceView({
               aria-label="Sort tasks"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as TaskSortOption)}
-              className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+              className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
             >
               <option value="due_asc">Sort: Due Date (Earliest)</option>
               <option value="priority_desc">Sort: Priority (High → Low)</option>

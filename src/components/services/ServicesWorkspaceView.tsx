@@ -444,7 +444,7 @@ export function ServicesWorkspaceView({
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+            className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
           >
             <option value="all">All Status ({summary.total})</option>
             <option value="active">Active ({summary.active})</option>
@@ -457,7 +457,7 @@ export function ServicesWorkspaceView({
             onChange={(e) =>
               setSortBy(e.target.value as 'order' | 'name' | 'price' | 'duration' | 'tasks')
             }
-            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+            className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
           >
             <option value="order">Sort: Custom Order</option>
             <option value="name">Sort: Name (A–Z)</option>
