@@ -41,6 +41,7 @@ import {
   cn,
   formatDate,
   getInitials,
+  handleRowKeyDown,
   triggerCsvDownload,
 } from '@/lib/utils';
 import { formatTasksCsv } from '@/lib/utils/task-csv';
@@ -207,7 +208,22 @@ export function TaskWorkspaceView({
     const overdue = tasks.filter(
       (t) => getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue'
     ).length;
-    return { all: tasks.length, mine, pool, released, available, inProgress, awaitingClient, overdue };
+    const actionable = tasks.filter(
+      (t) =>
+        (t.ownerId === currentUser.id && t.status !== 'COMPLETED') ||
+        (!t.ownerId && (t.status === 'AVAILABLE' || t.status === 'RELEASED'))
+    ).length;
+    return {
+      all: tasks.length,
+      mine,
+      pool,
+      released,
+      available,
+      inProgress,
+      awaitingClient,
+      overdue,
+      actionable,
+    };
   }, [tasks, currentUser.id, nowMs]);
 
   const filteredTasks = useMemo(() => {
@@ -312,16 +328,35 @@ export function TaskWorkspaceView({
   }
 
   async function handlePickUp(taskId: string) {
+    const previousTasks = tasks;
+    const pickedCode = tasks.find((t) => t.id === taskId)?.code || 'Task';
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              ownerId: currentUser.id,
+              ownerName: currentUser.name,
+              status: 'IN_PROGRESS',
+              lastUpdatedAt: new Date().toISOString(),
+            }
+          : t
+      )
+    );
     setBusy(true);
     try {
       const res = await fetch(`/api/tasks/${taskId}/pickup`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
+        setTasks(previousTasks);
         showToast(data.error?.message || 'Unable to pick up task.', 'error');
         return;
       }
-      showToast(`Picked up ${data.task.code}`);
-      await refreshTasks();
+      showToast(`Picked up ${data.task?.code || pickedCode}`);
+      router.refresh();
+    } catch {
+      setTasks(previousTasks);
+      showToast('Network error while picking up task.', 'error');
     } finally {
       setBusy(false);
     }
@@ -357,6 +392,14 @@ export function TaskWorkspaceView({
   }
 
   async function handleInlineStatus(taskId: string, status: TaskStatus) {
+    const previousTasks = tasks;
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? { ...t, status, lastUpdatedAt: new Date().toISOString() }
+          : t
+      )
+    );
     setBusy(true);
     try {
       const res = await fetch(`/api/tasks/${taskId}`, {
@@ -366,15 +409,24 @@ export function TaskWorkspaceView({
       });
       const data = await res.json();
       if (!res.ok) {
+        setTasks(previousTasks);
         showToast(data.error?.message || 'Status update failed.', 'error');
         return;
+      }
+      if (data.task?.status && data.task.status !== status) {
+        setTasks((prev) =>
+          prev.map((t) => (t.id === taskId ? { ...t, status: data.task.status } : t))
+        );
       }
       showToast(
         data.task?.status === 'PENDING_APPROVAL'
           ? 'Submitted for admin approval.'
           : 'Status updated.'
       );
-      await refreshTasks();
+      router.refresh();
+    } catch {
+      setTasks(previousTasks);
+      showToast('Network error while updating status.', 'error');
     } finally {
       setBusy(false);
     }
@@ -471,7 +523,9 @@ export function TaskWorkspaceView({
           title="Tasks"
           subtitle={
             <span className="tabular-nums">
-              {filteredTasks.length} of {counts.all} deliverable{counts.all === 1 ? '' : 's'}
+              {mode === 'employee'
+                ? `${filteredTasks.length} of ${counts.all} deliverables · ${counts.actionable} yours + pool`
+                : `${filteredTasks.length} of ${counts.all} deliverable${counts.all === 1 ? '' : 's'}`}
             </span>
           }
           actions={
@@ -735,10 +789,10 @@ export function TaskWorkspaceView({
                       onChange={(e) =>
                         setSelectedIds(e.target.checked ? filteredTasks.map((t) => t.id) : [])
                       }
-                      className="w-4 h-4 rounded border-outline-variant text-primary"
+                      className="w-4 h-4 rounded border-outline bg-surface text-primary focus:ring-primary"
                     />
                   </th>
-                  <th className="min-w-[180px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant">
+                  <th className="min-w-[200px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant">
                     Task
                   </th>
                   <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell">
@@ -780,8 +834,14 @@ export function TaskWorkspaceView({
                   return (
                     <tr
                       key={t.id}
+                      tabIndex={0}
                       onClick={() => openFullTask(t.id)}
-                      className="cursor-pointer transition-colors duration-state-change hover:bg-surface-container-low"
+                      onKeyDown={(e) => handleRowKeyDown(e, () => openFullTask(t.id))}
+                      className={cn(
+                        'cursor-pointer transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:bg-surface-container-low',
+                        urgency.tone === 'overdue' &&
+                          'border-l-2 border-l-error bg-error-container/10 hover:bg-error-container/20'
+                      )}
                     >
                       <td
                         className="pl-gutter-md pr-1 py-2.5"
@@ -797,10 +857,10 @@ export function TaskWorkspaceView({
                                 : prev.filter((id) => id !== t.id)
                             )
                           }
-                          className="w-4 h-4 rounded border-outline-variant text-primary"
+                          className="w-4 h-4 rounded border-outline bg-surface text-primary focus:ring-primary"
                         />
                       </td>
-                      <td className="px-gutter-sm py-2.5 max-w-[260px]">
+                      <td className="px-gutter-sm py-2.5 max-w-[300px] xl:max-w-[380px]">
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="font-mono text-mono-sm text-outline shrink-0">
@@ -857,26 +917,25 @@ export function TaskWorkspaceView({
                           </div>
                         ) : isUnassignedPool ? (
                           <div className="flex items-center gap-1.5">
-                            <span
-                              className={cn(
-                                'font-label text-label-sm',
-                                t.status === 'AVAILABLE' ? 'text-success' : 'text-warning'
-                              )}
-                            >
-                              Open Pool
-                            </span>
+                            {t.status === 'RELEASED' && (
+                              <span className="font-label text-label-sm text-warning">
+                                Handover
+                              </span>
+                            )}
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => handlePickUp(t.id)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors disabled:opacity-50"
                             >
                               <Hand className="w-3 h-3" aria-hidden="true" />
                               <span>Pick Up</span>
                             </button>
                           </div>
                         ) : (
-                          <span className="font-label text-label-sm text-warning">Open Pool</span>
+                          <span className="font-label text-label-sm text-on-surface-variant">
+                            Unassigned
+                          </span>
                         )}
                       </td>
                       <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden xl:table-cell">

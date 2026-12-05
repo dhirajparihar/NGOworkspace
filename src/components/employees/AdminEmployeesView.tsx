@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -22,7 +22,7 @@ import { AccountStatusBadge, NumericBadge } from '@/components/ui/Badge';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { formatRelativeTime, getInitials } from '@/lib/utils';
+import { formatRelativeTime, getInitials, handleRowKeyDown } from '@/lib/utils';
 import { AccountStatus, UserRole } from '@/models/constants';
 
 export interface EmployeeRowDTO {
@@ -62,6 +62,9 @@ export function AdminEmployeesView({
   const { showToast } = useToast();
 
   const [employees, setEmployees] = useState<EmployeeRowDTO[]>(initialEmployees);
+  useEffect(() => {
+    setEmployees(initialEmployees);
+  }, [initialEmployees]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus>('all');
   const [sortBy, setSortBy] = useState<'name' | 'active' | 'activity'>('name');
@@ -243,7 +246,8 @@ export function AdminEmployeesView({
 
   return (
     <>
-      <PageHeader
+      <div className="flex flex-col lg:shrink-0 lg:h-screen lg:max-h-screen lg:overflow-hidden">
+        <PageHeader
         title="Employees"
         badge={<NumericBadge count={employees.length} />}
         actions={
@@ -254,7 +258,7 @@ export function AdminEmployeesView({
         }
       />
 
-      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
@@ -292,7 +296,7 @@ export function AdminEmployeesView({
         </div>
       </div>
 
-      <main className="flex-1 bg-surface overflow-x-auto">
+      <main className="flex-1 min-h-0 min-w-0 overflow-auto bg-surface">
         {filtered.length === 0 ? (
           <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
             <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
@@ -340,8 +344,12 @@ export function AdminEmployeesView({
               {filtered.map((emp) => (
                 <tr
                   key={emp.id}
+                  tabIndex={0}
                   onClick={() => router.push(`/admin/employees/${emp.id}`)}
-                  className="hover:bg-surface-container-low cursor-pointer transition-colors duration-state-change"
+                  onKeyDown={(e) =>
+                    handleRowKeyDown(e, () => router.push(`/admin/employees/${emp.id}`))
+                  }
+                  className="hover:bg-surface-container-low focus-visible:outline-none focus-visible:bg-surface-container-low cursor-pointer transition-colors duration-state-change"
                 >
                   <td className="px-gutter-md py-2.5">
                     <div className="flex items-center gap-gutter-sm min-w-0">
@@ -457,6 +465,7 @@ export function AdminEmployeesView({
           </table>
         )}
       </main>
+      </div>
 
       {/* Add Employee Drawer */}
       <SlideOverDrawer

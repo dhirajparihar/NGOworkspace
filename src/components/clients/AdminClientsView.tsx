@@ -18,7 +18,13 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { NumericBadge } from '@/components/ui/Badge';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/Toast';
-import { cn, formatRelativeTime, formatUtcDate, triggerCsvDownload } from '@/lib/utils';
+import {
+  cn,
+  formatRelativeTime,
+  formatUtcDate,
+  handleRowKeyDown,
+  triggerCsvDownload,
+} from '@/lib/utils';
 import { ClientCsvCredential, formatClientsCsv } from '@/lib/utils/client-csv';
 import {
   AccountStatus,
@@ -213,7 +219,8 @@ export function AdminClientsView({
 
   return (
     <>
-      <PageHeader
+      <div className="flex flex-col lg:shrink-0 lg:h-screen lg:max-h-screen lg:overflow-hidden">
+        <PageHeader
         title="Clients"
         badge={<NumericBadge count={filtered.length} />}
         actions={
@@ -231,7 +238,7 @@ export function AdminClientsView({
       />
 
       {/* Toolbar */}
-      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
         <div className="relative w-full sm:w-72">
           <Search
             className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -332,7 +339,7 @@ export function AdminClientsView({
       </div>
 
       {/* Directory Table */}
-      <main className="flex-1 bg-surface overflow-x-auto">
+      <main className="flex-1 min-h-0 min-w-0 overflow-auto bg-surface">
         {filtered.length === 0 ? (
           <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
             <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
@@ -387,7 +394,7 @@ export function AdminClientsView({
                 <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
                   Last Activity
                 </th>
-                <th className="px-gutter-sm py-gutter-sm text-right w-10">
+                <th className="px-gutter-sm py-gutter-sm text-right w-24">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -396,8 +403,12 @@ export function AdminClientsView({
               {filtered.map((client) => (
                 <tr
                   key={client.id}
+                  tabIndex={0}
                   onClick={() => router.push(`${basePath}/${client.id}`)}
-                  className="hover:bg-surface-container-low cursor-pointer transition-colors duration-state-change"
+                  onKeyDown={(e) =>
+                    handleRowKeyDown(e, () => router.push(`${basePath}/${client.id}`))
+                  }
+                  className="hover:bg-surface-container-low focus-visible:outline-none focus-visible:bg-surface-container-low cursor-pointer transition-colors duration-state-change"
                 >
                   <td className="px-gutter-md py-2.5">
                     <div className="flex flex-col">
@@ -479,7 +490,18 @@ export function AdminClientsView({
                     className="px-gutter-sm py-gutter-sm text-right"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <DropdownMenu.Root>
+                    <div className="inline-flex items-center justify-end gap-1">
+                      {(client.clientType || 'CLIENT') === 'CLIENT' && client.status === 'ACTIVE' && (
+                        <Link
+                          href={`/tasks/new?clientId=${client.id}`}
+                          title={`Create task for ${client.name}`}
+                          className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors whitespace-nowrap"
+                        >
+                          <Plus className="w-3 h-3" aria-hidden="true" />
+                          <span>Task</span>
+                        </Link>
+                      )}
+                      <DropdownMenu.Root>
                       <DropdownMenu.Trigger asChild>
                         <button
                           type="button"
@@ -530,6 +552,7 @@ export function AdminClientsView({
                         </DropdownMenu.Content>
                       </DropdownMenu.Portal>
                     </DropdownMenu.Root>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -537,6 +560,7 @@ export function AdminClientsView({
           </table>
         )}
       </main>
+      </div>
 
       {/* Add Client Slide-Over Drawer */}
       <SlideOverDrawer

@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
@@ -119,6 +120,16 @@ export function triggerCsvDownload(csvContent: string, filename: string): void {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+export function handleRowKeyDown(e: KeyboardEvent<HTMLElement>, onActivate: () => void): void {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const target = e.target as HTMLElement | null;
+  if (target && target !== e.currentTarget && target.closest('a,button,input,select,textarea')) {
+    return;
+  }
+  e.preventDefault();
+  onActivate();
 }
 
 export function formatRelativeTime(date: Date | string | null | undefined): string {

@@ -10,7 +10,7 @@ import {
   TASK_BOARD_COLUMNS,
   getDueUrgency,
 } from '@/lib/tasks/task-workspace-helpers';
-import { cn, formatDate, getInitials } from '@/lib/utils';
+import { handleRowKeyDown, cn, formatDate, getInitials } from '@/lib/utils';
 import type { TaskRowDTO } from './TaskWorkspaceView';
 
 export function TaskBoardView({
@@ -70,8 +70,16 @@ export function TaskBoardView({
                   return (
                     <article
                       key={t.id}
+                      tabIndex={0}
                       onClick={() => onOpenTask(t.id)}
-                      className="rounded-md border border-outline-variant bg-surface p-gutter-md space-y-gutter-sm cursor-pointer hover:border-primary/60 hover:bg-surface-container-lowest transition-colors min-w-0"
+                      onKeyDown={(e) => handleRowKeyDown(e, () => onOpenTask(t.id))}
+                      className={cn(
+                        'rounded-md border border-outline-variant bg-surface p-gutter-md space-y-gutter-sm cursor-pointer hover:border-primary/60 hover:bg-surface-container-lowest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors min-w-0',
+                        urgency.tone === 'overdue' && 'border-l-2 border-l-error',
+                        urgency.tone !== 'overdue' &&
+                          t.status === 'RELEASED' &&
+                          'border-l-2 border-l-warning'
+                      )}
                     >
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <span className="font-mono text-mono-sm text-outline shrink-0">

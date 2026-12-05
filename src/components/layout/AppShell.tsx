@@ -66,6 +66,24 @@ export function AppShell({
     }
   }, []);
 
+  useEffect(() => {
+    let lastHiddenAt = 0;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        lastHiddenAt = Date.now();
+      } else if (
+        document.visibilityState === 'visible' &&
+        lastHiddenAt > 0 &&
+        Date.now() - lastHiddenAt >= 15_000
+      ) {
+        lastHiddenAt = 0;
+        router.refresh();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [router]);
+
   const isAdmin = user.role === 'ADMIN';
 
   const navItems: NavItem[] = isAdmin

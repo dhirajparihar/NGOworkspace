@@ -27,7 +27,7 @@ import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
-import { cn, formatInr, formatRequiredDocsMessage } from '@/lib/utils';
+import { cn, formatInr, formatRequiredDocsMessage, handleRowKeyDown } from '@/lib/utils';
 
 export interface ServiceItemDTO {
   id: string;
@@ -536,12 +536,19 @@ export function ServicesWorkspaceView({
                   return (
                     <tr
                       key={svc.id}
+                      tabIndex={0}
                       onClick={() => {
                         setSelectedId(svc.id);
                         setMobileInspectorOpen(true);
                       }}
+                      onKeyDown={(e) =>
+                        handleRowKeyDown(e, () => {
+                          setSelectedId(svc.id);
+                          setMobileInspectorOpen(true);
+                        })
+                      }
                       className={cn(
-                        'cursor-pointer transition-colors duration-state-change',
+                        'cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:bg-surface-container-low',
                         isSelected ? 'bg-primary-container/35' : 'hover:bg-surface-container-low'
                       )}
                     >
