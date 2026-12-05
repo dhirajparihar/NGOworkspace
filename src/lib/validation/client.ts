@@ -62,6 +62,4 @@ export const createClientSchema = z.object({
 
 export const updateClientSchema = createClientSchema.partial().extend({
   status: z.enum(ACCOUNT_STATUSES).optional(),
-  portalEnabled: z.boolean().optional(),
-  regeneratePortalToken: z.boolean().optional(),
 });

@@ -542,7 +542,7 @@ export function AdminClientsView({
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         title="Add Client / Lead"
-        subtitle="Register an NGO client or lead and generate its upload portal link."
+        subtitle="Register an NGO client or lead record."
       >
         <ClientCreateForm
           isAdmin

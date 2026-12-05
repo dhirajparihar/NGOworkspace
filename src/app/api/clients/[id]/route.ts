@@ -8,7 +8,6 @@ import {
   encryptCredentialList,
   encryptSecret,
 } from '@/lib/auth/credentials-crypto';
-import { generateOpaqueToken } from '@/lib/auth/tokens';
 
 export async function GET(
   _req: NextRequest,
@@ -72,8 +71,6 @@ export async function GET(
         credentials: decryptedCreds,
         notes: client.notes,
         status: client.status,
-        portalToken: client.portalToken,
-        portalEnabled: client.portalEnabled,
         lastActivityAt: client.lastActivityAt,
       },
       summary: { totalTasks, activeTasks, completedTasks, overdueTasks },
@@ -93,10 +90,12 @@ export async function GET(
       })),
       documents: documents.map((d) => ({
         id: String(d._id),
-        fileName: d.fileName,
-        docType: d.docType,
+        taskId: d.taskId ? String(d.taskId) : null,
+        clientId: String(d.clientId),
+        name: d.fileName,
+        url: d.url || '',
+        docType: d.docType || 'Document Link',
         uploadedByLabel: d.uploadedByLabel,
-        uploadedViaPortal: d.uploadedViaPortal,
         createdAt: d.createdAt,
       })),
       activities: activities.map((a) => ({
@@ -132,7 +131,6 @@ export async function PATCH(
 
     await connectDB();
     const {
-      regeneratePortalToken,
       organizationRegDate,
       leadFollowUpDate,
       credentials,
@@ -177,9 +175,6 @@ export async function PATCH(
         ];
       }
     }
-    if (regeneratePortalToken) {
-      updatePayload.portalToken = generateOpaqueToken(18);
-    }
 
     const updated = await Client.findByIdAndUpdate(
       id,
@@ -213,8 +208,6 @@ export async function PATCH(
         credentials: decryptedCreds,
         notes: updated.notes,
         status: updated.status,
-        portalToken: updated.portalToken,
-        portalEnabled: updated.portalEnabled,
       },
     });
   } catch (err) {

@@ -27,10 +27,11 @@ export default async function TaskDetailPage({
 
   if (!task) notFound();
 
-  const [counts, activities, documents, teammates, settings] = await Promise.all([
+  const [counts, activities, documents, clientDocuments, teammates, settings] = await Promise.all([
     getShellCounts(user),
     TaskActivity.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
     DocumentFile.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+    DocumentFile.find({ clientId: task.clientId, taskId: null }).sort({ createdAt: -1 }).lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
     WorkspaceSettings.findOne({ key: 'default' }).lean(),
   ]);
@@ -86,9 +87,22 @@ export default async function TaskDetailPage({
         }))}
         initialDocuments={documents.map((d) => ({
           id: String(d._id),
-          fileName: d.fileName,
+          taskId: d.taskId ? String(d.taskId) : null,
+          clientId: String(d.clientId),
+          name: d.fileName,
+          url: d.url || '',
+          docType: d.docType || 'Task Document Link',
           uploadedByLabel: d.uploadedByLabel,
-          uploadedViaPortal: d.uploadedViaPortal,
+          createdAt: d.createdAt.toISOString(),
+        }))}
+        initialClientDocuments={clientDocuments.map((d) => ({
+          id: String(d._id),
+          taskId: null,
+          clientId: String(d.clientId),
+          name: d.fileName,
+          url: d.url || '',
+          docType: d.docType || 'Client Document Link',
+          uploadedByLabel: d.uploadedByLabel,
           createdAt: d.createdAt.toISOString(),
         }))}
         teammates={teammates.map((t) => ({ id: String(t._id), name: t.name }))}

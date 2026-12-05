@@ -34,7 +34,6 @@ export interface CreatedClientDTO {
   credentials?: CredentialDraftItem[];
   notes: string;
   status: AccountStatus;
-  portalEnabled?: boolean;
 }
 
 function buildEmptyForm(defaultClientType: ClientType) {

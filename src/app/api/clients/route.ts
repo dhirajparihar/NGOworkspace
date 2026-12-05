@@ -8,7 +8,8 @@ import {
   encryptCredentialList,
   encryptSecret,
 } from '@/lib/auth/credentials-crypto';
-import { generateOpaqueToken } from '@/lib/auth/tokens';
+
+let legacyPortalIndexDropped = false;
 
 export async function GET(req: NextRequest) {
   try {
@@ -126,7 +127,6 @@ export async function GET(req: NextRequest) {
           : {}),
         notes: c.notes,
         status: c.status,
-        portalEnabled: c.portalEnabled,
         lastActivityAt: c.lastActivityAt,
         activeTasks: stats.activeTasks,
         completedTasks: stats.completedTasks,
@@ -176,7 +176,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const portalToken = generateOpaqueToken(18);
+    if (!legacyPortalIndexDropped) {
+      await Client.collection.dropIndex('portalToken_1').catch(() => {});
+      legacyPortalIndexDropped = true;
+    }
+
     const {
       organizationRegDate,
       leadFollowUpDate,
@@ -206,8 +210,6 @@ export async function POST(req: NextRequest) {
       credentialPassword:
         primaryEncrypted?.credentialPassword || (isAdmin ? encryptSecret(credentialPassword) : ''),
       credentials: encryptedCredentials,
-      portalToken,
-      portalEnabled: true,
       status: 'ACTIVE',
       lastActivityAt: new Date(),
     });
@@ -239,10 +241,8 @@ export async function POST(req: NextRequest) {
                 credentialId: decryptedCreds[0]?.credentialId || '',
                 credentialPassword: decryptedCreds[0]?.credentialPassword || '',
                 credentials: decryptedCreds,
-                portalToken: client.portalToken,
               }
             : {}),
-          portalEnabled: client.portalEnabled,
         },
       },
       { status: 201 }

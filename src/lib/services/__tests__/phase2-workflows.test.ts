@@ -66,7 +66,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     const client = await Client.create({
       name: 'Global Water Relief',
       orgType: 'TRUST',
-      portalToken: 'portal-gwr-1',
     });
     const service = await ServiceCategory.create({
       name: 'Permanent 12A',
@@ -148,7 +147,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     const client = await Client.create({
       name: 'Civic Youth Alliance',
       orgType: 'SECTION_8',
-      portalToken: 'portal-cya-2',
     });
     const service = await ServiceCategory.create({ name: 'FCRA', sortOrder: 2 });
 
@@ -224,7 +222,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
         organizationRegDate: new Date('2024-12-10T00:00:00.000Z'),
         credentialId: 'lead-id',
         credentialPassword: 'lead-password',
-        portalToken: 'portal-lead-1',
       },
       {
         name: 'Bhopal Nov 2022 Client',
@@ -232,7 +229,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
         orgType: 'SOCIETY',
         city: 'Bhopal',
         organizationRegDate: new Date('2022-11-05T00:00:00.000Z'),
-        portalToken: 'portal-nov-2022',
       },
       {
         name: 'Ujjain Nov 2025 Client',
@@ -240,7 +236,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
         orgType: 'SECTION_8',
         city: 'Ujjain',
         organizationRegDate: new Date('2025-11-28T00:00:00.000Z'),
-        portalToken: 'portal-nov-2025',
       },
     ]);
 

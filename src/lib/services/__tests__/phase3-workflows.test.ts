@@ -4,6 +4,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import {
   Client,
   Counter,
+  DocumentFile,
   RecurringComplianceRule,
   ServiceCategory,
   Task,
@@ -11,11 +12,7 @@ import {
   WorkspaceSettings,
 } from '@/models';
 import { hashPassword } from '@/lib/auth/password';
-import {
-  readStoredFile,
-  storeFileBuffer,
-  validateUploadFile,
-} from '@/lib/storage/storage';
+import { createDocumentLinkSchema } from '@/lib/validation/document';
 import {
   computePeriodKey,
   spawnDueRecurringTasks,
@@ -26,7 +23,6 @@ let replset: MongoMemoryReplSet;
 beforeAll(async () => {
   replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   process.env.MONGODB_URI = replset.getUri();
-  process.env.STORAGE_PROVIDER = 'gridfs';
   await mongoose.connect(replset.getUri());
   await WorkspaceSettings.create({ key: 'default' });
   await Counter.create({ _id: 'task_code', seq: 200 });
@@ -37,18 +33,65 @@ afterAll(async () => {
   if (replset) await replset.stop();
 });
 
-describe('Phase 3 Storage Vault & Recurring Compliance Engine', () => {
-  it('stores and retrieves files via GridFS and rejects disallowed extensions', async () => {
-    expect(() =>
-      validateUploadFile({ name: 'payload.exe', type: 'application/x-msdownload', size: 1024 })
-    ).toThrow(/Allowed file types/i);
+describe('Phase 3 Document Links & Recurring Compliance Engine', () => {
+  it('stores document links on both tasks and clients and rejects unsafe URLs', async () => {
+    const unsafe = createDocumentLinkSchema.safeParse({
+      name: 'Bad Link',
+      url: 'javascript:alert(1)',
+      clientId: new mongoose.Types.ObjectId().toString(),
+    });
+    expect(unsafe.success).toBe(false);
 
-    const payload = Buffer.from('%PDF-1.4 NGO Trust Deed Content', 'utf-8');
-    const saved = await storeFileBuffer(payload, 'TrustDeed.pdf', 'application/pdf');
-    expect(saved.storageProvider).toBe('gridfs');
+    const client = await Client.create({
+      name: 'Narmada Valley Foundation',
+      orgType: 'TRUST',
+    });
+    const service = await ServiceCategory.create({
+      name: '12A Compliance',
+      sortOrder: 1,
+      defaultChecklistSteps: ['Verify Trust Deed'],
+    });
+    const admin = await User.create({
+      name: 'Link Tester',
+      email: 'links@ngo.org',
+      role: 'ADMIN',
+      passwordHash: await hashPassword('AdminPass1!'),
+    });
+    const task = await Task.create({
+      code: 'TSK-901',
+      title: '12A Filing',
+      clientId: client._id,
+      serviceCategoryId: service._id,
+      createdById: admin._id,
+      dueDate: new Date('2026-12-20T00:00:00.000Z'),
+      lastUpdatedById: admin._id,
+    });
 
-    const loaded = await readStoredFile(saved.storageProvider, saved.storageKey);
-    expect(loaded.toString('utf-8')).toBe('%PDF-1.4 NGO Trust Deed Content');
+    const [taskDoc, clientDoc] = await DocumentFile.create([
+      {
+        taskId: task._id,
+        clientId: client._id,
+        fileName: 'Audited Statements FY25',
+        url: 'https://drive.google.com/file/d/abc123/view',
+        docType: 'Task Document Link',
+        uploadedByUserId: admin._id,
+        uploadedByLabel: admin.name,
+      },
+      {
+        taskId: null,
+        clientId: client._id,
+        fileName: 'Master Trust Deed',
+        url: 'https://onedrive.live.com/trust-deed',
+        docType: 'Client Document Link',
+        uploadedByUserId: admin._id,
+        uploadedByLabel: admin.name,
+      },
+    ]);
+
+    expect(String(taskDoc.taskId)).toBe(String(task._id));
+    expect(taskDoc.url).toBe('https://drive.google.com/file/d/abc123/view');
+    expect(clientDoc.taskId).toBeNull();
+    expect(clientDoc.url).toBe('https://onedrive.live.com/trust-deed');
   });
 
   it('spawns recurring compliance tasks idempotently and advances nextSpawnAt', async () => {
@@ -62,7 +105,6 @@ describe('Phase 3 Storage Vault & Recurring Compliance Engine', () => {
     const client = await Client.create({
       name: 'Sahel Education Trust',
       orgType: 'TRUST',
-      portalToken: 'portal-sahel-rec',
     });
     const service = await ServiceCategory.create({
       name: 'FCRA Filing',

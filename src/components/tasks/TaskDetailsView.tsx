@@ -9,22 +9,20 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   CheckCircle2,
-  Download,
   Edit,
-  FileText,
   Hand,
   Lock,
   LogOut,
   MessageSquarePlus,
   RotateCcw,
   Send,
-  Upload,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
 import { TaskDetailsModals } from './TaskDetailsModals';
+import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 import { cn, formatDate, formatRelativeTime, getInitials } from '@/lib/utils';
 import { TaskPriority, TaskStatus, TASK_STATUS_LABELS, UserRole } from '@/models/constants';
 
@@ -72,18 +70,13 @@ export interface ActivityDTO {
   createdAt: string;
 }
 
-export interface DocumentDTO {
-  id: string;
-  fileName: string;
-  uploadedByLabel: string;
-  uploadedViaPortal: boolean;
-  createdAt: string;
-}
+export type DocumentDTO = DocumentLinkDTO;
 
 export function TaskDetailsView({
   initialTask,
   initialActivities,
   initialDocuments,
+  initialClientDocuments = [],
   teammates,
   currentUser,
   requireHandoverNote,
@@ -92,6 +85,7 @@ export function TaskDetailsView({
   initialTask: TaskDetailFullDTO;
   initialActivities: ActivityDTO[];
   initialDocuments: DocumentDTO[];
+  initialClientDocuments?: DocumentDTO[];
   teammates: Array<{ id: string; name: string }>;
   currentUser: { id: string; name: string; role: UserRole };
   requireHandoverNote: boolean;
@@ -103,7 +97,7 @@ export function TaskDetailsView({
   const [task, setTask] = useState<TaskDetailFullDTO>(initialTask);
   const [activities, setActivities] = useState<ActivityDTO[]>(initialActivities);
   const [documents, setDocuments] = useState<DocumentDTO[]>(initialDocuments);
-  const [uploading, setUploading] = useState(false);
+  const [clientDocuments, setClientDocuments] = useState<DocumentDTO[]>(initialClientDocuments);
   const [busy, setBusy] = useState(false);
 
   // Modals
@@ -139,30 +133,9 @@ export function TaskDetailsView({
       setTask(data.task);
       setActivities(data.activities);
       if (data.documents) setDocuments(data.documents);
+      if (data.clientDocuments) setClientDocuments(data.clientDocuments);
     }
     router.refresh();
-  }
-
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('taskId', task.id);
-      const res = await fetch('/api/documents', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'File upload failed.', 'error');
-        return;
-      }
-      showToast(`Uploaded ${data.document.fileName}`);
-      await refreshTask();
-    } finally {
-      setUploading(false);
-    }
   }
 
   async function handlePickUp() {
@@ -550,7 +523,7 @@ export function TaskDetailsView({
             >
               <span>Documents</span>
               <span className="px-1.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm tabular-nums">
-                {documents.length}
+                {documents.length + clientDocuments.length}
               </span>
             </Tabs.Trigger>
           </Tabs.List>
@@ -854,83 +827,26 @@ export function TaskDetailsView({
           </Tabs.Content>
 
           {/* DOCUMENTS TAB */}
-          <Tabs.Content value="documents">
-            <div className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
-              <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
-                <div>
-                  <h2 className="font-headline text-headline-sm text-on-surface">Task Documents</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant">
-                    Shared compliance files preserved across all task handovers.
-                  </p>
-                </div>
-                <label className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">
-                  <Upload className="w-4 h-4" />
-                  <span>{uploading ? 'Uploading...' : 'Upload Document'}</span>
-                  <input
-                    type="file"
-                    accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.png,.jpg,.jpeg"
-                    disabled={uploading}
-                    onChange={handleFileUpload}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-              {documents.length === 0 ? (
-                <div className="p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
-                  No documents attached yet. Upload PDFs, spreadsheets, or scans above.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left">
-                    <thead className="bg-surface-container-low border-b border-outline-variant">
-                      <tr>
-                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          File Name
-                        </th>
-                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          Uploaded By
-                        </th>
-                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          Upload Date
-                        </th>
-                        <th className="px-gutter-md py-gutter-sm text-right font-label text-label-md text-on-surface-variant">
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-outline-variant">
-                      {documents.map((d) => (
-                        <tr key={d.id} className="hover:bg-surface-container-low">
-                          <td className="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
-                            <FileText className="w-4 h-4 text-primary shrink-0" />
-                            <span className="font-label text-label-lg text-on-surface">
-                              {d.fileName}
-                            </span>
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
-                            {d.uploadedByLabel}
-                            {d.uploadedViaPortal && ' (Client Portal)'}
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-sm text-outline tabular-nums">
-                            {formatDate(d.createdAt)}
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm text-right">
-                            <a
-                              href={`/api/documents/${d.id}/download`}
-                              download={d.fileName}
-                              className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-md"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Download</span>
-                            </a>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+          <Tabs.Content value="documents" className="space-y-gutter-lg">
+            <DocumentLinksSection
+              title="Task Document Links"
+              subtitle="Document names and shared links (Google Drive, Docs, or any URL) for this deliverable."
+              target={{ taskId: task.id }}
+              documents={documents}
+              onDocumentsChange={setDocuments}
+              onMutated={refreshTask}
+              emptyMessage="No task document links added yet. Add a document name and link above."
+            />
+
+            <DocumentLinksSection
+              title={`Client Document Links · ${task.clientName}`}
+              subtitle={`Shared document links attached directly to ${task.clientName} (visible and editable by Admin & Employees).`}
+              target={{ clientId: task.clientId }}
+              documents={clientDocuments}
+              onDocumentsChange={setClientDocuments}
+              onMutated={refreshTask}
+              emptyMessage={`No client-level document links added for ${task.clientName} yet.`}
+            />
           </Tabs.Content>
         </Tabs.Root>
       </main>

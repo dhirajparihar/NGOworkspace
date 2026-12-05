@@ -59,7 +59,6 @@ describe('MongoDB Mongoose models & atomic pool pickup', () => {
     const client = await Client.create({
       name: 'Helping Hands Foundation',
       orgType: 'TRUST',
-      portalToken: 'test-token-123',
     });
 
     const service = await ServiceCategory.create({

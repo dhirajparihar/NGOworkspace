@@ -5,17 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
 import {
-  Check,
   ChevronRight,
   Copy,
-  Download,
   Edit,
   Eye,
   EyeOff,
-  FileText,
   Lock,
   Plus,
-  RefreshCw,
   Search,
   UserCheck,
 } from 'lucide-react';
@@ -37,6 +33,7 @@ import {
 } from '@/models/constants';
 import { MpCityCombobox } from './MpCityCombobox';
 import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
+import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 
 export interface ClientDetailDTO {
   id: string;
@@ -55,8 +52,6 @@ export interface ClientDetailDTO {
   credentials?: CredentialDraftItem[];
   notes: string;
   status: AccountStatus;
-  portalToken: string;
-  portalEnabled: boolean;
 }
 
 export interface ClientTaskDTO {
@@ -71,14 +66,7 @@ export interface ClientTaskDTO {
   lastUpdatedAt: string;
 }
 
-export interface ClientDocDTO {
-  id: string;
-  fileName: string;
-  docType: string;
-  uploadedByLabel: string;
-  uploadedViaPortal: boolean;
-  createdAt: string;
-}
+export type ClientDocDTO = DocumentLinkDTO;
 
 export interface ClientActivityDTO {
   id: string;
@@ -93,24 +81,22 @@ export interface ClientActivityDTO {
 export function ClientDetailsView({
   initialClient,
   tasks,
-  documents,
+  documents: initialDocuments,
   activities,
-  appOrigin,
 }: {
   initialClient: ClientDetailDTO;
   tasks: ClientTaskDTO[];
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
-  appOrigin: string;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
 
   const [client, setClient] = useState<ClientDetailDTO>(initialClient);
+  const [documents, setDocuments] = useState<ClientDocDTO[]>(initialDocuments);
   const [kpiFilter, setKpiFilter] = useState<'all' | 'active' | 'completed' | 'overdue'>('all');
   const [taskSearch, setTaskSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
-  const [copied, setCopied] = useState(false);
   const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
   const [convertingLead, setConvertingLead] = useState(false);
 
@@ -201,41 +187,6 @@ export function ClientDetailsView({
       return true;
     });
   }, [tasks, kpiFilter, statusFilter, taskSearch, nowMs]);
-
-  const portalUrl = `${appOrigin}/portal/${client.portalToken}`;
-
-  async function copyPortalUrl() {
-    await navigator.clipboard.writeText(portalUrl);
-    setCopied(true);
-    showToast('Client portal link copied to clipboard.');
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  async function togglePortalEnabled() {
-    const next = !client.portalEnabled;
-    const res = await fetch(`/api/clients/${client.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ portalEnabled: next }),
-    });
-    if (res.ok) {
-      setClient((prev) => ({ ...prev, portalEnabled: next }));
-      showToast(next ? 'Client portal link enabled.' : 'Client portal link disabled.');
-    }
-  }
-
-  async function regeneratePortalLink() {
-    const res = await fetch(`/api/clients/${client.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ regeneratePortalToken: true }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setClient((prev) => ({ ...prev, portalToken: data.client.portalToken }));
-      showToast('Generated a new portal link; previous link is now revoked.');
-    }
-  }
 
   async function handleConvertToClient() {
     setConvertingLead(true);
@@ -535,65 +486,6 @@ export function ClientDetailsView({
           )}
         </section>
 
-        {/* External Client Upload & Status Portal Link */}
-        <section
-          aria-label="External client upload link"
-          className="border border-outline-variant rounded-md bg-surface px-gutter-lg py-gutter-md flex flex-col xl:flex-row xl:items-center justify-between gap-gutter-md"
-        >
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-gutter-sm">
-              <h2 className="font-headline text-headline-sm text-on-surface">
-                Client Upload &amp; Status Portal Link
-              </h2>
-              <span
-                className={cn(
-                  'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-sm',
-                  client.portalEnabled
-                    ? 'bg-success-container text-on-success-container'
-                    : 'bg-surface-container text-on-surface-variant border border-outline-variant'
-                )}
-              >
-                <span
-                  className={cn(
-                    'w-1.5 h-1.5 rounded-full',
-                    client.portalEnabled ? 'bg-success' : 'bg-outline'
-                  )}
-                />
-                {client.portalEnabled ? 'Active' : 'Disabled'}
-              </span>
-            </div>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Share with {client.contactPerson || 'the NGO contact'} to view open deliverables and
-              upload requested compliance documents without a login.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
-            <input
-              type="text"
-              readOnly
-              value={portalUrl}
-              aria-label="External client upload link"
-              className="w-full sm:w-72 px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface-container-low font-mono text-mono-sm text-on-surface"
-            />
-            <Button variant="secondary" size="sm" onClick={copyPortalUrl}>
-              {copied ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy Link'}</span>
-            </Button>
-            <Button variant="secondary" size="sm" onClick={togglePortalEnabled}>
-              {client.portalEnabled ? 'Disable' : 'Enable'}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={regeneratePortalLink}
-              title="Revoke current link and generate a new one"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Rotate</span>
-            </Button>
-          </div>
-        </section>
-
         {/* 4 Clickable Summary Metrics */}
         <section aria-label="Task summary" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
           {[
@@ -757,70 +649,17 @@ export function ClientDetailsView({
             </div>
           </Tabs.Content>
 
-          <Tabs.Content value="documents">
-            {documents.length === 0 ? (
-              <div className="p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
-                No documents uploaded for this client yet.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left">
-                  <thead className="bg-surface-container-low border-b border-outline-variant">
-                    <tr>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        File Name
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant hidden sm:table-cell">
-                        Document Type
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        Uploaded By
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        Upload Date
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm text-right font-label text-label-md text-on-surface-variant">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-outline-variant">
-                    {documents.map((doc) => (
-                      <tr key={doc.id} className="hover:bg-surface-container-low">
-                        <td className="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
-                          <FileText className="w-4 h-4 text-primary shrink-0" />
-                          <span className="font-label text-label-lg text-on-surface">
-                            {doc.fileName}
-                          </span>
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm hidden sm:table-cell">
-                          <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
-                            {doc.docType || 'Deliverable'}
-                          </span>
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
-                          {doc.uploadedByLabel}
-                          {doc.uploadedViaPortal && ' (Client Portal)'}
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm font-body text-body-sm text-outline tabular-nums">
-                          {formatDate(doc.createdAt)}
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm text-right">
-                          <a
-                            href={`/api/documents/${doc.id}/download`}
-                            download={doc.fileName}
-                            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-md"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Download</span>
-                          </a>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <Tabs.Content value="documents" className="p-gutter-md">
+            <DocumentLinksSection
+              title="Client & Task Document Links"
+              subtitle="Add Google Drive links or any web links for this NGO client, and manage links across its tasks."
+              target={{ clientId: client.id }}
+              documents={documents}
+              onDocumentsChange={setDocuments}
+              onMutated={() => router.refresh()}
+              showScopeBadge
+              emptyMessage="No document links added for this client yet. Add a document name and link above."
+            />
           </Tabs.Content>
 
           <Tabs.Content value="activity" className="p-gutter-lg">

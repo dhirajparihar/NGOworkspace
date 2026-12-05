@@ -25,9 +25,10 @@ export async function GET(
 
     if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
-    const [activities, documents] = await Promise.all([
+    const [activities, documents, clientDocuments] = await Promise.all([
       TaskActivity.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
       DocumentFile.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+      DocumentFile.find({ clientId: task.clientId, taskId: null }).sort({ createdAt: -1 }).lean(),
     ]);
 
     return NextResponse.json({
@@ -76,11 +77,22 @@ export async function GET(
       })),
       documents: documents.map((d) => ({
         id: String(d._id),
-        fileName: d.fileName,
-        mimeType: d.mimeType,
-        sizeBytes: d.sizeBytes,
+        taskId: d.taskId ? String(d.taskId) : null,
+        clientId: String(d.clientId),
+        name: d.fileName,
+        url: d.url || '',
+        docType: d.docType || 'Task Document Link',
         uploadedByLabel: d.uploadedByLabel,
-        uploadedViaPortal: d.uploadedViaPortal,
+        createdAt: d.createdAt,
+      })),
+      clientDocuments: clientDocuments.map((d) => ({
+        id: String(d._id),
+        taskId: null,
+        clientId: String(d.clientId),
+        name: d.fileName,
+        url: d.url || '',
+        docType: d.docType || 'Client Document Link',
+        uploadedByLabel: d.uploadedByLabel,
         createdAt: d.createdAt,
       })),
     });

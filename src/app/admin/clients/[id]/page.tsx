@@ -66,8 +66,6 @@ export default async function AdminClientDetailPage({
           credentials: decryptedCreds,
           notes: client.notes,
           status: client.status,
-          portalToken: client.portalToken,
-          portalEnabled: client.portalEnabled,
         }}
         tasks={tasks.map((t) => ({
           id: String(t._id),
@@ -83,10 +81,12 @@ export default async function AdminClientDetailPage({
         }))}
         documents={documents.map((d) => ({
           id: String(d._id),
-          fileName: d.fileName,
-          docType: d.docType,
+          taskId: d.taskId ? String(d.taskId) : null,
+          clientId: String(d.clientId),
+          name: d.fileName,
+          url: d.url || '',
+          docType: d.docType || 'Document Link',
           uploadedByLabel: d.uploadedByLabel,
-          uploadedViaPortal: d.uploadedViaPortal,
           createdAt: d.createdAt.toISOString(),
         }))}
         activities={activities.map((a) => ({
@@ -98,7 +98,6 @@ export default async function AdminClientDetailPage({
           note: a.note,
           createdAt: a.createdAt.toISOString(),
         }))}
-        appOrigin={process.env.APP_URL || 'http://localhost:3000'}
       />
     </AppShell>
   );

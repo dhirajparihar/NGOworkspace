@@ -30,8 +30,6 @@ export interface IClient extends Document {
   credentials: IClientCredential[];
   notes: string;
   status: AccountStatus;
-  portalToken: string;
-  portalEnabled: boolean;
   lastActivityAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -63,8 +61,6 @@ const ClientSchema = new Schema<IClient>(
     credentials: { type: [ClientCredentialSchema], default: [] },
     notes: { type: String, trim: true, default: '' },
     status: { type: String, enum: ACCOUNT_STATUSES, required: true, default: 'ACTIVE' },
-    portalToken: { type: String, required: true },
-    portalEnabled: { type: Boolean, required: true, default: true },
     lastActivityAt: { type: Date, default: () => new Date() },
   },
   { timestamps: true, collection: 'clients' }
@@ -75,7 +71,6 @@ ClientSchema.index({ orgType: 1, status: 1 });
 ClientSchema.index({ clientType: 1, status: 1 });
 ClientSchema.index({ city: 1 });
 ClientSchema.index({ organizationRegDate: 1 });
-ClientSchema.index({ portalToken: 1 }, { unique: true });
 
 export const Client: Model<IClient> =
   (mongoose.models.Client as Model<IClient>) || mongoose.model<IClient>('Client', ClientSchema);
