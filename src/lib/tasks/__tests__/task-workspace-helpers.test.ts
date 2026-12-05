@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatTasksCsv } from '@/lib/utils/task-csv';
 import {
   getDueUrgency,
   parseTaskSort,
@@ -89,5 +90,25 @@ describe('Task workspace helpers', () => {
     expect(parseTaskViewMode('board')).toBe('board');
     expect(parseTaskViewMode('list')).toBe('list');
     expect(parseTaskViewMode('grid')).toBeNull();
+  });
+
+  it('exports tasks to CSV with IST due dates and handover notes in exact order', () => {
+    const csv = formatTasksCsv([
+      {
+        code: 'TSK-201',
+        title: '12A Filing',
+        clientName: 'Jal dhara Trust',
+        serviceName: 'Permanent 12A',
+        ownerName: 'Open Pool',
+        status: 'AVAILABLE',
+        priority: 'HIGH',
+        progressPercent: 0,
+        dueDate: '2026-12-05T19:30:00.000Z', // 2026-12-06 IST
+        latestHandoverNote: 'Dhiraj: Verified PAN',
+      },
+    ]);
+    expect(csv).toContain('Latest Handover Note');
+    expect(csv).toContain('2026-12-06');
+    expect(csv).toContain('Dhiraj: Verified PAN');
   });
 });

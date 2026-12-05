@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -18,8 +18,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { NumericBadge } from '@/components/ui/Badge';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/Toast';
-import { cn, formatRelativeTime, formatUtcDate } from '@/lib/utils';
-import { formatClientsCsv } from '@/lib/utils/client-csv';
+import { cn, formatRelativeTime, formatUtcDate, triggerCsvDownload } from '@/lib/utils';
+import { ClientCsvCredential, formatClientsCsv } from '@/lib/utils/client-csv';
 import {
   AccountStatus,
   CLIENT_TYPES,
@@ -45,6 +45,7 @@ export interface ClientRowDTO {
   phone: string;
   email: string;
   city: string;
+  credentials?: ClientCsvCredential[];
   notes: string;
   status: AccountStatus;
   activeTasks: number;
@@ -71,6 +72,9 @@ export function AdminClientsView({
   const { showToast } = useToast();
 
   const [clients, setClients] = useState<ClientRowDTO[]>(initialClients);
+  useEffect(() => {
+    setClients(initialClients);
+  }, [initialClients]);
   const [search, setSearch] = useState('');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | ClientType>(initialClientType);
   const [typeFilter, setTypeFilter] = useState<'all' | OrgType>('all');
@@ -136,6 +140,7 @@ export function AdminClientsView({
       phone: client.phone,
       email: client.email,
       city: client.city || '',
+      credentials: client.credentials || [],
       notes: client.notes,
       status: client.status,
       activeTasks: 0,
@@ -193,15 +198,7 @@ export function AdminClientsView({
 
   function handleExportCsv() {
     const csv = formatClientsCsv(filtered);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'ngo-workspace-clients.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    triggerCsvDownload(csv, 'ngo-workspace-clients.csv');
     showToast(`Exported ${filtered.length} client record${filtered.length === 1 ? '' : 's'} to CSV.`);
   }
 

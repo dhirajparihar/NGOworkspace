@@ -36,7 +36,14 @@ import {
   parseTaskViewMode,
   sortTasks,
 } from '@/lib/tasks/task-workspace-helpers';
-import { calculateDueDateFromDuration, cn, formatDate, getInitials } from '@/lib/utils';
+import {
+  calculateDueDateFromDuration,
+  cn,
+  formatDate,
+  getInitials,
+  triggerCsvDownload,
+} from '@/lib/utils';
+import { formatTasksCsv } from '@/lib/utils/task-csv';
 import { TaskPriority, TaskStatus } from '@/models/constants';
 
 export interface TaskRowDTO {
@@ -272,6 +279,29 @@ export function TaskWorkspaceView({
     router.push(`/tasks/${taskId}`);
   }
 
+  function handleExportCsv() {
+    const csv = formatTasksCsv(
+      filteredTasks.map((t) => ({
+        code: t.code,
+        title: t.title,
+        clientName: t.clientName,
+        serviceName: t.serviceName,
+        ownerName: t.ownerName || 'Open Pool',
+        status: t.status,
+        priority: t.priority,
+        progressPercent: t.progressPercent,
+        dueDate: t.dueDate,
+        latestHandoverNote: t.latestHandoverNote
+          ? `${t.latestHandoverNote.authorName}: ${t.latestHandoverNote.note}`
+          : '',
+      }))
+    );
+    triggerCsvDownload(csv, 'ngo-workspace-tasks.csv');
+    showToast(
+      `Exported ${filteredTasks.length} task${filteredTasks.length === 1 ? '' : 's'} to CSV.`
+    );
+  }
+
   async function refreshTasks() {
     const res = await fetch('/api/tasks');
     if (res.ok) {
@@ -446,14 +476,16 @@ export function TaskWorkspaceView({
           }
           actions={
             <>
-              <a
-                href="/api/tasks?format=csv"
-                download="ngo-workspace-tasks.csv"
-                className="hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleExportCsv}
+                disabled={filteredTasks.length === 0}
+                className="hidden sm:inline-flex"
               >
-                <Download className="w-4 h-4 text-on-surface-variant" />
+                <Download className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
                 <span>Export CSV</span>
-              </a>
+              </Button>
 
               <Button onClick={() => setCreateOpen(true)}>
                 <Plus className="w-4 h-4" />

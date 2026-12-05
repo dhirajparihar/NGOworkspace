@@ -4,6 +4,12 @@ import { Task } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { createTaskSchema } from '@/lib/validation/task';
 import { createTaskRecord, formatTasksCsv } from '@/lib/services/task-service';
+import {
+  getDueUrgency,
+  getIstTodayKey,
+  parseTaskSort,
+  sortTasks,
+} from '@/lib/tasks/task-workspace-helpers';
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,13 +19,20 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const scope = sp.get('scope') || 'all';
     const format = sp.get('format') || 'json';
+    const ownerFilter = sp.get('owner') || 'all';
+    const serviceFilter = sp.get('service') || 'all';
+    const search = (sp.get('q') || '').trim().toLowerCase();
+    const sortBy = parseTaskSort(sp.get('sort') || undefined);
 
     const query: Record<string, unknown> = { status: { $ne: 'ARCHIVED' } };
 
     if (scope === 'released') query.status = 'RELEASED';
     else if (scope === 'available') query.status = 'AVAILABLE';
     else if (scope === 'mine') query.currentOwnerId = user.id;
-    else if (scope === 'in-progress') query.status = 'IN_PROGRESS';
+    else if (scope === 'pool') {
+      query.currentOwnerId = null;
+      query.status = { $in: ['AVAILABLE', 'RELEASED'] };
+    } else if (scope === 'in-progress') query.status = 'IN_PROGRESS';
     else if (scope === 'awaiting-client') query.status = 'AWAITING_CLIENT';
     else if (scope === 'overdue') {
       query.status = { $nin: ['COMPLETED', 'ARCHIVED'] };
@@ -32,6 +45,9 @@ export async function GET(req: NextRequest) {
       .populate('currentOwnerId', 'name')
       .sort({ dueDate: 1 })
       .lean();
+
+    const nowMs = Date.now();
+    const todayKey = getIstTodayKey(nowMs);
 
     const mapped = tasks.map((t) => ({
       id: String(t._id),
@@ -50,16 +66,46 @@ export async function GET(req: NextRequest) {
       status: t.status,
       priority: t.priority,
       progressPercent: t.progressPercent,
-      dueDate: t.dueDate,
-      lastUpdatedAt: t.lastUpdatedAt,
+      dueDate: t.dueDate.toISOString(),
+      lastUpdatedAt: t.lastUpdatedAt.toISOString(),
       latestHandoverNote: t.latestHandoverNote || null,
     }));
 
+    const filteredMapped = mapped.filter((t) => {
+      if (scope === 'overdue' && getDueUrgency(t.dueDate, t.status, nowMs).tone !== 'overdue') {
+        return false;
+      }
+      if (
+        scope === 'due-today' &&
+        (t.ownerId !== user.id || t.dueDate.slice(0, 10) !== todayKey)
+      ) {
+        return false;
+      }
+      if (ownerFilter === 'pool' && t.ownerId !== null) return false;
+      if (ownerFilter !== 'all' && ownerFilter !== 'pool' && t.ownerId !== ownerFilter) {
+        return false;
+      }
+      if (serviceFilter !== 'all' && t.serviceCategoryId !== serviceFilter) {
+        return false;
+      }
+      if (search) {
+        const hay =
+          `${t.code} ${t.title} ${t.clientName} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const sortedMapped = sortTasks(filteredMapped, sortBy);
+
     if (format === 'csv') {
       const csv = formatTasksCsv(
-        mapped.map((m) => ({
+        sortedMapped.map((m) => ({
           ...m,
           ownerName: m.ownerName || 'Open Pool',
+          latestHandoverNote: m.latestHandoverNote
+            ? `${m.latestHandoverNote.authorName}: ${m.latestHandoverNote.note}`
+            : '',
         }))
       );
       return new NextResponse(csv, {
@@ -71,7 +117,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ items: mapped });
+    return NextResponse.json({ items: sortedMapped });
   } catch (err) {
     return handleApiError(err);
   }

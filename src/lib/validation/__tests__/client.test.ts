@@ -106,7 +106,7 @@ describe('Client validation schema & helpers', () => {
     ]);
   });
 
-  it('exports clients to CSV with formula sanitization and excludes credentials', () => {
+  it('exports clients to CSV with formula sanitization, decrypted portal credentials, and notes', () => {
     const csv = formatClientsCsv([
       {
         name: '=Malwa Trust',
@@ -119,6 +119,11 @@ describe('Client validation schema & helpers', () => {
         contactPerson: '+Aarav',
         phone: '9826000000',
         email: 'lead@malwa.org',
+        credentials: [
+          { portal: 'NGO Darpan', credentialId: 'darpan_99', credentialPassword: 'Secret#99' },
+          { portal: 'Income Tax', credentialId: 'PAN1234', credentialPassword: 'Tax@99' },
+        ],
+        notes: 'Priority onboarding',
         status: 'ACTIVE',
         activeTasks: 0,
         completedTasks: 0,
@@ -127,6 +132,11 @@ describe('Client validation schema & helpers', () => {
     expect(csv).toContain(`"'=Malwa Trust"`);
     expect(csv).toContain(`"'+Aarav"`);
     expect(csv).toContain('Ujjain');
-    expect(csv).not.toContain('Password');
+    expect(csv).toContain('Portal ID');
+    expect(csv).toContain('Portal Password');
+    expect(csv).toContain('darpan_99');
+    expect(csv).toContain('Secret#99');
+    expect(csv).toContain('Income Tax: ID=PAN1234 | Pass=Tax@99');
+    expect(csv).toContain('Priority onboarding');
   });
 });

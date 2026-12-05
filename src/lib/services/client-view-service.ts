@@ -50,6 +50,7 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
       phone: c.phone,
       email: c.email,
       city: c.city || '',
+      credentials: decryptClientCredentials(c),
       notes: c.notes,
       status: c.status,
       activeTasks: s.activeTasks,
