@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model, Types } from 'mongoose';
+import { Schema, Document, Model, Types } from 'mongoose';
+import { compileModel } from '@/lib/db';
 
 export interface IDocumentFile extends Document {
   taskId?: Types.ObjectId | null;
@@ -27,6 +28,7 @@ const DocumentFileSchema = new Schema<IDocumentFile>(
 DocumentFileSchema.index({ taskId: 1, createdAt: -1 });
 DocumentFileSchema.index({ clientId: 1, createdAt: -1 });
 
-export const DocumentFile: Model<IDocumentFile> =
-  (mongoose.models.DocumentFile as Model<IDocumentFile>) ||
-  mongoose.model<IDocumentFile>('DocumentFile', DocumentFileSchema);
+export const DocumentFile: Model<IDocumentFile> = compileModel(
+  'DocumentFile',
+  DocumentFileSchema
+);

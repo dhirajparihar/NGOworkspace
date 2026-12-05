@@ -8,6 +8,8 @@ import {
   ServicesWorkspaceView,
 } from '@/components/services/ServicesWorkspaceView';
 
+export const dynamic = 'force-dynamic';
+
 export default async function ServicesPage() {
   const { user } = await requirePageAuth();
   await connectDB();

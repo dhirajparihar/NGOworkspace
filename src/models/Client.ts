@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import { Schema, Document, Model } from 'mongoose';
+import { compileModel } from '@/lib/db';
 import {
   ACCOUNT_STATUSES,
   AccountStatus,
@@ -72,5 +73,4 @@ ClientSchema.index({ clientType: 1, status: 1 });
 ClientSchema.index({ city: 1 });
 ClientSchema.index({ organizationRegDate: 1 });
 
-export const Client: Model<IClient> =
-  (mongoose.models.Client as Model<IClient>) || mongoose.model<IClient>('Client', ClientSchema);
+export const Client: Model<IClient> = compileModel('Client', ClientSchema);

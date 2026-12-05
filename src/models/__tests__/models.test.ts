@@ -11,6 +11,7 @@ import {
   User,
 } from '@/models';
 import { hashPassword } from '@/lib/auth/password';
+import { compileModel } from '@/lib/db';
 
 let replset: MongoMemoryReplSet;
 
@@ -119,5 +120,65 @@ describe('MongoDB Mongoose models & atomic pool pickup', () => {
 
     const activities = await TaskActivity.find({ taskId: task._id });
     expect(activities).toHaveLength(1);
+  });
+
+  it('persists ServiceCategory INR price, durationDays, requiredDocuments, and checklist permanently', async () => {
+    const created = await ServiceCategory.create({
+      name: '12A & 80G Package',
+      price: 18500,
+      durationDays: 21,
+      requiredDocuments: ['Trust Deed', 'PAN Card'],
+      defaultChecklistSteps: ['Verify Trust Deed', 'Upload Form 10A'],
+      sortOrder: 99,
+      isActive: true,
+    });
+
+    const fetched = await ServiceCategory.findById(created._id).lean();
+    expect(fetched?.price).toBe(18500);
+    expect(fetched?.durationDays).toBe(21);
+    expect(fetched?.requiredDocuments).toEqual(['Trust Deed', 'PAN Card']);
+    expect(fetched?.defaultChecklistSteps).toEqual(['Verify Trust Deed', 'Upload Form 10A']);
+
+    created.price = null;
+    created.durationDays = 30;
+    created.requiredDocuments = ['Trust Deed', 'PAN Card', 'Audit Report'];
+    await created.save();
+
+    const updated = await ServiceCategory.findById(created._id).lean();
+    expect(updated?.price).toBeNull();
+    expect(updated?.durationDays).toBe(30);
+    expect(updated?.requiredDocuments).toEqual(['Trust Deed', 'PAN Card', 'Audit Report']);
+  });
+
+  it('recompiles stale cached Mongoose models when schema adds new paths', async () => {
+    const oldSchema = new mongoose.Schema({ name: String }, { collection: 'hmr_test_items' });
+    compileModel('HmrTestItem', oldSchema);
+
+    const updatedSchema = new mongoose.Schema(
+      {
+        name: String,
+        price: { type: Number, default: null },
+        durationDays: { type: Number, default: null },
+        requiredDocuments: { type: [String], default: [] },
+      },
+      { collection: 'hmr_test_items' }
+    );
+    const Recompiled = compileModel('HmrTestItem', updatedSchema);
+
+    const saved = await Recompiled.create({
+      name: 'Updated Service',
+      price: 5000,
+      durationDays: 14,
+      requiredDocuments: ['PAN Card'],
+    });
+    const reloaded = await Recompiled.findById(saved._id).lean<{
+      name?: string;
+      price?: number | null;
+      durationDays?: number | null;
+      requiredDocuments?: string[];
+    }>();
+    expect(reloaded?.price).toBe(5000);
+    expect(reloaded?.durationDays).toBe(14);
+    expect(reloaded?.requiredDocuments).toEqual(['PAN Card']);
   });
 });

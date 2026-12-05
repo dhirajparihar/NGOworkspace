@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -190,6 +190,9 @@ export function ServicesWorkspaceView({
   const { showToast } = useToast();
 
   const [services, setServices] = useState<ServiceItemDTO[]>(initialServices);
+  useEffect(() => {
+    setServices(initialServices);
+  }, [initialServices]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [sortBy, setSortBy] = useState<'order' | 'name' | 'price' | 'duration' | 'tasks'>('order');

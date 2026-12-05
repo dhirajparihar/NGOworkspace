@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import { Schema, Document, Model } from 'mongoose';
+import { compileModel } from '@/lib/db';
 
 export interface IServiceCategory extends Document {
   name: string;
@@ -27,6 +28,7 @@ const ServiceCategorySchema = new Schema<IServiceCategory>(
 
 ServiceCategorySchema.index({ isActive: 1, sortOrder: 1 });
 
-export const ServiceCategory: Model<IServiceCategory> =
-  (mongoose.models.ServiceCategory as Model<IServiceCategory>) ||
-  mongoose.model<IServiceCategory>('ServiceCategory', ServiceCategorySchema);
+export const ServiceCategory: Model<IServiceCategory> = compileModel(
+  'ServiceCategory',
+  ServiceCategorySchema
+);

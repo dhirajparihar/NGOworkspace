@@ -1,4 +1,19 @@
-import mongoose, { ClientSession } from 'mongoose';
+import mongoose, { ClientSession, Model, Schema } from 'mongoose';
+
+/**
+ * Compiles (or recompiles during Next.js HMR) a Mongoose model so schema additions
+ * are never silently stripped by a stale cached model from an earlier dev reload.
+ */
+export function compileModel<T>(name: string, schema: Schema<T>): Model<T> {
+  const existing = mongoose.models[name] as Model<T> | undefined;
+  if (existing) {
+    const missingPath = Object.keys(schema.paths).some((path) => !existing.schema.path(path));
+    if (missingPath) {
+      mongoose.deleteModel(name);
+    }
+  }
+  return (mongoose.models[name] as Model<T>) || mongoose.model<T>(name, schema);
+}
 
 interface MongooseCache {
   conn: typeof mongoose | null;
