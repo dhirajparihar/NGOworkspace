@@ -44,6 +44,9 @@ export async function getTasksWorkspaceData(): Promise<{
     title: t.title,
     clientId: String((t.clientId as unknown as { _id?: unknown })?._id || t.clientId),
     clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
+    serviceCategoryId: String(
+      (t.serviceCategoryId as unknown as { _id?: unknown })?._id || t.serviceCategoryId
+    ),
     serviceName: (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
     ownerId: t.currentOwnerId
       ? String((t.currentOwnerId as unknown as { _id?: unknown })?._id || t.currentOwnerId)

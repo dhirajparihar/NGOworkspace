@@ -1,10 +1,19 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ArrowLeftRight,
+  Building2,
   Download,
+  ExternalLink,
+  Hand,
+  Kanban,
+  List,
+  LogOut,
+  MoreHorizontal,
   Plus,
   Search,
 } from 'lucide-react';
@@ -14,8 +23,16 @@ import { Input } from '@/components/ui/FormControls';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
-import { TaskInspectionDrawer, DrawerActivityDTO } from './TaskInspectionDrawer';
 import { QuickServiceOption, TaskQuickModals } from './TaskQuickModals';
+import { TaskBoardView } from './TaskBoardView';
+import {
+  DUE_URGENCY_BADGE_CLASSES,
+  TaskSortOption,
+  TaskViewMode,
+  getDueUrgency,
+  getIstTodayKey,
+  sortTasks,
+} from '@/lib/tasks/task-workspace-helpers';
 import { calculateDueDateFromDuration, cn, formatDate, getInitials } from '@/lib/utils';
 import { TaskPriority, TaskStatus } from '@/models/constants';
 
@@ -25,6 +42,7 @@ export interface TaskRowDTO {
   title: string;
   clientId: string;
   clientName: string;
+  serviceCategoryId?: string;
   serviceName: string;
   ownerId: string | null;
   ownerName: string | null;
@@ -63,15 +81,17 @@ export function TaskWorkspaceView({
   const { showToast } = useToast();
 
   const [tasks, setTasks] = useState<TaskRowDTO[]>(initialTasks);
+  useEffect(() => {
+    setTasks(initialTasks);
+  }, [initialTasks]);
+
   const [scope, setScope] = useState<string>(initialScope || 'all');
   const [search, setSearch] = useState('');
+  const [ownerFilter, setOwnerFilter] = useState<string>('all');
+  const [serviceFilter, setServiceFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<TaskSortOption>('due_asc');
+  const [viewMode, setViewMode] = useState<TaskViewMode>('list');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(initialTasks[0]?.id || null);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-
-  // Drawer inline states
-  const [drawerActivities, setDrawerActivities] = useState<DrawerActivityDTO[]>([]);
-  const [remarkInput, setRemarkInput] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Release modal
@@ -79,7 +99,7 @@ export function TaskWorkspaceView({
   const [handoverNote, setHandoverNote] = useState('');
   const [handoverErr, setHandoverErr] = useState('');
 
-  // Quick Create Modal (available in both modes for fast internal speed)
+  // Quick Create Modal
   const [clientOptions, setClientOptions] = useState(clients);
   const [addClientOpen, setAddClientOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -111,31 +131,7 @@ export function TaskWorkspaceView({
   }
 
   const nowMs = Date.now();
-  const todayKey = useMemo(() => {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }, []);
-
-  useEffect(() => {
-    if (!initialTasks[0]?.id) return;
-    let active = true;
-    fetch(`/api/tasks/${initialTasks[0].id}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.activities) {
-          setDrawerActivities(data.activities);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-    // Run once for the initially selected desktop drawer item
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const todayKey = useMemo(() => getIstTodayKey(nowMs), [nowMs]);
 
   const counts = useMemo(() => {
     const mine = tasks.filter((t) => t.ownerId === currentUser.id).length;
@@ -147,14 +143,14 @@ export function TaskWorkspaceView({
     const inProgress = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
     const awaitingClient = tasks.filter((t) => t.status === 'AWAITING_CLIENT').length;
     const overdue = tasks.filter(
-      (t) => t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < nowMs
+      (t) => getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue'
     ).length;
     return { all: tasks.length, mine, pool, released, available, inProgress, awaitingClient, overdue };
   }, [tasks, currentUser.id, nowMs]);
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tasks.filter((t) => {
+    const list = tasks.filter((t) => {
       if (scope === 'mine' && t.ownerId !== currentUser.id) return false;
       if (scope === 'pool' && (t.ownerId || !['AVAILABLE', 'RELEASED'].includes(t.status))) {
         return false;
@@ -165,7 +161,7 @@ export function TaskWorkspaceView({
       if (scope === 'awaiting-client' && t.status !== 'AWAITING_CLIENT') return false;
       if (
         scope === 'overdue' &&
-        (t.status === 'COMPLETED' || new Date(t.dueDate).getTime() >= nowMs)
+        getDueUrgency(t.dueDate, t.status, nowMs).tone !== 'overdue'
       ) {
         return false;
       }
@@ -175,26 +171,50 @@ export function TaskWorkspaceView({
       ) {
         return false;
       }
+      if (ownerFilter === 'pool' && t.ownerId !== null) return false;
+      if (ownerFilter !== 'all' && ownerFilter !== 'pool' && t.ownerId !== ownerFilter) {
+        return false;
+      }
+      if (serviceFilter !== 'all') {
+        const selectedSvc = services.find((s) => s.id === serviceFilter);
+        const matchesId = t.serviceCategoryId === serviceFilter;
+        const matchesName = selectedSvc ? t.serviceName === selectedSvc.name : false;
+        if (!matchesId && !matchesName) return false;
+      }
       if (q) {
-        const hay = `${t.code} ${t.title} ${t.clientName} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
+        const hay =
+          `${t.code} ${t.title} ${t.clientName} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [tasks, scope, search, currentUser.id, nowMs, todayKey]);
 
-  const activeTask = useMemo(
-    () => tasks.find((t) => t.id === activeTaskId) || null,
-    [tasks, activeTaskId]
-  );
+    return sortTasks(list, sortBy);
+  }, [
+    tasks,
+    scope,
+    search,
+    ownerFilter,
+    serviceFilter,
+    services,
+    sortBy,
+    currentUser.id,
+    nowMs,
+    todayKey,
+  ]);
 
-  async function selectTask(taskId: string) {
-    setActiveTaskId(taskId);
-    const res = await fetch(`/api/tasks/${taskId}`);
-    if (res.ok) {
-      const data = await res.json();
-      setDrawerActivities(data.activities || []);
-    }
+  const hasActiveFilters =
+    scope !== 'all' || search.trim() !== '' || ownerFilter !== 'all' || serviceFilter !== 'all';
+
+  function clearAllFilters() {
+    setScope('all');
+    setSearch('');
+    setOwnerFilter('all');
+    setServiceFilter('all');
+  }
+
+  function openFullTask(taskId: string) {
+    router.push(`/tasks/${taskId}`);
   }
 
   async function refreshTasks() {
@@ -217,7 +237,6 @@ export function TaskWorkspaceView({
       }
       showToast(`Picked up ${data.task.code}`);
       await refreshTasks();
-      await selectTask(taskId);
     } finally {
       setBusy(false);
     }
@@ -243,12 +262,10 @@ export function TaskWorkspaceView({
         showToast(data.error?.message || 'Unable to release task.', 'error');
         return;
       }
-      const releasedId = releaseTaskId;
       setReleaseTaskId(null);
       setHandoverNote('');
       showToast('Task released to Open Pool with handover note.');
       await refreshTasks();
-      await selectTask(releasedId);
     } finally {
       setBusy(false);
     }
@@ -273,51 +290,6 @@ export function TaskWorkspaceView({
           : 'Status updated.'
       );
       await refreshTasks();
-      await selectTask(taskId);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleInlineReassign(taskId: string, ownerId: string) {
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/tasks/${taskId}/reassign`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ownerId: ownerId || null, note: '' }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to reassign task.', 'error');
-        return;
-      }
-      showToast('Task ownership updated.');
-      await refreshTasks();
-      await selectTask(taskId);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleAddRemark(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeTask || !remarkInput.trim()) return;
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/tasks/${activeTask.id}/remarks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note: remarkInput.trim() }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(data.error?.message || 'Unable to post remark.', 'error');
-        return;
-      }
-      setRemarkInput('');
-      showToast('Remark posted.');
-      await selectTask(activeTask.id);
     } finally {
       setBusy(false);
     }
@@ -388,7 +360,6 @@ export function TaskWorkspaceView({
       }));
       showToast(`Created ${data.task.code}`);
       await refreshTasks();
-      await selectTask(data.task.id);
     } finally {
       setBusy(false);
     }
@@ -402,137 +373,236 @@ export function TaskWorkspaceView({
     { key: 'in-progress', label: `In Progress (${counts.inProgress})` },
     { key: 'awaiting-client', label: `Awaiting Client (${counts.awaitingClient})` },
     { key: 'overdue', label: `Overdue (${counts.overdue})`, dot: 'bg-error' },
-    ...(scope === 'pool' ? [{ key: 'pool', label: `Open Pool (${counts.pool})`, dot: 'bg-warning' }] : []),
+    ...(scope === 'pool'
+      ? [{ key: 'pool', label: `Open Pool (${counts.pool})`, dot: 'bg-warning' }]
+      : []),
     ...(scope === 'due-today' ? [{ key: 'due-today', label: 'Due Today', dot: 'bg-error' }] : []),
   ];
 
   return (
     <>
-      <PageHeader
-        title="Tasks"
-        subtitle={<span className="tabular-nums">{counts.all} active deliverables</span>}
-        actions={
-          <>
-            <a
-              href="/api/tasks?format=csv"
-              download="ngo-workspace-tasks.csv"
-              className="hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
-            >
-              <Download className="w-4 h-4 text-on-surface-variant" />
-              <span>Export CSV</span>
-            </a>
+      <div className="flex flex-col lg:shrink-0 lg:h-screen lg:max-h-screen lg:overflow-hidden">
+        <PageHeader
+          title="Tasks"
+          subtitle={
+            <span className="tabular-nums">
+              {filteredTasks.length} of {counts.all} deliverable{counts.all === 1 ? '' : 's'}
+            </span>
+          }
+          actions={
+            <>
+              <a
+                href="/api/tasks?format=csv"
+                download="ngo-workspace-tasks.csv"
+                className="hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
+              >
+                <Download className="w-4 h-4 text-on-surface-variant" />
+                <span>Export CSV</span>
+              </a>
 
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="w-4 h-4" />
-              <span>Create Task</span>
-            </Button>
-          </>
-        }
-      />
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>Create Task</span>
+              </Button>
+            </>
+          }
+        />
 
-      {/* Filter Toolbar */}
-      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
-        <div className="flex items-center gap-gutter-xs overflow-x-auto max-w-full" role="tablist">
-          {tabs.map((tab) => (
+        {/* Scope Tabs + List/Board Toggle */}
+        <div className="px-gutter-lg lg:px-gutter-xl py-2 border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
+          <div className="flex items-center gap-gutter-xs overflow-x-auto max-w-full" role="tablist">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={scope === tab.key}
+                onClick={() => setScope(tab.key)}
+                className={cn(
+                  'shrink-0 whitespace-nowrap px-gutter-sm py-1 rounded font-label text-label-md inline-flex items-center gap-gutter-xs transition-colors',
+                  scope === tab.key
+                    ? 'bg-surface text-on-surface border border-outline-variant'
+                    : 'text-on-surface-variant hover:bg-surface-container'
+                )}
+              >
+                {tab.dot && <span className={cn('w-1.5 h-1.5 rounded-full', tab.dot)} />}
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="inline-flex rounded border border-outline-variant bg-surface p-0.5 shrink-0"
+            role="group"
+            aria-label="Tasks view mode"
+          >
             <button
-              key={tab.key}
               type="button"
-              role="tab"
-              aria-selected={scope === tab.key}
-              onClick={() => setScope(tab.key)}
+              aria-pressed={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
               className={cn(
-                'shrink-0 whitespace-nowrap px-gutter-sm py-1 rounded font-label text-label-md inline-flex items-center gap-gutter-xs transition-colors',
-                scope === tab.key
-                  ? 'bg-surface text-on-surface border border-outline-variant'
-                  : 'text-on-surface-variant hover:bg-surface-container'
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-label text-label-md transition-colors',
+                viewMode === 'list'
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:text-on-surface'
               )}
             >
-              {tab.dot && <span className={cn('w-1.5 h-1.5 rounded-full', tab.dot)} />}
-              <span>{tab.label}</span>
+              <List className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>List</span>
             </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <Input
-            type="search"
-            controlSize="sm"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search client, task, or owner..."
-            className="pl-8 pr-gutter-sm text-body-md"
-          />
-        </div>
-      </div>
-
-      {/* Bulk Actions Bar */}
-      {selectedIds.length > 0 && (
-        <div className="px-gutter-lg lg:px-gutter-xl py-gutter-xs border-b border-outline-variant bg-primary-container/35 flex flex-wrap items-center justify-between gap-gutter-sm">
-          <div className="flex items-center gap-gutter-sm">
-            <span className="font-label text-label-md text-primary tabular-nums">
-              {selectedIds.length} selected
-            </span>
             <button
               type="button"
-              onClick={() => setSelectedIds([])}
-              className="font-label text-label-sm text-on-surface-variant hover:text-on-surface underline"
+              aria-pressed={viewMode === 'board'}
+              onClick={() => setViewMode('board')}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-sm font-label text-label-md transition-colors',
+                viewMode === 'board'
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              )}
             >
-              Clear
+              <Kanban className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Board</span>
             </button>
           </div>
+        </div>
+
+        {/* Search, Owner, Service & Sort Toolbar */}
+        <div className="px-gutter-lg lg:px-gutter-xl py-2 border-b border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
+          <div className="relative w-full sm:w-72 lg:w-80">
+            <Search className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              type="search"
+              controlSize="sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search code, task, client, service, owner..."
+              aria-label="Search tasks"
+              className="pl-8 pr-gutter-sm text-body-md"
+            />
+          </div>
+
           <div className="flex flex-wrap items-center gap-gutter-sm">
             <select
-              value=""
-              disabled={busy}
-              onChange={(e) => {
-                if (e.target.value) handleBulkAction('REASSIGN', { ownerId: e.target.value });
-              }}
-              className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
+              aria-label="Filter by owner"
+              value={ownerFilter}
+              onChange={(e) => setOwnerFilter(e.target.value)}
+              className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
             >
-              <option value="" disabled>
-                Reassign owner...
-              </option>
-              {teammates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value="all">All Owners</option>
+              <option value="pool">Open Pool (Unassigned)</option>
+              {teammates.map((tm) => (
+                <option key={tm.id} value={tm.id}>
+                  {tm.id === currentUser.id ? `${tm.name} (Me)` : tm.name}
                 </option>
               ))}
             </select>
 
             <select
-              value=""
-              disabled={busy}
-              onChange={(e) => {
-                if (e.target.value)
-                  handleBulkAction('UPDATE_STATUS', { status: e.target.value as TaskStatus });
-              }}
-              className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
+              aria-label="Filter by service"
+              value={serviceFilter}
+              onChange={(e) => setServiceFilter(e.target.value)}
+              className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
             >
-              <option value="" disabled>
-                Update status...
-              </option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="AWAITING_CLIENT">Awaiting Client</option>
-              <option value="COMPLETED">Completed</option>
+              <option value="all">All Services</option>
+              {services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
             </select>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={busy}
-              onClick={() => handleBulkAction('RELEASE_TO_POOL', {})}
+            <select
+              aria-label="Sort tasks"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as TaskSortOption)}
+              className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
             >
-              <ArrowLeftRight className="w-3.5 h-3.5" />
-              <span>Release to Pool</span>
-            </Button>
+              <option value="due_asc">Sort: Due Date (Earliest)</option>
+              <option value="priority_desc">Sort: Priority (High → Low)</option>
+              <option value="updated_desc">Sort: Recently Updated</option>
+              <option value="progress_asc">Sort: Progress (Least First)</option>
+            </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="font-label text-label-md text-primary hover:underline px-1"
+              >
+                Clear
+              </button>
+            )}
           </div>
         </div>
-      )}
 
-      {/* Split View: Table + Right Inspection Drawer */}
-      <main className="flex-1 min-w-0 flex relative lg:h-[calc(100vh-110px)]">
-        <div className="flex-1 min-w-0 overflow-auto bg-surface">
+        {/* Bulk Actions Bar */}
+        {selectedIds.length > 0 && viewMode === 'list' && (
+          <div className="px-gutter-lg lg:px-gutter-xl py-gutter-xs border-b border-outline-variant bg-primary-container/35 flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
+            <div className="flex items-center gap-gutter-sm">
+              <span className="font-label text-label-md text-primary tabular-nums">
+                {selectedIds.length} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="font-label text-label-sm text-on-surface-variant hover:text-on-surface underline"
+              >
+                Clear
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              <select
+                value=""
+                disabled={busy}
+                onChange={(e) => {
+                  if (e.target.value) handleBulkAction('REASSIGN', { ownerId: e.target.value });
+                }}
+                className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
+              >
+                <option value="" disabled>
+                  Reassign owner...
+                </option>
+                {teammates.map((tm) => (
+                  <option key={tm.id} value={tm.id}>
+                    {tm.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value=""
+                disabled={busy}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    handleBulkAction('UPDATE_STATUS', { status: e.target.value as TaskStatus });
+                  }
+                }}
+                className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md"
+              >
+                <option value="" disabled>
+                  Update status...
+                </option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="AWAITING_CLIENT">Awaiting Client</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => handleBulkAction('RELEASE_TO_POOL', {})}
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" />
+                <span>Release to Pool</span>
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Full-Width Scrollable List or Kanban Board */}
+        <main className="flex-1 min-h-0 min-w-0 overflow-auto bg-surface">
           {filteredTasks.length === 0 ? (
             <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
               <p className="font-headline text-headline-sm text-on-surface">
@@ -542,13 +612,7 @@ export function TaskWorkspaceView({
                 Clear filters or create a new deliverable to get started.
               </p>
               <div className="flex justify-center gap-gutter-sm">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setScope('all');
-                    setSearch('');
-                  }}
-                >
+                <Button variant="secondary" onClick={clearAllFilters}>
                   Clear filters
                 </Button>
                 {clients.length > 0 && (
@@ -559,11 +623,21 @@ export function TaskWorkspaceView({
                 )}
               </div>
             </div>
+          ) : viewMode === 'board' ? (
+            <TaskBoardView
+              tasks={filteredTasks}
+              mode={mode}
+              currentUserId={currentUser.id}
+              busy={busy}
+              nowMs={nowMs}
+              onOpenTask={openFullTask}
+              onPickUp={handlePickUp}
+            />
           ) : (
             <table className="w-full border-collapse text-left">
               <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
                 <tr>
-                  <th className="w-10 pl-gutter-md pr-gutter-xs py-gutter-sm">
+                  <th className="w-10 pl-gutter-md pr-gutter-xs py-2.5">
                     <input
                       type="checkbox"
                       aria-label="Select all visible tasks"
@@ -577,17 +651,20 @@ export function TaskWorkspaceView({
                       className="w-4 h-4 rounded border-outline-variant text-primary"
                     />
                   </th>
-                  <th className="min-w-[220px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
+                  <th className="min-w-[240px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
                     Task
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell">
                     Client
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell">
-                    Service Type
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden lg:table-cell">
+                    Service
                   </th>
                   <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
-                    Current Owner
+                    Owner
+                  </th>
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell">
+                    Progress
                   </th>
                   <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
                     Status
@@ -598,24 +675,26 @@ export function TaskWorkspaceView({
                   <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
                     Due Date
                   </th>
+                  <th className="px-gutter-sm py-2.5 text-right w-10">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
                 {filteredTasks.map((t) => {
-                  const selected = t.id === activeTaskId;
-                  const overdue =
-                    t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < nowMs;
+                  const urgency = getDueUrgency(t.dueDate, t.status, nowMs);
+                  const isUnassignedPool =
+                    !t.ownerId && (t.status === 'AVAILABLE' || t.status === 'RELEASED');
+                  const clientHref =
+                    mode === 'admin'
+                      ? `/admin/clients/${t.clientId}`
+                      : `/workspace/clients/${t.clientId}`;
+
                   return (
                     <tr
                       key={t.id}
-                      onClick={() => {
-                        setMobileDrawerOpen(true);
-                        selectTask(t.id);
-                      }}
-                      className={cn(
-                        'cursor-pointer transition-colors duration-state-change',
-                        selected ? 'bg-primary-container/35' : 'hover:bg-surface-container-low'
-                      )}
+                      onClick={() => openFullTask(t.id)}
+                      className="cursor-pointer transition-colors duration-state-change hover:bg-surface-container-low"
                     >
                       <td
                         className="pl-gutter-md pr-gutter-xs py-2.5"
@@ -634,44 +713,204 @@ export function TaskWorkspaceView({
                           className="w-4 h-4 rounded border-outline-variant text-primary"
                         />
                       </td>
-                      <td className="px-gutter-md py-2.5">
-                        <div className="flex items-center gap-gutter-sm">
-                          <span className="font-mono text-mono-sm text-outline shrink-0">
-                            {t.code}
-                          </span>
-                          <span className="font-label text-label-lg text-on-surface truncate">
-                            {t.title}
-                          </span>
+                      <td className="px-gutter-md py-2.5 max-w-[340px]">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-gutter-sm min-w-0">
+                            <span className="font-mono text-mono-sm text-outline shrink-0">
+                              {t.code}
+                            </span>
+                            <span className="font-label text-label-lg text-on-surface truncate">
+                              {t.title}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 font-body text-body-sm text-outline">
+                            <span className="md:hidden truncate">
+                              {t.clientName} · {t.serviceName}
+                            </span>
+                            <span className="hidden md:inline lg:hidden truncate">
+                              {t.serviceName}
+                            </span>
+                            {t.latestHandoverNote && (
+                              <span
+                                title={`Handover note from ${t.latestHandoverNote.authorName}: ${t.latestHandoverNote.note}`}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-warning-container/60 text-on-warning-container font-label text-label-sm"
+                              >
+                                Handover: {t.latestHandoverNote.authorName}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell font-body text-body-md text-on-surface-variant">
-                        {t.clientName}
+                      <td
+                        className="px-gutter-md py-2.5 whitespace-nowrap hidden md:table-cell font-body text-body-md"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Link
+                          href={clientHref}
+                          className="text-on-surface-variant hover:text-primary hover:underline"
+                        >
+                          {t.clientName}
+                        </Link>
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden md:table-cell font-body text-body-md text-on-surface-variant">
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden lg:table-cell font-body text-body-md text-on-surface-variant">
                         {t.serviceName}
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell">
+                      <td
+                        className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {t.ownerName ? (
                           <div className="flex items-center gap-gutter-xs">
-                            <span className="w-5 h-5 rounded-full bg-primary-container text-on-primary-container inline-flex items-center justify-center font-label text-label-sm">
+                            <span className="w-5 h-5 rounded-full bg-primary-container text-on-primary-container inline-flex items-center justify-center font-label text-label-sm shrink-0">
                               {getInitials(t.ownerName)}
                             </span>
                             <span className="font-body text-body-md text-on-surface">
                               {t.ownerId === currentUser.id ? `${t.ownerName} (You)` : t.ownerName}
                             </span>
                           </div>
+                        ) : isUnassignedPool ? (
+                          <div className="flex items-center gap-2">
+                            <span className="font-label text-label-md text-warning">Open Pool</span>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handlePickUp(t.id)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors disabled:opacity-50"
+                            >
+                              <Hand className="w-3 h-3" aria-hidden="true" />
+                              <span>Pick Up</span>
+                            </button>
+                          </div>
                         ) : (
                           <span className="font-label text-label-md text-warning">Open Pool</span>
                         )}
                       </td>
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell">
+                        <div className="flex items-center gap-2">
+                          <div className="w-16 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                            <div
+                              className={cn(
+                                'h-full rounded-full transition-all',
+                                t.progressPercent >= 100 ? 'bg-success' : 'bg-primary'
+                              )}
+                              style={{ width: `${Math.min(100, Math.max(0, t.progressPercent))}%` }}
+                            />
+                          </div>
+                          <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                            {t.progressPercent}%
+                          </span>
+                        </div>
+                      </td>
                       <td className="px-gutter-md py-2.5 whitespace-nowrap">
-                        <StatusBadge status={t.status} isOverdue={overdue} />
+                        <StatusBadge
+                          status={t.status}
+                          isOverdue={urgency.tone === 'overdue'}
+                        />
                       </td>
                       <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell">
                         <PriorityIndicator priority={t.priority} />
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap tabular-nums hidden sm:table-cell font-body text-body-md text-on-surface">
-                        {formatDate(t.dueDate)}
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap tabular-nums hidden sm:table-cell">
+                        <div className="flex items-center gap-2">
+                          <span className="font-body text-body-md text-on-surface">
+                            {formatDate(t.dueDate)}
+                          </span>
+                          <span
+                            className={cn(
+                              'px-1.5 py-0.5 rounded font-label text-label-sm',
+                              DUE_URGENCY_BADGE_CLASSES[urgency.tone]
+                            )}
+                          >
+                            {urgency.label}
+                          </span>
+                        </div>
+                      </td>
+                      <td
+                        className="px-gutter-sm py-2.5 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <DropdownMenu.Root>
+                          <DropdownMenu.Trigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`Actions for ${t.code}`}
+                              className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container"
+                            >
+                              <MoreHorizontal className="w-4 h-4" />
+                            </button>
+                          </DropdownMenu.Trigger>
+                          <DropdownMenu.Portal>
+                            <DropdownMenu.Content
+                              align="end"
+                              className="z-50 w-52 rounded-md bg-surface border border-outline-variant shadow-overlay py-1"
+                            >
+                              <DropdownMenu.Item asChild>
+                                <Link
+                                  href={`/tasks/${t.id}`}
+                                  className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-primary hover:bg-surface-container-low outline-none"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Open Full Task</span>
+                                </Link>
+                              </DropdownMenu.Item>
+                              {isUnassignedPool && (
+                                <DropdownMenu.Item
+                                  onSelect={() => handlePickUp(t.id)}
+                                  className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                                >
+                                  <Hand className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Pick Up Task</span>
+                                </DropdownMenu.Item>
+                              )}
+                              {t.status !== 'COMPLETED' && (
+                                <>
+                                  <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                                  {t.status !== 'IN_PROGRESS' && (
+                                    <DropdownMenu.Item
+                                      onSelect={() => handleInlineStatus(t.id, 'IN_PROGRESS')}
+                                      className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                                    >
+                                      Mark In Progress
+                                    </DropdownMenu.Item>
+                                  )}
+                                  {t.status !== 'AWAITING_CLIENT' && (
+                                    <DropdownMenu.Item
+                                      onSelect={() => handleInlineStatus(t.id, 'AWAITING_CLIENT')}
+                                      className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                                    >
+                                      Mark Awaiting Client
+                                    </DropdownMenu.Item>
+                                  )}
+                                  <DropdownMenu.Item
+                                    onSelect={() => handleInlineStatus(t.id, 'COMPLETED')}
+                                    className="px-gutter-md py-1.5 font-body text-body-md text-success hover:bg-success-container/30 cursor-pointer outline-none"
+                                  >
+                                    Mark Completed
+                                  </DropdownMenu.Item>
+                                  {t.ownerId && (
+                                    <DropdownMenu.Item
+                                      onSelect={() => setReleaseTaskId(t.id)}
+                                      className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-warning hover:bg-warning-container/30 cursor-pointer outline-none"
+                                    >
+                                      <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span>Release with Handover</span>
+                                    </DropdownMenu.Item>
+                                  )}
+                                </>
+                              )}
+                              <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                              <DropdownMenu.Item asChild>
+                                <Link
+                                  href={clientHref}
+                                  className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low outline-none"
+                                >
+                                  <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>View Client Profile</span>
+                                </Link>
+                              </DropdownMenu.Item>
+                            </DropdownMenu.Content>
+                          </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
                       </td>
                     </tr>
                   );
@@ -679,31 +918,8 @@ export function TaskWorkspaceView({
               </tbody>
             </table>
           )}
-        </div>
-
-        <TaskInspectionDrawer
-          mode={mode}
-          task={activeTask}
-          activities={drawerActivities}
-          teammates={teammates}
-          currentUserId={currentUser.id}
-          mobileOpen={mobileDrawerOpen}
-          busy={busy}
-          nowMs={nowMs}
-          remarkInput={remarkInput}
-          onRemarkChange={setRemarkInput}
-          onAddRemark={handleAddRemark}
-          onPickUp={handlePickUp}
-          onStatusChange={handleInlineStatus}
-          onReassign={handleInlineReassign}
-          onOpenRelease={setReleaseTaskId}
-          onCloseMobile={() => setMobileDrawerOpen(false)}
-          onCloseAll={() => {
-            setMobileDrawerOpen(false);
-            setActiveTaskId(null);
-          }}
-        />
-      </main>
+        </main>
+      </div>
 
       <TaskQuickModals
         releaseOpen={Boolean(releaseTaskId)}
