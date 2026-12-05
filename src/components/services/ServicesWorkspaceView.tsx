@@ -404,7 +404,8 @@ export function ServicesWorkspaceView({
 
   return (
     <>
-      <PageHeader
+      <div className="flex flex-col flex-1 min-h-0 lg:h-screen lg:overflow-hidden">
+        <PageHeader
         title="Services"
         badge={<NumericBadge count={filtered.length} />}
         subtitle={
@@ -468,8 +469,8 @@ export function ServicesWorkspaceView({
       </div>
 
       {/* Split View: Directory Table + Right Inspection Panel */}
-      <main className="flex-1 min-w-0 flex relative lg:h-[calc(100vh-110px)]">
-        <div className="flex-1 min-w-0 overflow-auto bg-surface">
+      <main className="flex-1 min-h-0 min-w-0 flex lg:overflow-hidden relative">
+        <div className="flex-1 min-w-0 min-h-0 overflow-auto bg-surface">
           {filtered.length === 0 ? (
             <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
               <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
@@ -506,19 +507,19 @@ export function ServicesWorkspaceView({
             <table className="w-full border-collapse text-left">
               <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
                 <tr>
-                  <th className="min-w-[210px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
+                  <th className="min-w-[150px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
                     Service Name
                   </th>
                   <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
                     Price (INR)
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden sm:table-cell">
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
                     Duration
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell text-right">
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden 2xl:table-cell text-right">
                     Req. Docs
                   </th>
-                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell text-right">
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden 2xl:table-cell text-right">
                     Checklist
                   </th>
                   <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
@@ -544,17 +545,20 @@ export function ServicesWorkspaceView({
                         isSelected ? 'bg-primary-container/35' : 'hover:bg-surface-container-low'
                       )}
                     >
-                      <td className="px-gutter-md py-2.5">
-                        <div className="flex items-center gap-gutter-sm">
+                      <td className="px-gutter-md py-2.5 max-w-[260px]">
+                        <div className="flex items-center gap-gutter-sm min-w-0">
                           <GripVertical className="w-4 h-4 text-outline shrink-0" aria-hidden="true" />
                           <div className="min-w-0">
                             <span className="font-label text-label-lg text-on-surface block truncate">
                               {svc.name}
                             </span>
-                            <span className="font-body text-body-sm text-outline">
+                            <span className="font-body text-body-sm text-outline block truncate">
                               {svc.activeTasks} active task{svc.activeTasks === 1 ? '' : 's'}
+                              {svc.durationDays ? ` · ${svc.durationDays}d` : ''}
                               {svc.requiredDocuments.length > 0 &&
                                 ` · ${svc.requiredDocuments.length} doc${svc.requiredDocuments.length === 1 ? '' : 's'}`}
+                              {svc.defaultChecklistSteps.length > 0 &&
+                                ` · ${svc.defaultChecklistSteps.length} step${svc.defaultChecklistSteps.length === 1 ? '' : 's'}`}
                             </span>
                           </div>
                         </div>
@@ -562,15 +566,15 @@ export function ServicesWorkspaceView({
                       <td className="px-gutter-md py-2.5 whitespace-nowrap font-label text-label-md text-on-surface tabular-nums">
                         {formatInr(svc.price)}
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell font-body text-body-md text-on-surface-variant tabular-nums">
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell font-body text-body-md text-on-surface-variant tabular-nums">
                         {svc.durationDays
                           ? `${svc.durationDays} day${svc.durationDays === 1 ? '' : 's'}`
                           : '—'}
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden md:table-cell text-right tabular-nums font-body text-body-md text-on-surface-variant">
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden 2xl:table-cell text-right tabular-nums font-body text-body-md text-on-surface-variant">
                         {svc.requiredDocuments.length}
                       </td>
-                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell text-right tabular-nums font-body text-body-md text-on-surface-variant">
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden 2xl:table-cell text-right tabular-nums font-body text-body-md text-on-surface-variant">
                         {svc.defaultChecklistSteps.length}
                       </td>
                       <td className="px-gutter-md py-2.5 whitespace-nowrap">
@@ -700,10 +704,10 @@ export function ServicesWorkspaceView({
             <aside
               aria-label="Service details preview"
               className={cn(
-                'w-full max-w-[440px] lg:w-[410px] xl:w-[450px] shrink-0 border-l border-outline-variant bg-surface overflow-y-auto flex-col',
+                'w-full max-w-[440px] lg:w-[360px] xl:w-[410px] 2xl:w-[440px] shrink-0 border-l border-outline-variant bg-surface overflow-y-auto flex-col',
                 mobileInspectorOpen
-                  ? 'fixed inset-y-0 right-0 z-40 flex shadow-overlay lg:static lg:z-auto lg:shadow-none'
-                  : 'hidden lg:flex'
+                  ? 'fixed inset-y-0 right-0 z-40 flex shadow-overlay lg:static lg:z-auto lg:h-full lg:shadow-none'
+                  : 'hidden lg:flex lg:h-full'
               )}
             >
               <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
@@ -859,6 +863,7 @@ export function ServicesWorkspaceView({
           </>
         )}
       </main>
+      </div>
 
       {/* Add / Edit / Duplicate Service Slide-Over Drawer */}
       <SlideOverDrawer
