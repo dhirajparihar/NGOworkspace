@@ -22,6 +22,7 @@ import {
   toggleChecklistStep,
 } from '@/lib/services/task-service';
 import { getTasksWorkspaceData } from '@/lib/services/task-view-service';
+import { getShellCounts } from '@/lib/services/shell-counts';
 import { deactivateEmployeeAccount } from '@/lib/services/employee-service';
 import { encryptCredentialList } from '@/lib/auth/credentials-crypto';
 import { getClientDetailPageData } from '@/lib/services/client-view-service';
@@ -340,6 +341,12 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
 
     const workspaceData = await getTasksWorkspaceData();
     expect(workspaceData.initialTasks.some((t) => t.id === String(created._id))).toBe(true);
+
+    // Emp A sidebar badge should only include Emp A's own active tasks + Open Pool (not Emp B's owned task)
+    const empB = { ...empA, id: String(empBDoc._id), name: empBDoc.name, email: empBDoc.email };
+    const countsBeforeTakeover = await getShellCounts(empA);
+    const countsForOwner = await getShellCounts(empB);
+    expect(countsForOwner.taskBadgeCount).toBe(countsBeforeTakeover.taskBadgeCount + 1);
 
     // Emp A updates progress and reassigns a task currently owned by Emp B
     await addTaskProgressUpdate(empA, String(created._id), 40, 'Reviewed draft');
