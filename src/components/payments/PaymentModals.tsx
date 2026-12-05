@@ -65,6 +65,25 @@ function toDateInputValue(iso: string | null | undefined): string {
   }).format(d);
 }
 
+async function readPaymentResponse(res: Response, fallbackMessage: string) {
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    if (typeof window !== 'undefined') {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      setTimeout(() => {
+        window.location.assign(`/login?next=${next}`);
+      }, 900);
+    }
+    throw new Error(
+      data?.error?.message || 'Your session has expired or signed out. Please sign in again.'
+    );
+  }
+  if (!res.ok) {
+    throw new Error(data?.error?.message || fallbackMessage);
+  }
+  return data;
+}
+
 export function CreatePaymentModal({
   open,
   onOpenChange,
@@ -214,10 +233,7 @@ export function CreatePaymentModal({
           ...(initialInstallmentPayload ? { initialInstallment: initialInstallmentPayload } : {}),
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error?.message || 'Failed to record fee.');
-      }
+      const data = await readPaymentResponse(res, 'Failed to record fee.');
       showToast(`Created ${data.payment.code} for ${data.payment.title}.`);
       onCreated(data.payment);
       onOpenChange(false);
@@ -512,10 +528,7 @@ export function AddInstallmentModal({
           note: note.trim(),
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error?.message || 'Failed to record payment.');
-      }
+      const data = await readPaymentResponse(res, 'Failed to record payment.');
       showToast(`Recorded ${formatInr(parsedAmount)} for ${payment.code}.`);
       onUpdated(data.payment);
       onOpenChange(false);
@@ -692,10 +705,7 @@ export function EditPaymentModal({
           status: waived ? 'WAIVED' : 'UNPAID',
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error?.message || 'Failed to update payment.');
-      }
+      const data = await readPaymentResponse(res, 'Failed to update payment.');
       showToast(`Updated ${data.payment.code}.`);
       onUpdated(data.payment);
       onOpenChange(false);
@@ -843,8 +853,7 @@ export function PaymentDetailDrawer({
     setDeleting(true);
     try {
       const res = await fetch(`/api/payments/${payment.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Failed to delete payment record.');
+      await readPaymentResponse(res, 'Failed to delete payment record.');
       showToast(`Deleted ${payment.code}.`);
       onDeleted?.(payment.id);
       onOpenChange(false);
@@ -861,8 +870,7 @@ export function PaymentDetailDrawer({
       const res = await fetch(`/api/payments/${payment.id}/installments/${txId}`, {
         method: 'DELETE',
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Failed to remove installment.');
+      const data = await readPaymentResponse(res, 'Failed to remove installment.');
       showToast('Installment entry removed.');
       onUpdated(data.payment);
     } catch (err) {
