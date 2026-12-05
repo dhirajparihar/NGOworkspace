@@ -8,7 +8,11 @@ import { Modal } from '@/components/ui/Modal';
 import { Input, Select, Textarea } from '@/components/ui/FormControls';
 import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
-import { formatInr } from '@/lib/utils';
+import {
+  calculateDueDateFromDuration,
+  formatInr,
+  getEffectiveDurationDays,
+} from '@/lib/utils';
 
 export interface QuickTaskFormState {
   title: string;
@@ -72,6 +76,11 @@ export function TaskQuickModals({
   busy: boolean;
 }) {
   const [dueDateCustomized, setDueDateCustomized] = React.useState(false);
+  React.useEffect(() => {
+    if (!createOpen) {
+      setDueDateCustomized(false);
+    }
+  }, [createOpen]);
   const selectedService = services.find((s) => s.id === quickForm.serviceCategoryId) || null;
   return (
     <>
@@ -164,12 +173,9 @@ export function TaskQuickModals({
                 onChange={(e) => {
                   const nextId = e.target.value;
                   const nextSvc = services.find((s) => s.id === nextId);
-                  const nextDue =
-                    !dueDateCustomized && nextSvc?.durationDays && nextSvc.durationDays > 0
-                      ? new Date(Date.now() + nextSvc.durationDays * 86400_000)
-                          .toISOString()
-                          .slice(0, 10)
-                      : quickForm.dueDate;
+                  const nextDue = !dueDateCustomized
+                    ? calculateDueDateFromDuration(nextSvc?.durationDays)
+                    : quickForm.dueDate;
                   onQuickFormChange({
                     ...quickForm,
                     serviceCategoryId: nextId,
@@ -250,6 +256,30 @@ export function TaskQuickModals({
                 }}
                 className="px-gutter-sm tabular-nums"
               />
+              <div className="flex items-center justify-between gap-2 font-body text-body-sm text-on-surface-variant">
+                <span>
+                  {dueDateCustomized
+                    ? 'Custom date selected'
+                    : selectedService?.durationDays && selectedService.durationDays > 0
+                      ? `Auto: +${selectedService.durationDays}d from service`
+                      : 'Default: +7d'}
+                </span>
+                {dueDateCustomized && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onQuickFormChange({
+                        ...quickForm,
+                        dueDate: calculateDueDateFromDuration(selectedService?.durationDays),
+                      });
+                      setDueDateCustomized(false);
+                    }}
+                    className="font-label text-label-sm text-primary hover:underline shrink-0"
+                  >
+                    Reset to +{getEffectiveDurationDays(selectedService?.durationDays)}d
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 

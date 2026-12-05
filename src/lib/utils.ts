@@ -53,6 +53,31 @@ export function formatRequiredDocsMessage(serviceName: string, docs: string[]): 
   return `Required documents for ${serviceName}:\n${lines.join('\n')}`;
 }
 
+export function getEffectiveDurationDays(
+  durationDays: number | null | undefined,
+  fallbackDays = 7
+): number {
+  return typeof durationDays === 'number' && Number.isFinite(durationDays) && durationDays > 0
+    ? Math.round(durationDays)
+    : fallbackDays;
+}
+
+export function calculateDueDateFromDuration(
+  durationDays: number | null | undefined,
+  fallbackDays = 7,
+  baseDate: Date = new Date(),
+  timeZone = 'Asia/Kolkata'
+): string {
+  const effectiveDays = getEffectiveDurationDays(durationDays, fallbackDays);
+  const target = new Date(baseDate.getTime() + effectiveDays * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(target);
+}
+
 export function formatRelativeTime(date: Date | string | null | undefined): string {
   if (!date) return 'Never';
   const d = typeof date === 'string' ? new Date(date) : date;

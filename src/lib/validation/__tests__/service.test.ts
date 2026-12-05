@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatInr, formatRequiredDocsMessage } from '@/lib/utils';
+import {
+  calculateDueDateFromDuration,
+  formatInr,
+  formatRequiredDocsMessage,
+} from '@/lib/utils';
 import { createServiceSchema, updateServiceSchema } from '../service';
 
 describe('Service validation & INR formatting', () => {
@@ -63,5 +67,13 @@ describe('Service validation & INR formatting', () => {
     expect(formatRequiredDocsMessage('General Consultation', [])).toBe(
       'Required documents for General Consultation: None specified'
     );
+  });
+
+  it('calculates IST due dates from service duration days with a 7-day fallback', () => {
+    // 2026-12-05T19:30:00Z is 2026-12-06 01:00 IST (+05:30)
+    const lateUtcMorningIst = new Date('2026-12-05T19:30:00.000Z');
+    expect(calculateDueDateFromDuration(21, 7, lateUtcMorningIst)).toBe('2026-12-27');
+    expect(calculateDueDateFromDuration(null, 7, lateUtcMorningIst)).toBe('2026-12-13');
+    expect(calculateDueDateFromDuration(0, 7, lateUtcMorningIst)).toBe('2026-12-13');
   });
 });

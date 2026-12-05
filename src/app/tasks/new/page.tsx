@@ -4,6 +4,7 @@ import { connectDB } from '@/lib/db';
 import { Client, ServiceCategory, User, WorkspaceSettings } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { TaskForm } from '@/components/tasks/TaskForm';
+import { calculateDueDateFromDuration } from '@/lib/utils';
 
 export default async function NewTaskPage({
   searchParams,
@@ -24,12 +25,7 @@ export default async function NewTaskPage({
 
   const preselectedService =
     (sp.serviceId && services.find((s) => String(s._id) === sp.serviceId)) || services[0];
-  const firstServiceDays = preselectedService?.durationDays;
-  const defaultDue = new Date(
-    Date.now() + (firstServiceDays && firstServiceDays > 0 ? firstServiceDays : 7) * 86400_000
-  )
-    .toISOString()
-    .slice(0, 10);
+  const defaultDue = calculateDueDateFromDuration(preselectedService?.durationDays);
   const preselectedClientId =
     sp.clientId && clients.some((c) => String(c._id) === sp.clientId)
       ? sp.clientId

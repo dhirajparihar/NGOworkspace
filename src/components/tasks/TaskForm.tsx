@@ -8,7 +8,11 @@ import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
-import { formatInr } from '@/lib/utils';
+import {
+  calculateDueDateFromDuration,
+  formatInr,
+  getEffectiveDurationDays,
+} from '@/lib/utils';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TaskPriority } from '@/models/constants';
 
 export interface SelectOptionDTO {
@@ -89,8 +93,8 @@ export function TaskForm({
     if (mode === 'create' && !stepsCustomized) {
       setSteps(svc.defaultChecklistSteps.map((label) => ({ label, isVerified: false })));
     }
-    if (mode === 'create' && !dueDateCustomized && svc.durationDays && svc.durationDays > 0) {
-      setDueDate(new Date(Date.now() + svc.durationDays * 86400_000).toISOString().slice(0, 10));
+    if (mode === 'create' && !dueDateCustomized) {
+      setDueDate(calculateDueDateFromDuration(svc.durationDays));
     }
   }
 
@@ -472,6 +476,29 @@ export function TaskForm({
                   }}
                   className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md tabular-nums"
                 />
+                {mode === 'create' && (
+                  <div className="flex items-center justify-between gap-2 font-body text-body-sm text-on-surface-variant">
+                    <span>
+                      {dueDateCustomized
+                        ? 'Custom date selected'
+                        : selectedService?.durationDays && selectedService.durationDays > 0
+                          ? `Auto: +${selectedService.durationDays} day${selectedService.durationDays === 1 ? '' : 's'} from service`
+                          : 'Default: +7 days (no duration set)'}
+                    </span>
+                    {dueDateCustomized && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDueDate(calculateDueDateFromDuration(selectedService?.durationDays));
+                          setDueDateCustomized(false);
+                        }}
+                        className="font-label text-label-sm text-primary hover:underline shrink-0"
+                      >
+                        Reset to +{getEffectiveDurationDays(selectedService?.durationDays)}d
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
 

@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/Toast';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import { TaskInspectionDrawer, DrawerActivityDTO } from './TaskInspectionDrawer';
 import { QuickServiceOption, TaskQuickModals } from './TaskQuickModals';
-import { cn, formatDate, getInitials } from '@/lib/utils';
+import { calculateDueDateFromDuration, cn, formatDate, getInitials } from '@/lib/utils';
 import { TaskPriority, TaskStatus } from '@/models/constants';
 
 export interface TaskRowDTO {
@@ -90,11 +90,7 @@ export function TaskWorkspaceView({
       clientId: clients[0]?.id || '',
       serviceCategoryId: services[0]?.id || '',
       initialOwnerId: mode === 'employee' ? currentUser.id : '',
-      dueDate: new Date(
-        Date.now() + (initialDays && initialDays > 0 ? initialDays : 7) * 86400_000
-      )
-        .toISOString()
-        .slice(0, 10),
+      dueDate: calculateDueDateFromDuration(initialDays),
     };
   });
 
@@ -383,7 +379,13 @@ export function TaskWorkspaceView({
         return;
       }
       setCreateOpen(false);
-      setQuickForm((prev) => ({ ...prev, title: '' }));
+      const currentSvc =
+        services.find((s) => s.id === quickForm.serviceCategoryId) || services[0];
+      setQuickForm((prev) => ({
+        ...prev,
+        title: '',
+        dueDate: calculateDueDateFromDuration(currentSvc?.durationDays),
+      }));
       showToast(`Created ${data.task.code}`);
       await refreshTasks();
       await selectTask(data.task.id);
