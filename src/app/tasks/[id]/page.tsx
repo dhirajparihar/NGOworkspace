@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { markTaskNotificationsRead } from '@/lib/services/notification-service';
+import { getTaskPayments } from '@/lib/services/payment-service';
 import { connectDB } from '@/lib/db';
 import { DocumentFile, Task, TaskActivity, User, WorkspaceSettings } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
@@ -37,14 +38,16 @@ export default async function TaskDetailPage({
     requiredDocuments?: string[];
   } | null;
 
-  const [counts, activities, documents, clientDocuments, teammates, settings] = await Promise.all([
-    getShellCounts(user),
-    TaskActivity.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
-    DocumentFile.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
-    DocumentFile.find({ clientId: task.clientId, taskId: null }).sort({ createdAt: -1 }).lean(),
-    User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
-    WorkspaceSettings.findOne({ key: 'default' }).lean(),
-  ]);
+  const [counts, activities, documents, clientDocuments, teammates, settings, taskPayments] =
+    await Promise.all([
+      getShellCounts(user),
+      TaskActivity.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+      DocumentFile.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
+      DocumentFile.find({ clientId: task.clientId, taskId: null }).sort({ createdAt: -1 }).lean(),
+      User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
+      WorkspaceSettings.findOne({ key: 'default' }).lean(),
+      getTaskPayments(id),
+    ]);
 
   return (
     <AppShell user={user} {...counts}>
@@ -117,6 +120,7 @@ export default async function TaskDetailPage({
           uploadedByLabel: d.uploadedByLabel,
           createdAt: d.createdAt.toISOString(),
         }))}
+        initialPayments={taskPayments.payments}
         teammates={teammates.map((t) => ({ id: String(t._id), name: t.name }))}
         currentUser={{ id: user.id, name: user.name, role: user.role }}
         requireHandoverNote={settings?.requireHandoverNote ?? true}

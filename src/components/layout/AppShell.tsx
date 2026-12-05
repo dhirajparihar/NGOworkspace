@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CheckSquare,
   History,
+  IndianRupee,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -106,6 +107,12 @@ export function AppShell({
           label: 'Services',
           href: '/services',
           icon: <Tag className="w-[18px] h-[18px]" />,
+          matchPrefix: true,
+        },
+        {
+          label: 'Payments',
+          href: '/admin/payments',
+          icon: <IndianRupee className="w-[18px] h-[18px]" />,
           matchPrefix: true,
         },
         {

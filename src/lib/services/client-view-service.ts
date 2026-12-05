@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
 import { Client, DocumentFile, Task, TaskActivity } from '@/models';
 import { decryptClientCredentials } from '@/lib/auth/credentials-crypto';
+import { getClientPayments, PaymentRecordDTO } from '@/lib/services/payment-service';
 import type { ClientRowDTO } from '@/components/clients/AdminClientsView';
 import type {
   ClientActivityDTO,
@@ -62,27 +63,28 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
 
 export async function getClientDetailPageData(
   id: string,
-  _options?: { isAdmin?: boolean }
+  options?: { isAdmin?: boolean }
 ): Promise<{
   client: ClientDetailDTO;
   tasks: ClientTaskDTO[];
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
+  payments: PaymentRecordDTO[];
 } | null> {
-  void _options;
   if (!Types.ObjectId.isValid(id)) return null;
   await connectDB();
 
   const client = await Client.findById(id).lean();
   if (!client) return null;
 
-  const [tasks, documents] = await Promise.all([
+  const [tasks, documents, paymentsData] = await Promise.all([
     Task.find({ clientId: client._id, status: { $ne: 'ARCHIVED' } })
       .populate('serviceCategoryId', 'name')
       .populate('currentOwnerId', 'name')
       .sort({ dueDate: 1 })
       .lean(),
     DocumentFile.find({ clientId: client._id }).sort({ createdAt: -1 }).limit(100).lean(),
+    options?.isAdmin ? getClientPayments(id) : Promise.resolve({ payments: [] }),
   ]);
 
   const taskCodeMap = new Map(tasks.map((t) => [String(t._id), t.code]));
@@ -149,5 +151,6 @@ export async function getClientDetailPageData(
       note: a.note,
       createdAt: a.createdAt.toISOString(),
     })),
+    payments: paymentsData.payments,
   };
 }

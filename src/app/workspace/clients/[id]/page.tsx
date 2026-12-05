@@ -28,6 +28,7 @@ export default async function WorkspaceClientDetailPage({
         tasks={detail.tasks}
         documents={detail.documents}
         activities={detail.activities}
+        payments={detail.payments}
         isAdmin={isAdmin}
         backHref={isAdmin ? '/admin/clients' : '/workspace/clients'}
       />

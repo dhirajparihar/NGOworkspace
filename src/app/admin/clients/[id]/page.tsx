@@ -27,6 +27,7 @@ export default async function AdminClientDetailPage({
         tasks={detail.tasks}
         documents={detail.documents}
         activities={detail.activities}
+        payments={detail.payments}
         isAdmin
         backHref="/admin/clients"
       />

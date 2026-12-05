@@ -34,6 +34,8 @@ import {
 import { MpCityCombobox } from './MpCityCombobox';
 import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
+import { PaymentRecordDTO } from '@/lib/services/payment-service';
+import { ClientPaymentsTab } from '@/components/payments/ClientPaymentsTab';
 
 export interface ClientDetailDTO {
   id: string;
@@ -83,17 +85,18 @@ export function ClientDetailsView({
   tasks,
   documents: initialDocuments,
   activities,
-  isAdmin: _isAdmin = true,
+  payments = [],
+  isAdmin = false,
   backHref = '/admin/clients',
 }: {
   initialClient: ClientDetailDTO;
   tasks: ClientTaskDTO[];
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
+  payments?: PaymentRecordDTO[];
   isAdmin?: boolean;
   backHref?: string;
 }) {
-  void _isAdmin;
   const router = useRouter();
   const { showToast } = useToast();
 
@@ -549,6 +552,14 @@ export function ClientDetailsView({
             >
               Documents ({documents.length})
             </Tabs.Trigger>
+            {isAdmin && (
+              <Tabs.Trigger
+                value="payments"
+                className="py-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
+              >
+                Payments ({payments.length})
+              </Tabs.Trigger>
+            )}
             <Tabs.Trigger
               value="activity"
               className="py-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
@@ -693,6 +704,24 @@ export function ClientDetailsView({
               </ol>
             )}
           </Tabs.Content>
+
+          {isAdmin && (
+            <Tabs.Content value="payments" className="p-gutter-lg">
+              <ClientPaymentsTab
+                clientId={client.id}
+                clientName={client.name}
+                initialPayments={payments}
+                clientTasks={tasks.map((t) => ({
+                  id: t.id,
+                  code: t.code,
+                  title: t.title,
+                  clientId: client.id,
+                  dueDate: t.dueDate,
+                  serviceName: t.serviceName,
+                }))}
+              />
+            </Tabs.Content>
+          )}
         </Tabs.Root>
       </main>
 

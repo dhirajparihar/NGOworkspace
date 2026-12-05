@@ -25,6 +25,8 @@ import { Input, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
 import { TaskDetailsModals } from './TaskDetailsModals';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
+import { PaymentRecordDTO } from '@/lib/services/payment-service';
+import { TaskPaymentsSection } from '@/components/payments/TaskPaymentsSection';
 import {
   cn,
   formatDate,
@@ -89,6 +91,7 @@ export function TaskDetailsView({
   initialActivities,
   initialDocuments,
   initialClientDocuments = [],
+  initialPayments = [],
   teammates,
   currentUser,
   requireHandoverNote,
@@ -98,6 +101,7 @@ export function TaskDetailsView({
   initialActivities: ActivityDTO[];
   initialDocuments: DocumentDTO[];
   initialClientDocuments?: DocumentDTO[];
+  initialPayments?: PaymentRecordDTO[];
   teammates: Array<{ id: string; name: string }>;
   currentUser: { id: string; name: string; role: UserRole };
   requireHandoverNote: boolean;
@@ -794,6 +798,18 @@ export function TaskDetailsView({
                   )}
                 </div>
               </div>
+
+              <TaskPaymentsSection
+                taskId={task.id}
+                taskCode={task.code}
+                clientId={task.clientId}
+                clientName={task.clientName}
+                serviceName={task.serviceName}
+                servicePrice={task.servicePrice}
+                taskDueDate={task.dueDate}
+                initialPayments={initialPayments}
+                isAdmin={isAdmin}
+              />
 
               <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
                 <h2 className="font-headline text-headline-sm text-on-surface">Record Details</h2>

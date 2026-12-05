@@ -1,0 +1,498 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Copy,
+  Download,
+  IndianRupee,
+  Plus,
+  Search,
+  Wallet,
+} from 'lucide-react';
+import {
+  computePaymentKpis,
+  filterAndSortPayments,
+  PaymentRecordDTO,
+  PaymentScopeFilter,
+  PaymentSortOption,
+  PaymentSummaryKPI,
+} from '@/lib/services/payment-service';
+import {
+  cn,
+  formatDate,
+  formatInr,
+  formatPaymentReminderMessage,
+  handleRowKeyDown,
+  triggerCsvDownload,
+} from '@/lib/utils';
+import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Toast';
+import { PaymentStatusBadge } from './PaymentStatusBadge';
+import {
+  AddInstallmentModal,
+  CreatePaymentModal,
+  EditPaymentModal,
+  PaymentClientOption,
+  PaymentDetailDrawer,
+  PaymentTaskOption,
+} from './PaymentModals';
+
+export function AdminPaymentsView({
+  initialPayments,
+  initialKpis,
+  clients,
+  tasks,
+}: {
+  initialPayments: PaymentRecordDTO[];
+  initialKpis: PaymentSummaryKPI;
+  clients: PaymentClientOption[];
+  tasks: PaymentTaskOption[];
+}) {
+  const { showToast } = useToast();
+  const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
+  const [scope, setScope] = useState<PaymentScopeFilter>('all');
+  const [clientFilter, setClientFilter] = useState('all');
+  const [linkedFilter, setLinkedFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<PaymentSortOption>('created_desc');
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [installmentTarget, setInstallmentTarget] = useState<PaymentRecordDTO | null>(null);
+  const [editTarget, setEditTarget] = useState<PaymentRecordDTO | null>(null);
+  const [drawerPaymentId, setDrawerPaymentId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const kpis = useMemo(() => {
+    if (payments === initialPayments) return initialKpis;
+    return computePaymentKpis(payments);
+  }, [payments, initialPayments, initialKpis]);
+
+  const filteredPayments = useMemo(
+    () =>
+      filterAndSortPayments(payments, {
+        scope,
+        clientId: clientFilter,
+        linked: linkedFilter,
+        q: searchQuery,
+        sort: sortBy,
+      }),
+    [payments, scope, clientFilter, linkedFilter, searchQuery, sortBy]
+  );
+
+  const drawerPayment = useMemo(
+    () => payments.find((p) => p.id === drawerPaymentId) || null,
+    [payments, drawerPaymentId]
+  );
+
+  const upsertPayment = (updated: PaymentRecordDTO) => {
+    setPayments((prev) => {
+      const exists = prev.some((p) => p.id === updated.id);
+      if (exists) {
+        return prev.map((p) => (p.id === updated.id ? updated : p));
+      }
+      return [updated, ...prev];
+    });
+  };
+
+  const handleDeleted = (paymentId: string) => {
+    setPayments((prev) => prev.filter((p) => p.id !== paymentId));
+    if (drawerPaymentId === paymentId) {
+      setDrawerPaymentId(null);
+    }
+  };
+
+  const handleCopyReminder = async (e: React.MouseEvent, p: PaymentRecordDTO) => {
+    e.stopPropagation();
+    try {
+      const text = formatPaymentReminderMessage({
+        clientName: p.clientName,
+        title: p.title,
+        taskCode: p.taskCode,
+        billedAmount: p.billedAmount,
+        paidAmount: p.paidAmount,
+        dueDate: p.dueDate,
+      });
+      await navigator.clipboard.writeText(text);
+      showToast(`WhatsApp reminder copied for ${p.clientName}.`);
+    } catch {
+      showToast('Unable to copy reminder.', 'error');
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      const sp = new URLSearchParams({
+        format: 'csv',
+        scope,
+        client: clientFilter,
+        linked: linkedFilter,
+        q: searchQuery,
+        sort: sortBy,
+      });
+      const res = await fetch(`/api/payments?${sp.toString()}`);
+      if (!res.ok) throw new Error('Failed to export payments CSV.');
+      const csvText = await res.text();
+      const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+        new Date()
+      );
+      triggerCsvDownload(csvText, `ngo-payments-${dateStr}.csv`);
+      showToast(`Exported ${filteredPayments.length} payment record(s).`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Export failed.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const scopeTabs: { key: PaymentScopeFilter; label: string; count: number; dotClass?: string }[] = [
+    { key: 'all', label: 'All', count: kpis.totalCount },
+    { key: 'unpaid', label: 'Unpaid', count: kpis.unpaidCount, dotClass: 'bg-outline' },
+    { key: 'partial', label: 'Partial', count: kpis.partialCount, dotClass: 'bg-warning' },
+    { key: 'paid', label: 'Paid', count: kpis.paidCount, dotClass: 'bg-success' },
+    { key: 'overdue', label: 'Overdue', count: kpis.overdueCount, dotClass: 'bg-error' },
+    { key: 'waived', label: 'Waived', count: kpis.waivedCount, dotClass: 'bg-tertiary' },
+  ];
+
+  return (
+    <div className="p-gutter-lg sm:p-gutter-xl max-w-page mx-auto w-full flex flex-col gap-gutter-lg lg:h-full lg:overflow-hidden">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md shrink-0">
+        <div className="flex items-baseline gap-gutter-sm">
+          <h1 className="font-headline text-headline-lg text-on-surface">Payments</h1>
+          <span className="font-body text-body-md text-on-surface-variant tabular-nums">
+            {filteredPayments.length} of {kpis.totalCount} records
+          </span>
+        </div>
+        <div className="flex items-center gap-gutter-sm">
+          <Button
+            variant="secondary"
+            size="md"
+            loading={exporting}
+            onClick={handleExportCsv}
+          >
+            <Download className="w-4 h-4" />
+            <span>Export CSV</span>
+          </Button>
+          <Button size="md" onClick={() => setCreateOpen(true)}>
+            <Plus className="w-4 h-4" />
+            <span>Record Charge / Payment</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Admin Agency Revenue KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md shrink-0">
+        <div className="p-gutter-md rounded-md border border-outline-variant bg-surface space-y-1">
+          <div className="flex items-center justify-between text-on-surface-variant">
+            <span className="font-label text-label-sm uppercase">Total Billed</span>
+            <Wallet className="w-4 h-4 text-primary" />
+          </div>
+          <p className="font-headline text-headline-md text-on-surface tabular-nums">
+            {formatInr(kpis.totalBilled)}
+          </p>
+        </div>
+
+        <div className="p-gutter-md rounded-md border border-outline-variant bg-surface space-y-1">
+          <div className="flex items-center justify-between text-on-surface-variant">
+            <span className="font-label text-label-sm uppercase">Collected</span>
+            <CheckCircle2 className="w-4 h-4 text-success" />
+          </div>
+          <p className="font-headline text-headline-md text-success tabular-nums">
+            {formatInr(kpis.totalCollected)}
+          </p>
+        </div>
+
+        <div className="p-gutter-md rounded-md border border-outline-variant bg-surface space-y-1">
+          <div className="flex items-center justify-between text-on-surface-variant">
+            <span className="font-label text-label-sm uppercase">Pending Balance</span>
+            <IndianRupee className="w-4 h-4 text-warning" />
+          </div>
+          <p className="font-headline text-headline-md text-warning tabular-nums">
+            {formatInr(kpis.totalPending)}
+          </p>
+        </div>
+
+        <div className="p-gutter-md rounded-md border border-outline-variant bg-surface space-y-1">
+          <div className="flex items-center justify-between text-on-surface-variant">
+            <span className="font-label text-label-sm uppercase">Overdue Dues</span>
+            <AlertCircle className="w-4 h-4 text-error" />
+          </div>
+          <div className="flex items-baseline justify-between gap-gutter-sm">
+            <p className="font-headline text-headline-md text-error tabular-nums">
+              {formatInr(kpis.overdueAmount)}
+            </p>
+            <span className="font-label text-label-sm text-on-surface-variant">
+              {kpis.overdueCount} due
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Card: Scope Tabs + Filter Bar + Table */}
+      <div className="border border-outline-variant rounded-md bg-surface flex flex-col flex-1 min-h-0 overflow-hidden">
+        {/* Scope Tabs */}
+        <div className="px-gutter-lg py-gutter-sm border-b border-outline-variant bg-surface-container-low flex items-center gap-gutter-xs overflow-x-auto shrink-0">
+          {scopeTabs.map((tab) => {
+            const active = scope === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setScope(tab.key)}
+                className={cn(
+                  'inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full font-label text-label-md whitespace-nowrap transition-colors',
+                  active
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface border border-outline-variant text-on-surface-variant hover:text-on-surface'
+                )}
+              >
+                {tab.dotClass && (
+                  <span
+                    className={cn('w-1.5 h-1.5 rounded-full', active ? 'bg-on-primary' : tab.dotClass)}
+                  />
+                )}
+                <span>{tab.label}</span>
+                <span className="tabular-nums opacity-80">({tab.count})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Filters */}
+        <div className="px-gutter-lg py-gutter-sm border-b border-outline-variant flex flex-wrap items-center gap-gutter-sm shrink-0">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search PAY-ID, client, service, task, or UTR..."
+              className="w-full pl-9 pr-3 py-1.5 rounded border border-outline-variant bg-surface text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          <select
+            value={clientFilter}
+            onChange={(e) => setClientFilter(e.target.value)}
+            aria-label="Filter by client"
+            className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option value="all">All Clients</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={linkedFilter}
+            onChange={(e) => setLinkedFilter(e.target.value)}
+            aria-label="Filter by charge origin"
+            className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option value="all">All Charge Types</option>
+            <option value="task">Task-Linked Fees</option>
+            <option value="general">General Retainers</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as PaymentSortOption)}
+            aria-label="Sort payments"
+            className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option value="created_desc">Sort: Newest First</option>
+            <option value="due_asc">Sort: Due Date (Earliest)</option>
+            <option value="balance_desc">Sort: Highest Balance Due</option>
+            <option value="billed_desc">Sort: Highest Billed Fee</option>
+          </select>
+        </div>
+
+        {/* Table */}
+        <div className="flex-1 overflow-auto">
+          {filteredPayments.length === 0 ? (
+            <div className="p-gutter-2xl text-center space-y-gutter-sm">
+              <p className="font-headline text-headline-sm text-on-surface">
+                No payment records match your filters
+              </p>
+              <p className="font-body text-body-md text-on-surface-variant">
+                Create a charge record or clear filters to see agency payment ledger entries.
+              </p>
+              {payments.length === 0 && (
+                <div className="pt-gutter-sm">
+                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                    <Plus className="w-4 h-4" />
+                    <span>Record First Charge</span>
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse min-w-[920px]">
+              <thead className="sticky top-0 z-10 bg-surface-container-low border-b border-outline-variant">
+                <tr className="font-label text-label-sm text-outline uppercase">
+                  <th className="py-2.5 px-gutter-md">Payment & Charge</th>
+                  <th className="py-2.5 px-gutter-md">Client</th>
+                  <th className="py-2.5 px-gutter-md">Linked Task</th>
+                  <th className="py-2.5 px-gutter-md text-right">Billed</th>
+                  <th className="py-2.5 px-gutter-md text-right">Paid</th>
+                  <th className="py-2.5 px-gutter-md text-right">Balance</th>
+                  <th className="py-2.5 px-gutter-md">Status</th>
+                  <th className="py-2.5 px-gutter-md">Due Date</th>
+                  <th className="py-2.5 px-gutter-md text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant">
+                {filteredPayments.map((p) => (
+                  <tr
+                    key={p.id}
+                    tabIndex={0}
+                    onClick={() => setDrawerPaymentId(p.id)}
+                    onKeyDown={(e) => handleRowKeyDown(e, () => setDrawerPaymentId(p.id))}
+                    className="hover:bg-surface-container-low/60 cursor-pointer transition-colors"
+                  >
+                    <td className="py-3 px-gutter-md">
+                      <div className="flex items-center gap-gutter-xs">
+                        <span className="font-mono text-mono-sm text-outline">{p.code}</span>
+                        <span className="font-label text-label-lg text-on-surface truncate max-w-[240px]">
+                          {p.title}
+                        </span>
+                      </div>
+                      {p.installments.length > 0 && (
+                        <span className="block font-body text-body-sm text-on-surface-variant">
+                          {p.installments.length} installment{p.installments.length === 1 ? '' : 's'} · Last{' '}
+                          {formatDate(p.lastPaidAt)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-gutter-md">
+                      <Link
+                        href={`/admin/clients/${p.clientId}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-label text-label-md text-primary hover:underline"
+                      >
+                        {p.clientName}
+                      </Link>
+                    </td>
+                    <td className="py-3 px-gutter-md">
+                      {p.taskId && p.taskCode ? (
+                        <Link
+                          href={`/tasks/${p.taskId}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-mono text-mono-sm text-primary hover:underline"
+                        >
+                          {p.taskCode}
+                        </Link>
+                      ) : (
+                        <span className="font-body text-body-sm text-on-surface-variant">
+                          General
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-gutter-md text-right font-label text-label-lg text-on-surface tabular-nums">
+                      {formatInr(p.billedAmount)}
+                    </td>
+                    <td className="py-3 px-gutter-md text-right font-label text-label-lg text-success tabular-nums">
+                      {formatInr(p.paidAmount)}
+                    </td>
+                    <td
+                      className={cn(
+                        'py-3 px-gutter-md text-right font-label text-label-lg tabular-nums',
+                        p.balanceAmount > 0 ? 'text-warning' : 'text-on-surface-variant'
+                      )}
+                    >
+                      {formatInr(p.balanceAmount)}
+                    </td>
+                    <td className="py-3 px-gutter-md">
+                      <PaymentStatusBadge status={p.status} isOverdue={p.isOverdue} />
+                    </td>
+                    <td
+                      className={cn(
+                        'py-3 px-gutter-md font-body text-body-sm tabular-nums',
+                        p.isOverdue ? 'text-error font-medium' : 'text-on-surface-variant'
+                      )}
+                    >
+                      {formatDate(p.dueDate)}
+                    </td>
+                    <td
+                      className="py-3 px-gutter-md text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center gap-gutter-xs">
+                        {p.status !== 'WAIVED' && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setInstallmentTarget(p)}
+                          >
+                            + Pay
+                          </Button>
+                        )}
+                        {p.balanceAmount > 0 && p.status !== 'WAIVED' && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyReminder(e, p)}
+                            title="Copy WhatsApp Payment Reminder"
+                            aria-label="Copy WhatsApp Payment Reminder"
+                            className="p-1.5 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {/* Modals & Drawer */}
+      <CreatePaymentModal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={upsertPayment}
+        clients={clients}
+        tasks={tasks}
+      />
+
+      <AddInstallmentModal
+        payment={installmentTarget}
+        open={Boolean(installmentTarget)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setInstallmentTarget(null);
+        }}
+        onUpdated={upsertPayment}
+      />
+
+      <EditPaymentModal
+        payment={editTarget}
+        open={Boolean(editTarget)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setEditTarget(null);
+        }}
+        onUpdated={upsertPayment}
+      />
+
+      <PaymentDetailDrawer
+        payment={drawerPayment}
+        open={Boolean(drawerPayment)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setDrawerPaymentId(null);
+        }}
+        isAdmin
+        onAddInstallment={(p) => setInstallmentTarget(p)}
+        onEdit={(p) => setEditTarget(p)}
+        onUpdated={upsertPayment}
+        onDeleted={handleDeleted}
+      />
+    </div>
+  );
+}

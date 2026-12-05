@@ -11,3 +11,4 @@ export * from './TaskActivity';
 export * from './DocumentFile';
 export * from './RecurringComplianceRule';
 export * from './Notification';
+export * from './PaymentRecord';

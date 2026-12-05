@@ -293,3 +293,25 @@ export const DEFAULT_SERVICES: Array<{ name: string; defaultChecklistSteps: stri
     defaultChecklistSteps: ['Confirm scope of advisory deliverable', 'Deliver final client summary'],
   },
 ];
+
+export const PAYMENT_STATUSES = ['UNPAID', 'PARTIAL', 'PAID', 'WAIVED'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  UNPAID: 'Unpaid',
+  PARTIAL: 'Partial',
+  PAID: 'Paid',
+  WAIVED: 'Waived',
+};
+
+export const PAYMENT_MODES = ['UPI', 'BANK_TRANSFER', 'CASH', 'CHEQUE', 'CARD', 'OTHER'] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
+  UPI: 'UPI',
+  BANK_TRANSFER: 'Bank Transfer / NEFT',
+  CASH: 'Cash',
+  CHEQUE: 'Cheque',
+  CARD: 'Card',
+  OTHER: 'Other',
+};

@@ -25,3 +25,13 @@ export async function getNextTaskCode(session?: ClientSession | null): Promise<s
   const num = String(updated.seq).padStart(3, '0');
   return `TSK-${num}`;
 }
+
+export async function getNextPaymentCode(session?: ClientSession | null): Promise<string> {
+  const updated = await Counter.findOneAndUpdate(
+    { _id: 'payment_code' },
+    { $inc: { seq: 1 } },
+    { upsert: true, new: true, session: session ?? undefined }
+  );
+  const num = String(100 + updated.seq).padStart(3, '0');
+  return `PAY-${num}`;
+}

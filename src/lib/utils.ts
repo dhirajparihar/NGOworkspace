@@ -79,6 +79,29 @@ export function formatRequiredDocsMessage(serviceName: string, docs: string[]): 
   return `Required documents for ${serviceName}:\n${lines.join('\n')}`;
 }
 
+export function formatPaymentReminderMessage(params: {
+  clientName: string;
+  title: string;
+  taskCode?: string | null;
+  billedAmount: number;
+  paidAmount: number;
+  dueDate?: Date | string | null;
+}): string {
+  const balance = Math.max(0, params.billedAmount - params.paidAmount);
+  const serviceLine = params.taskCode ? `${params.title} (${params.taskCode})` : params.title;
+  const dueLine = params.dueDate ? `\nDue Date: ${formatDate(params.dueDate)}` : '';
+  return [
+    `Hello ${params.clientName},`,
+    '',
+    `This is a gentle reminder regarding the fee for ${serviceLine}:`,
+    `Total Fee: ${formatInr(params.billedAmount)}`,
+    `Paid So Far: ${formatInr(params.paidAmount)}`,
+    `Balance Due: ${formatInr(balance)}${dueLine}`,
+    '',
+    'Kindly share the payment screenshot or UTR reference once paid. Thank you!',
+  ].join('\n');
+}
+
 export function getEffectiveDurationDays(
   durationDays: number | null | undefined,
   fallbackDays = 7
