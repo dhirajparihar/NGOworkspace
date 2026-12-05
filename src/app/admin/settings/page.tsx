@@ -2,7 +2,6 @@ import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
 import {
-  ServiceCategory,
   Task,
   TaskActivity,
   UserSession,
@@ -15,21 +14,10 @@ export default async function AdminSettingsPage() {
   const { user, sessionId } = await requirePageAuth({ role: 'ADMIN' });
   await connectDB();
 
-  const [counts, settingsDoc, services, taskStats, sessions, completedTasks, releasedLogs] =
+  const [counts, settingsDoc, sessions, completedTasks, releasedLogs] =
     await Promise.all([
       getShellCounts(user),
       WorkspaceSettings.findOne({ key: 'default' }).lean(),
-      ServiceCategory.find().sort({ sortOrder: 1, name: 1 }).lean(),
-      Task.aggregate([
-        { $match: { status: { $ne: 'ARCHIVED' } } },
-        {
-          $group: {
-            _id: '$serviceCategoryId',
-            activeTasks: { $sum: { $cond: [{ $ne: ['$status', 'COMPLETED'] }, 1, 0] } },
-            totalTasks: { $sum: 1 },
-          },
-        },
-      ]),
       UserSession.find({ userId: user.id, revokedAt: null, expiresAt: { $gt: new Date() } })
         .sort({ lastSeenAt: -1 })
         .lean(),
@@ -44,13 +32,6 @@ export default async function AdminSettingsPage() {
         .limit(20)
         .lean(),
     ]);
-
-  const statMap = new Map(
-    taskStats.map((s) => [
-      String(s._id),
-      { activeTasks: s.activeTasks as number, totalTasks: s.totalTasks as number },
-    ])
-  );
 
   const workHistory: AdminHistoryRowDTO[] = [
     ...completedTasks.map((t) => ({
@@ -99,18 +80,6 @@ export default async function AdminSettingsPage() {
           deadlineReminderHours: settingsDoc?.deadlineReminderHours ?? 24,
           sessionTimeoutMinutes: settingsDoc?.sessionTimeoutMinutes ?? 60,
         }}
-        initialServices={services.map((s) => {
-          const st = statMap.get(String(s._id)) ?? { activeTasks: 0, totalTasks: 0 };
-          return {
-            id: String(s._id),
-            name: s.name,
-            sortOrder: s.sortOrder,
-            isActive: s.isActive,
-            defaultChecklistSteps: s.defaultChecklistSteps || [],
-            activeTasks: st.activeTasks,
-            totalTasks: st.totalTasks,
-          };
-        })}
         initialSessions={sessions.map((s) => ({
           id: String(s._id),
           deviceLabel: s.deviceLabel,

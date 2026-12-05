@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   Sun,
+  Tag,
   User as UserIcon,
   Users,
   X,
@@ -84,6 +85,12 @@ export function AppShell({
           matchPrefix: true,
         },
         {
+          label: 'Services',
+          href: '/services',
+          icon: <Tag className="w-[18px] h-[18px]" />,
+          matchPrefix: true,
+        },
+        {
           label: 'Employees',
           href: '/admin/employees',
           icon: <Users className="w-[18px] h-[18px]" />,
@@ -128,6 +135,12 @@ export function AppShell({
           label: 'Clients',
           href: '/workspace/clients',
           icon: <Building2 className="w-[18px] h-[18px]" />,
+          matchPrefix: true,
+        },
+        {
+          label: 'Services',
+          href: '/services',
+          icon: <Tag className="w-[18px] h-[18px]" />,
           matchPrefix: true,
         },
         {

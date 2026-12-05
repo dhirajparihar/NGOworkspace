@@ -1,28 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { connectDB } from '@/lib/db';
-import { ServiceCategory } from '@/models';
+import { ServiceCategory, Task } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
+import { createServiceSchema } from '@/lib/validation/service';
 
-const createServiceSchema = z.object({
-  name: z.string().trim().min(2, 'Service name is required.'),
-  defaultChecklistSteps: z.array(z.string().trim().min(1)).optional().default([]),
-});
-
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await requireApiAuth();
     await connectDB();
-    const services = await ServiceCategory.find({ isActive: true })
-      .sort({ sortOrder: 1, name: 1 })
-      .lean();
+
+    const includeInactive = req.nextUrl.searchParams.get('all') === '1';
+    const [services, taskStats] = await Promise.all([
+      ServiceCategory.find(includeInactive ? {} : { isActive: true })
+        .sort({ sortOrder: 1, name: 1 })
+        .lean(),
+      Task.aggregate([
+        { $match: { status: { $ne: 'ARCHIVED' } } },
+        {
+          $group: {
+            _id: '$serviceCategoryId',
+            activeTasks: { $sum: { $cond: [{ $ne: ['$status', 'COMPLETED'] }, 1, 0] } },
+            totalTasks: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+
+    const statMap = new Map(
+      taskStats.map((s) => [
+        String(s._id),
+        { activeTasks: s.activeTasks as number, totalTasks: s.totalTasks as number },
+      ])
+    );
 
     return NextResponse.json({
-      items: services.map((s) => ({
-        id: String(s._id),
-        name: s.name,
-        defaultChecklistSteps: s.defaultChecklistSteps || [],
-      })),
+      items: services.map((s) => {
+        const st = statMap.get(String(s._id)) ?? { activeTasks: 0, totalTasks: 0 };
+        return {
+          id: String(s._id),
+          name: s.name,
+          price: s.price ?? null,
+          durationDays: s.durationDays ?? null,
+          requiredDocuments: s.requiredDocuments || [],
+          defaultChecklistSteps: s.defaultChecklistSteps || [],
+          sortOrder: s.sortOrder,
+          isActive: s.isActive,
+          activeTasks: st.activeTasks,
+          totalTasks: st.totalTasks,
+        };
+      }),
     });
   } catch (err) {
     return handleApiError(err);
@@ -31,19 +57,22 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireApiAuth({ role: 'ADMIN' });
+    await requireApiAuth();
     const body = await req.json();
     const parsed = createServiceSchema.safeParse(body);
     if (!parsed.success) {
       throw new ApiError(
         400,
         'VALIDATION_ERROR',
-        parsed.error.issues[0]?.message || 'Invalid service name.'
+        parsed.error.issues[0]?.message || 'Invalid service payload.'
       );
     }
 
     await connectDB();
-    const exists = await ServiceCategory.findOne({ name: parsed.data.name }).lean();
+    const escapedName = parsed.data.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const exists = await ServiceCategory.findOne({
+      name: new RegExp(`^${escapedName}$`, 'i'),
+    }).lean();
     if (exists) {
       throw new ApiError(409, 'SERVICE_EXISTS', 'A service with this name already exists.');
     }
@@ -51,9 +80,12 @@ export async function POST(req: NextRequest) {
     const last = await ServiceCategory.findOne().sort({ sortOrder: -1 }).lean();
     const created = await ServiceCategory.create({
       name: parsed.data.name,
+      price: parsed.data.price ?? null,
+      durationDays: parsed.data.durationDays ?? null,
+      requiredDocuments: parsed.data.requiredDocuments,
+      defaultChecklistSteps: parsed.data.defaultChecklistSteps,
       sortOrder: (last?.sortOrder || 0) + 1,
       isActive: true,
-      defaultChecklistSteps: parsed.data.defaultChecklistSteps,
     });
 
     return NextResponse.json(
@@ -61,9 +93,12 @@ export async function POST(req: NextRequest) {
         service: {
           id: String(created._id),
           name: created.name,
+          price: created.price ?? null,
+          durationDays: created.durationDays ?? null,
+          requiredDocuments: created.requiredDocuments || [],
+          defaultChecklistSteps: created.defaultChecklistSteps || [],
           sortOrder: created.sortOrder,
           isActive: created.isActive,
-          defaultChecklistSteps: created.defaultChecklistSteps,
           activeTasks: 0,
           totalTasks: 0,
         },

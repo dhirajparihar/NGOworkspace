@@ -35,6 +35,15 @@ export function formatUtcDate(date: Date | string | null | undefined): string {
   }).format(d);
 }
 
+export function formatInr(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || Number.isNaN(amount)) return '—';
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export function formatRelativeTime(date: Date | string | null | undefined): string {
   if (!date) return 'Never';
   const d = typeof date === 'string' ? new Date(date) : date;

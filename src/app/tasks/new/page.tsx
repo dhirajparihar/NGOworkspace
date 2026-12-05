@@ -22,7 +22,12 @@ export default async function NewTaskPage({
     WorkspaceSettings.findOne({ key: 'default' }).lean(),
   ]);
 
-  const defaultDue = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+  const firstServiceDays = services[0]?.durationDays;
+  const defaultDue = new Date(
+    Date.now() + (firstServiceDays && firstServiceDays > 0 ? firstServiceDays : 7) * 86400_000
+  )
+    .toISOString()
+    .slice(0, 10);
   const preselectedClientId =
     sp.clientId && clients.some((c) => String(c._id) === sp.clientId)
       ? sp.clientId
@@ -39,6 +44,9 @@ export default async function NewTaskPage({
         services={services.map((s) => ({
           id: String(s._id),
           name: s.name,
+          price: s.price ?? null,
+          durationDays: s.durationDays ?? null,
+          requiredDocuments: s.requiredDocuments || [],
           defaultChecklistSteps: s.defaultChecklistSteps || [],
         }))}
         owners={users.map((u) => ({

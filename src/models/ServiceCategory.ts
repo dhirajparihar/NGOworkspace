@@ -2,9 +2,12 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface IServiceCategory extends Document {
   name: string;
+  price?: number | null;
+  durationDays?: number | null;
+  requiredDocuments: string[];
+  defaultChecklistSteps: string[];
   sortOrder: number;
   isActive: boolean;
-  defaultChecklistSteps: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -12,9 +15,12 @@ export interface IServiceCategory extends Document {
 const ServiceCategorySchema = new Schema<IServiceCategory>(
   {
     name: { type: String, required: true, trim: true, unique: true },
+    price: { type: Number, min: 0, default: null },
+    durationDays: { type: Number, min: 1, default: null },
+    requiredDocuments: { type: [String], default: [] },
+    defaultChecklistSteps: { type: [String], default: [] },
     sortOrder: { type: Number, required: true, default: 0 },
     isActive: { type: Boolean, required: true, default: true },
-    defaultChecklistSteps: { type: [String], default: [] },
   },
   { timestamps: true, collection: 'service_categories' }
 );

@@ -41,6 +41,9 @@ export default async function EditTaskPage({
         services={services.map((s) => ({
           id: String(s._id),
           name: s.name,
+          price: s.price ?? null,
+          durationDays: s.durationDays ?? null,
+          requiredDocuments: s.requiredDocuments || [],
           defaultChecklistSteps: s.defaultChecklistSteps || [],
         }))}
         owners={users.map((u) => ({

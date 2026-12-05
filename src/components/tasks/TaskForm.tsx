@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Clock, FileText, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
+import { formatInr } from '@/lib/utils';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TaskPriority } from '@/models/constants';
 
 export interface SelectOptionDTO {
@@ -18,6 +19,9 @@ export interface SelectOptionDTO {
 export interface ServiceOptionDTO {
   id: string;
   name: string;
+  price?: number | null;
+  durationDays?: number | null;
+  requiredDocuments?: string[];
   defaultChecklistSteps: string[];
 }
 
@@ -65,6 +69,7 @@ export function TaskForm({
   const [initialOwnerId, setInitialOwnerId] = useState(initialData.initialOwnerId || '');
   const [priority, setPriority] = useState<TaskPriority>(initialData.priority);
   const [dueDate, setDueDate] = useState(initialData.dueDate);
+  const [dueDateCustomized, setDueDateCustomized] = useState(mode === 'edit');
   const [steps, setSteps] = useState<Array<{ id?: string; label: string; isVerified?: boolean }>>(
     initialData.checklistSteps.length > 0
       ? initialData.checklistSteps
@@ -75,13 +80,17 @@ export function TaskForm({
   const [stepsCustomized, setStepsCustomized] = useState(initialData.checklistSteps.length > 0);
   const [saving, setSaving] = useState(false);
 
+  const selectedService = services.find((s) => s.id === serviceCategoryId) || null;
+
   function handleServiceChange(nextServiceId: string) {
     setServiceCategoryId(nextServiceId);
+    const svc = services.find((s) => s.id === nextServiceId);
+    if (!svc) return;
     if (mode === 'create' && !stepsCustomized) {
-      const svc = services.find((s) => s.id === nextServiceId);
-      if (svc) {
-        setSteps(svc.defaultChecklistSteps.map((label) => ({ label, isVerified: false })));
-      }
+      setSteps(svc.defaultChecklistSteps.map((label) => ({ label, isVerified: false })));
+    }
+    if (mode === 'create' && !dueDateCustomized && svc.durationDays && svc.durationDays > 0) {
+      setDueDate(new Date(Date.now() + svc.durationDays * 86400_000).toISOString().slice(0, 10));
     }
   }
 
@@ -290,11 +299,55 @@ export function TaskForm({
                   </select>
                   {services.length === 0 && (
                     <p className="font-body text-body-sm text-error">
-                      No active service categories. Activate at least one in Workspace Settings.
+                      No active services. Add or activate one in the{' '}
+                      <Link href="/services" className="underline font-label">
+                        Services
+                      </Link>{' '}
+                      tab.
                     </p>
                   )}
                 </div>
               </div>
+
+              {selectedService &&
+                (selectedService.price !== null ||
+                  selectedService.durationDays ||
+                  (selectedService.requiredDocuments &&
+                    selectedService.requiredDocuments.length > 0)) && (
+                  <div className="rounded-md border border-outline-variant bg-surface-container-low p-gutter-md space-y-gutter-xs">
+                    <div className="flex flex-wrap items-center gap-gutter-md font-label text-label-sm text-on-surface">
+                      <span>{selectedService.name}</span>
+                      {selectedService.price !== null &&
+                        selectedService.price !== undefined && (
+                          <span className="px-2 py-0.5 rounded bg-surface border border-outline-variant tabular-nums">
+                            Fee: {formatInr(selectedService.price)}
+                          </span>
+                        )}
+                      {selectedService.durationDays && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border border-outline-variant tabular-nums">
+                          <Clock className="w-3 h-3 text-outline" aria-hidden="true" />
+                          <span>
+                            Est. {selectedService.durationDays} day
+                            {selectedService.durationDays === 1 ? '' : 's'}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    {selectedService.requiredDocuments &&
+                      selectedService.requiredDocuments.length > 0 && (
+                        <div className="flex items-start gap-1.5 font-body text-body-sm text-on-surface-variant">
+                          <FileText
+                            className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong>Required Docs:</strong>{' '}
+                            {selectedService.requiredDocuments.join(', ')}
+                          </span>
+                        </div>
+                      )}
+                  </div>
+                )}
 
               <div className="space-y-gutter-xs">
                 <label className="block font-label text-label-lg text-on-surface">
@@ -413,7 +466,10 @@ export function TaskForm({
                   type="date"
                   required
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
+                  onChange={(e) => {
+                    setDueDate(e.target.value);
+                    setDueDateCustomized(true);
+                  }}
                   className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md tabular-nums"
                 />
               </div>

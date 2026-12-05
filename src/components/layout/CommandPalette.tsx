@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   Settings,
+  Tag,
   User,
   Users,
 } from 'lucide-react';
@@ -76,6 +77,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     href: '/workspace/clients',
     icon: <Building2 className="w-4 h-4" />,
     roles: ['EMPLOYEE'],
+  },
+  {
+    label: 'Services Catalog',
+    hint: 'Pricing & Docs',
+    href: '/services',
+    icon: <Tag className="w-4 h-4" />,
+    roles: ['ADMIN', 'EMPLOYEE'],
   },
   {
     label: 'Employees & Workload',

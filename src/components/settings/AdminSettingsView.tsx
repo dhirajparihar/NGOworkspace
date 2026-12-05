@@ -1,21 +1,14 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   CheckSquare,
-  GripVertical,
   History,
-  MoreHorizontal,
-  Plus,
-  Search,
   Shield,
   Sliders,
-  Tag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { NumericBadge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { cn, formatRelativeTime } from '@/lib/utils';
@@ -40,16 +33,6 @@ export interface WorkspaceSettingsDTO {
   sessionTimeoutMinutes: 30 | 60 | 240 | 480;
 }
 
-export interface ServiceRowDTO {
-  id: string;
-  name: string;
-  sortOrder: number;
-  isActive: boolean;
-  defaultChecklistSteps: string[];
-  activeTasks: number;
-  totalTasks: number;
-}
-
 export interface ActiveSessionDTO {
   id: string;
   deviceLabel: string;
@@ -60,13 +43,11 @@ export interface ActiveSessionDTO {
 
 export function AdminSettingsView({
   initialSettings,
-  initialServices,
   initialSessions,
   workHistory,
   adminName,
 }: {
   initialSettings: WorkspaceSettingsDTO;
-  initialServices: ServiceRowDTO[];
   initialSessions: ActiveSessionDTO[];
   workHistory: AdminHistoryRowDTO[];
   adminName: string;
@@ -75,39 +56,17 @@ export function AdminSettingsView({
   const { showToast } = useToast();
 
   const [section, setSection] = useState<
-    'general' | 'services' | 'preferences' | 'security' | 'work-history'
-  >('services');
+    'general' | 'preferences' | 'security' | 'work-history'
+  >('general');
   const [settings, setSettings] = useState<WorkspaceSettingsDTO>(initialSettings);
-  const [services, setServices] = useState<ServiceRowDTO[]>(initialServices);
   const [sessions, setSessions] = useState<ActiveSessionDTO[]>(initialSessions);
   const [busy, setBusy] = useState(false);
-
-  // Services filters & modals
-  const [serviceSearch, setServiceSearch] = useState('');
-  const [serviceStatusFilter, setServiceStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
-  const [addServiceOpen, setAddServiceOpen] = useState(false);
-  const [newServiceName, setNewServiceName] = useState('');
-  const [newServiceSteps, setNewServiceSteps] = useState('');
-  const [renameTarget, setRenameTarget] = useState<ServiceRowDTO | null>(null);
-  const [renameValue, setRenameValue] = useState('');
 
   // Security password form
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   // Confirmation modal for destructive toggles
   const [confirmAction, setConfirmAction] = useState<SettingsConfirmAction>(null);
-
-  const filteredServices = useMemo(() => {
-    const q = serviceSearch.trim().toLowerCase();
-    return services
-      .filter((s) => {
-        if (serviceStatusFilter === 'active' && !s.isActive) return false;
-        if (serviceStatusFilter === 'inactive' && s.isActive) return false;
-        if (q && !s.name.toLowerCase().includes(q)) return false;
-        return true;
-      })
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [services, serviceSearch, serviceStatusFilter]);
 
   async function saveSettingsPatch(patch: Partial<WorkspaceSettingsDTO>, successMsg: string) {
     setBusy(true);
@@ -127,92 +86,6 @@ export function AdminSettingsView({
     } finally {
       setBusy(false);
     }
-  }
-
-  async function handleAddService(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const defaultChecklistSteps = newServiceSteps
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const res = await fetch('/api/services', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newServiceName.trim(), defaultChecklistSteps }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to add service.', 'error');
-        return;
-      }
-      setServices((prev) => [...prev, data.service]);
-      setAddServiceOpen(false);
-      setNewServiceName('');
-      setNewServiceSteps('');
-      showToast(`Added service "${data.service.name}"`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRenameSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!renameTarget || !renameValue.trim()) return;
-    const res = await fetch(`/api/services/${renameTarget.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: renameValue.trim() }),
-    });
-    if (!res.ok) {
-      showToast('Failed to rename service.', 'error');
-      return;
-    }
-    setServices((prev) =>
-      prev.map((s) => (s.id === renameTarget.id ? { ...s, name: renameValue.trim() } : s))
-    );
-    setRenameTarget(null);
-    showToast('Service renamed.');
-    router.refresh();
-  }
-
-  async function toggleServiceActive(svc: ServiceRowDTO) {
-    const next = !svc.isActive;
-    const res = await fetch(`/api/services/${svc.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: next }),
-    });
-    if (!res.ok) {
-      showToast('Failed to update service status.', 'error');
-      return;
-    }
-    setServices((prev) => prev.map((s) => (s.id === svc.id ? { ...s, isActive: next } : s)));
-    showToast(next ? `${svc.name} reactivated.` : `${svc.name} deactivated.`);
-    router.refresh();
-  }
-
-  async function moveService(svc: ServiceRowDTO, direction: 'UP' | 'DOWN') {
-    const res = await fetch(`/api/services/${svc.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ direction }),
-    });
-    if (!res.ok) {
-      showToast('Failed to reorder service.', 'error');
-      return;
-    }
-    const sorted = [...services].sort((a, b) => a.sortOrder - b.sortOrder);
-    const idx = sorted.findIndex((s) => s.id === svc.id);
-    const swapIdx = direction === 'UP' ? idx - 1 : idx + 1;
-    if (swapIdx >= 0 && swapIdx < sorted.length) {
-      const tmp = sorted[idx].sortOrder;
-      sorted[idx] = { ...sorted[idx], sortOrder: sorted[swapIdx].sortOrder };
-      sorted[swapIdx] = { ...sorted[swapIdx], sortOrder: tmp };
-      setServices(sorted);
-    }
-    router.refresh();
   }
 
   async function handlePasswordUpdate(e: React.FormEvent) {
@@ -249,7 +122,6 @@ export function AdminSettingsView({
 
   const navItems = [
     { key: 'general' as const, label: 'General', icon: <Sliders className="w-[18px] h-[18px]" /> },
-    { key: 'services' as const, label: 'Services', icon: <Tag className="w-[18px] h-[18px]" /> },
     {
       key: 'preferences' as const,
       label: 'Task Preferences',
@@ -387,184 +259,7 @@ export function AdminSettingsView({
             </section>
           )}
 
-          {/* 2. Services */}
-          {section === 'services' && (
-            <section className="space-y-gutter-md">
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm">
-                  <h2 className="font-headline text-headline-sm text-on-surface">Services</h2>
-                  <NumericBadge count={services.length} />
-                </div>
-                <Button onClick={() => setAddServiceOpen(true)}>
-                  <Plus className="w-4 h-4" />
-                  <span>Add Service</span>
-                </Button>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div className="relative w-full sm:w-72">
-                  <Search className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={serviceSearch}
-                    onChange={(e) => setServiceSearch(e.target.value)}
-                    placeholder="Search services..."
-                    className="w-full pl-8 pr-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md"
-                  />
-                </div>
-                <select
-                  value={serviceStatusFilter}
-                  onChange={(e) =>
-                    setServiceStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
-                  }
-                  className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-label text-label-md"
-                >
-                  <option value="all">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-
-              <div className="rounded-lg border border-outline-variant bg-surface overflow-x-auto">
-                <table className="w-full border-collapse text-left">
-                  <thead className="bg-surface-container-low border-b border-outline-variant">
-                    <tr>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        Service Name
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
-                        Active Tasks
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right hidden sm:table-cell">
-                        Total Tasks
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        Status
-                      </th>
-                      <th className="px-gutter-sm py-gutter-sm w-10" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-outline-variant">
-                    {filteredServices.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="px-gutter-md py-gutter-xl text-center font-body text-body-md text-on-surface-variant"
-                        >
-                          No service categories match your search or filter.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredServices.map((svc) => (
-                      <tr key={svc.id} className="hover:bg-surface-container-low">
-                        <td className="px-gutter-md py-gutter-sm">
-                          <div className="flex items-center gap-gutter-sm">
-                            <GripVertical className="w-4 h-4 text-outline" />
-                            <div>
-                              <span className="font-label text-label-lg text-on-surface block">
-                                {svc.name}
-                              </span>
-                              {svc.defaultChecklistSteps.length > 0 && (
-                                <span className="font-body text-body-sm text-outline">
-                                  {svc.defaultChecklistSteps.length} template checklist step(s)
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-label text-label-md text-info">
-                          {svc.activeTasks}
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm text-right tabular-nums hidden sm:table-cell font-body text-body-md">
-                          {svc.totalTasks}
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm">
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-md',
-                              svc.isActive
-                                ? 'bg-success-container text-on-success-container'
-                                : 'bg-surface-container text-on-surface-variant'
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'w-1.5 h-1.5 rounded-full',
-                                svc.isActive ? 'bg-success' : 'bg-outline'
-                              )}
-                            />
-                            {svc.isActive ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
-                        <td className="px-gutter-sm py-gutter-sm text-right">
-                          <DropdownMenu.Root>
-                            <DropdownMenu.Trigger asChild>
-                              <button
-                                type="button"
-                                aria-label={`Actions for ${svc.name}`}
-                                className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container"
-                              >
-                                <MoreHorizontal className="w-4 h-4" />
-                              </button>
-                            </DropdownMenu.Trigger>
-                            <DropdownMenu.Portal>
-                              <DropdownMenu.Content
-                                align="end"
-                                className="z-50 w-44 rounded-md bg-surface border border-outline-variant shadow-overlay py-1"
-                              >
-                                <DropdownMenu.Item
-                                  onSelect={() => {
-                                    setRenameTarget(svc);
-                                    setRenameValue(svc.name);
-                                  }}
-                                  className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                                >
-                                  Rename Service
-                                </DropdownMenu.Item>
-                                <DropdownMenu.Item
-                                  onSelect={() => moveService(svc, 'UP')}
-                                  className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                                >
-                                  Move Up
-                                </DropdownMenu.Item>
-                                <DropdownMenu.Item
-                                  onSelect={() => moveService(svc, 'DOWN')}
-                                  className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                                >
-                                  Move Down
-                                </DropdownMenu.Item>
-                                <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
-                                <DropdownMenu.Item
-                                  onSelect={() => {
-                                    if (svc.isActive) {
-                                      setConfirmAction({ kind: 'deactivate-service', service: svc });
-                                    } else {
-                                      toggleServiceActive(svc);
-                                    }
-                                  }}
-                                  className={cn(
-                                    'px-gutter-md py-1.5 font-body text-body-md cursor-pointer outline-none',
-                                    svc.isActive
-                                      ? 'text-error hover:bg-error-container/40'
-                                      : 'text-success hover:bg-success-container/40'
-                                  )}
-                                >
-                                  {svc.isActive ? 'Deactivate Service' : 'Activate Service'}
-                                </DropdownMenu.Item>
-                              </DropdownMenu.Content>
-                            </DropdownMenu.Portal>
-                          </DropdownMenu.Root>
-                        </td>
-                      </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-
-          {/* 3. Task Preferences */}
+          {/* Task Preferences */}
           {section === 'preferences' && (
             <section className="max-w-2xl space-y-gutter-lg">
               <div className="border-b border-outline-variant pb-gutter-sm">
@@ -811,29 +506,11 @@ export function AdminSettingsView({
       </div>
 
       <SettingsModals
-        addServiceOpen={addServiceOpen}
-        onAddServiceOpenChange={setAddServiceOpen}
-        newServiceName={newServiceName}
-        onNewServiceNameChange={setNewServiceName}
-        newServiceSteps={newServiceSteps}
-        onNewServiceStepsChange={setNewServiceSteps}
-        onAddServiceSubmit={handleAddService}
-        renameTarget={renameTarget}
-        onCloseRename={() => setRenameTarget(null)}
-        renameValue={renameValue}
-        onRenameValueChange={setRenameValue}
-        onRenameSubmit={handleRenameSubmit}
         confirmAction={confirmAction}
         onCloseConfirm={() => setConfirmAction(null)}
         onConfirmAction={async (target) => {
-          if (target.kind === 'deactivate-service') {
-            const full = services.find((s) => s.id === target.service.id);
-            if (full) await toggleServiceActive(full);
-          } else {
-            await revokeSession(target.session.id);
-          }
+          await revokeSession(target.session.id);
         }}
-        busy={busy}
       />
     </>
   );
