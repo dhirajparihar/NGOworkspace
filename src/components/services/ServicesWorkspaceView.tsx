@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
@@ -8,6 +9,8 @@ import {
   ArrowUp,
   CheckSquare,
   Clock,
+  Copy,
+  Edit,
   FileText,
   GripVertical,
   MoreHorizontal,
@@ -15,6 +18,7 @@ import {
   Search,
   Tag,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/FormControls';
@@ -23,7 +27,7 @@ import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
-import { cn, formatInr } from '@/lib/utils';
+import { cn, formatInr, formatRequiredDocsMessage } from '@/lib/utils';
 
 export interface ServiceItemDTO {
   id: string;
@@ -56,9 +60,9 @@ function emptyDraft(): ServiceDraft {
   };
 }
 
-function draftFromService(svc: ServiceItemDTO): ServiceDraft {
+function draftFromService(svc: ServiceItemDTO, nameOverride?: string): ServiceDraft {
   return {
-    name: svc.name,
+    name: nameOverride ?? svc.name,
     price: svc.price !== null && svc.price !== undefined ? String(svc.price) : '',
     durationDays:
       svc.durationDays !== null && svc.durationDays !== undefined ? String(svc.durationDays) : '',
@@ -83,6 +87,30 @@ function ServiceStringListField({
   addLabel: string;
   onChange: (next: string[]) => void;
 }) {
+  function moveItem(idx: number, delta: -1 | 1) {
+    const nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= items.length) return;
+    const copy = [...items];
+    const tmp = copy[idx];
+    copy[idx] = copy[nextIdx];
+    copy[nextIdx] = tmp;
+    onChange(copy);
+  }
+
+  function handlePaste(idx: number, e: React.ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData('text');
+    if (!text.includes('\n')) return;
+    const lines = text
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^\s*(?:\d+[.)]\s*|[-*•]\s*)/, '').trim())
+      .filter(Boolean);
+    if (lines.length <= 1) return;
+    e.preventDefault();
+    const before = items.slice(0, idx);
+    const after = items.slice(idx + 1);
+    onChange([...before, ...lines, ...after]);
+  }
+
   return (
     <div className="space-y-gutter-xs">
       <div className="flex items-center justify-between gap-gutter-sm">
@@ -101,18 +129,37 @@ function ServiceStringListField({
       </div>
       <div className="space-y-gutter-xs">
         {items.map((item, idx) => (
-          <div key={idx} className="flex items-center gap-gutter-xs">
+          <div key={idx} className="flex items-center gap-1">
             <span className="w-5 text-right font-mono text-mono-sm text-outline shrink-0">
               {idx + 1}.
             </span>
             <Input
               type="text"
               value={item}
+              onPaste={(e) => handlePaste(idx, e)}
               onChange={(e) =>
                 onChange(items.map((v, i) => (i === idx ? e.target.value : v)))
               }
-              placeholder={`${placeholderPrefix} ${idx + 1}`}
+              placeholder={`${placeholderPrefix} ${idx + 1} (paste multi-line list supported)`}
             />
+            <button
+              type="button"
+              disabled={idx === 0}
+              onClick={() => moveItem(idx, -1)}
+              aria-label={`Move ${label} item ${idx + 1} up`}
+              className="p-1 rounded text-outline hover:text-on-surface disabled:opacity-30"
+            >
+              <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              disabled={idx === items.length - 1}
+              onClick={() => moveItem(idx, 1)}
+              aria-label={`Move ${label} item ${idx + 1} down`}
+              className="p-1 rounded text-outline hover:text-on-surface disabled:opacity-30"
+            >
+              <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -123,9 +170,9 @@ function ServiceStringListField({
                 }
               }}
               aria-label={`Remove ${label} item ${idx + 1}`}
-              className="p-1.5 rounded text-outline hover:text-error hover:bg-error-container/30"
+              className="p-1 rounded text-outline hover:text-error hover:bg-error-container/30"
             >
-              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         ))}
@@ -145,6 +192,10 @@ export function ServicesWorkspaceView({
   const [services, setServices] = useState<ServiceItemDTO[]>(initialServices);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [sortBy, setSortBy] = useState<'order' | 'name' | 'price' | 'duration' | 'tasks'>('order');
+
+  const [selectedId, setSelectedId] = useState<string | null>(initialServices[0]?.id || null);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingService, setEditingService] = useState<ServiceItemDTO | null>(null);
@@ -152,22 +203,54 @@ export function ServicesWorkspaceView({
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<ServiceItemDTO | null>(null);
 
+  const summary = useMemo(() => {
+    const total = services.length;
+    const active = services.filter((s) => s.isActive).length;
+    const inactive = total - active;
+    const activeTasks = services.reduce((acc, s) => acc + s.activeTasks, 0);
+    return { total, active, inactive, activeTasks };
+  }, [services]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return services
-      .filter((s) => {
-        if (statusFilter === 'active' && !s.isActive) return false;
-        if (statusFilter === 'inactive' && s.isActive) return false;
-        if (q) {
-          const hay = [s.name, ...s.requiredDocuments, ...s.defaultChecklistSteps]
-            .join(' ')
-            .toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
-  }, [services, search, statusFilter]);
+    const list = services.filter((s) => {
+      if (statusFilter === 'active' && !s.isActive) return false;
+      if (statusFilter === 'inactive' && s.isActive) return false;
+      if (q) {
+        const hay = [s.name, ...s.requiredDocuments, ...s.defaultChecklistSteps]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === 'name') {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    if (sortBy === 'price') {
+      return [...list].sort((a, b) => (b.price ?? -1) - (a.price ?? -1) || a.name.localeCompare(b.name));
+    }
+    if (sortBy === 'duration') {
+      return [...list].sort(
+        (a, b) =>
+          (a.durationDays ?? Number.MAX_SAFE_INTEGER) -
+            (b.durationDays ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name)
+      );
+    }
+    if (sortBy === 'tasks') {
+      return [...list].sort((a, b) => b.activeTasks - a.activeTasks || a.name.localeCompare(b.name));
+    }
+    return [...list].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+  }, [services, search, statusFilter, sortBy]);
+
+  const selectedService = useMemo(
+    () =>
+      services.find((s) => s.id === selectedId) ||
+      filtered[0] ||
+      null,
+    [services, selectedId, filtered]
+  );
 
   function openCreateDrawer() {
     setEditingService(null);
@@ -175,10 +258,27 @@ export function ServicesWorkspaceView({
     setDrawerOpen(true);
   }
 
+  function openDuplicateDrawer(svc: ServiceItemDTO) {
+    setEditingService(null);
+    setDraft(draftFromService(svc, `${svc.name} (Copy)`));
+    setDrawerOpen(true);
+  }
+
   function openEditDrawer(svc: ServiceItemDTO) {
     setEditingService(svc);
     setDraft(draftFromService(svc));
     setDrawerOpen(true);
+  }
+
+  async function copyRequiredDocs(svc: ServiceItemDTO) {
+    if (svc.requiredDocuments.length === 0) {
+      showToast(`No required documents listed for "${svc.name}".`, 'info');
+      return;
+    }
+    await navigator.clipboard.writeText(
+      formatRequiredDocsMessage(svc.name, svc.requiredDocuments)
+    );
+    showToast(`Copied ${svc.requiredDocuments.length} required document(s) for ${svc.name}.`);
   }
 
   async function handleSaveService(e: React.FormEvent) {
@@ -236,6 +336,7 @@ export function ServicesWorkspaceView({
             s.id === editingService.id ? { ...s, ...data.service } : s
           )
         );
+        setSelectedId(editingService.id);
         setDrawerOpen(false);
         showToast(`Updated "${data.service.name}".`);
       } else {
@@ -250,6 +351,7 @@ export function ServicesWorkspaceView({
           return;
         }
         setServices((prev) => [...prev, data.service]);
+        setSelectedId(data.service.id);
         setDrawerOpen(false);
         showToast(`Added service "${data.service.name}".`);
       }
@@ -302,7 +404,11 @@ export function ServicesWorkspaceView({
       <PageHeader
         title="Services"
         badge={<NumericBadge count={filtered.length} />}
-        subtitle="Manage NGO service offerings, pricing (INR), turnaround duration, required documents, and task checklists."
+        subtitle={
+          <span className="tabular-nums">
+            {summary.active} active · {summary.inactive} inactive · {summary.activeTasks} active tasks
+          </span>
+        }
         actions={
           <Button onClick={openCreateDrawer}>
             <Plus className="w-4 h-4" aria-hidden="true" />
@@ -312,7 +418,7 @@ export function ServicesWorkspaceView({
       />
 
       {/* Toolbar */}
-      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div className="px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
         <div className="relative w-full sm:w-80">
           <Search
             className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -320,6 +426,7 @@ export function ServicesWorkspaceView({
           />
           <Input
             type="search"
+            controlSize="sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search service, required doc, or checklist..."
@@ -328,236 +435,429 @@ export function ServicesWorkspaceView({
           />
         </div>
 
-        <select
-          aria-label="Filter by status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
-          className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
+            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">All Status ({summary.total})</option>
+            <option value="active">Active ({summary.active})</option>
+            <option value="inactive">Inactive ({summary.inactive})</option>
+          </select>
+
+          <select
+            aria-label="Sort services"
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as 'order' | 'name' | 'price' | 'duration' | 'tasks')
+            }
+            className="px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+          >
+            <option value="order">Sort: Custom Order</option>
+            <option value="name">Sort: Name (A–Z)</option>
+            <option value="price">Sort: Fee (High–Low)</option>
+            <option value="duration">Sort: Duration (Shortest)</option>
+            <option value="tasks">Sort: Active Tasks</option>
+          </select>
+        </div>
       </div>
 
-      {/* Services Directory */}
-      <main className="flex-1 bg-surface overflow-x-auto">
-        {filtered.length === 0 ? (
-          <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
-            <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
-              <Tag className="w-5 h-5" />
-            </div>
-            <div className="space-y-gutter-xs">
-              <p className="font-headline text-headline-sm text-on-surface">
-                {services.length === 0 ? 'No services configured yet' : 'No matching services'}
-              </p>
-              <p className="font-body text-body-md text-on-surface-variant">
-                {services.length === 0
-                  ? 'Add your first NGO service template with pricing, duration, required documents, and checklist steps.'
-                  : 'Try clearing your search or status filter.'}
-              </p>
-            </div>
-            {services.length === 0 ? (
-              <Button onClick={openCreateDrawer}>
-                <Plus className="w-4 h-4" />
-                <span>Add Service</span>
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSearch('');
-                  setStatusFilter('all');
-                }}
-              >
-                Clear filters
-              </Button>
-            )}
-          </div>
-        ) : (
-          <table className="w-full border-collapse text-left">
-            <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
-              <tr>
-                <th className="min-w-[230px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
-                  Service Name
-                </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                  Price (INR)
-                </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden sm:table-cell">
-                  Duration
-                </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell">
-                  Required Documents
-                </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden lg:table-cell">
-                  Checklist
-                </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant text-right whitespace-nowrap hidden xl:table-cell">
-                  Active Tasks
-                </th>
-                <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                  Status
-                </th>
-                <th className="px-gutter-sm py-gutter-sm text-right w-10">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant">
-              {filtered.map((svc) => (
-                <tr
-                  key={svc.id}
-                  onClick={() => openEditDrawer(svc)}
-                  className="hover:bg-surface-container-low cursor-pointer transition-colors duration-state-change"
+      {/* Split View: Directory Table + Right Inspection Panel */}
+      <main className="flex-1 min-w-0 flex relative lg:h-[calc(100vh-110px)]">
+        <div className="flex-1 min-w-0 overflow-auto bg-surface">
+          {filtered.length === 0 ? (
+            <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
+              <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
+                <Tag className="w-5 h-5" />
+              </div>
+              <div className="space-y-gutter-xs">
+                <p className="font-headline text-headline-sm text-on-surface">
+                  {services.length === 0 ? 'No services configured yet' : 'No matching services'}
+                </p>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  {services.length === 0
+                    ? 'Add your first NGO service template with pricing, duration, required documents, and checklist steps.'
+                    : 'Try clearing your search or status filter.'}
+                </p>
+              </div>
+              {services.length === 0 ? (
+                <Button onClick={openCreateDrawer}>
+                  <Plus className="w-4 h-4" />
+                  <span>Add Service</span>
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearch('');
+                    setStatusFilter('all');
+                  }}
                 >
-                  <td className="px-gutter-md py-2.5">
-                    <div className="flex items-center gap-gutter-sm">
-                      <GripVertical className="w-4 h-4 text-outline shrink-0" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <span className="font-label text-label-lg text-on-surface block truncate">
-                          {svc.name}
-                        </span>
-                        <span className="font-body text-body-sm text-outline sm:hidden">
-                          {svc.durationDays ? `${svc.durationDays}d` : 'No duration'} ·{' '}
-                          {svc.requiredDocuments.length} doc(s) ·{' '}
-                          {svc.defaultChecklistSteps.length} step(s)
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap font-label text-label-md text-on-surface tabular-nums">
-                    {formatInr(svc.price)}
-                  </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell font-body text-body-md text-on-surface-variant tabular-nums">
-                    {svc.durationDays ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
-                        <span>
-                          {svc.durationDays} day{svc.durationDays === 1 ? '' : 's'}
-                        </span>
-                      </span>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="px-gutter-md py-2.5 hidden md:table-cell">
-                    {svc.requiredDocuments.length === 0 ? (
-                      <span className="font-body text-body-sm text-outline">—</span>
-                    ) : (
-                      <div className="flex items-center gap-1.5 font-body text-body-sm text-on-surface-variant max-w-xs">
-                        <FileText className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {svc.requiredDocuments.length} doc
-                          {svc.requiredDocuments.length === 1 ? '' : 's'} ·{' '}
-                          {svc.requiredDocuments.slice(0, 2).join(', ')}
-                        </span>
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-gutter-md py-2.5 hidden lg:table-cell">
-                    {svc.defaultChecklistSteps.length === 0 ? (
-                      <span className="font-body text-body-sm text-outline">—</span>
-                    ) : (
-                      <div className="flex items-center gap-1.5 font-body text-body-sm text-on-surface-variant">
-                        <CheckSquare className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />
-                        <span>
-                          {svc.defaultChecklistSteps.length} step
-                          {svc.defaultChecklistSteps.length === 1 ? '' : 's'}
-                        </span>
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-gutter-md py-2.5 text-right tabular-nums hidden xl:table-cell font-label text-label-md text-info">
-                    {svc.activeTasks}
-                  </td>
-                  <td className="px-gutter-md py-2.5 whitespace-nowrap">
-                    <span
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          ) : (
+            <table className="w-full border-collapse text-left">
+              <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
+                <tr>
+                  <th className="min-w-[210px] px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant">
+                    Service Name
+                  </th>
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                    Price (INR)
+                  </th>
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden sm:table-cell">
+                    Duration
+                  </th>
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell text-right">
+                    Req. Docs
+                  </th>
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell text-right">
+                    Checklist
+                  </th>
+                  <th className="px-gutter-md py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
+                    Status
+                  </th>
+                  <th className="px-gutter-sm py-gutter-sm text-right w-10">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant">
+                {filtered.map((svc) => {
+                  const isSelected = selectedService?.id === svc.id;
+                  return (
+                    <tr
+                      key={svc.id}
+                      onClick={() => {
+                        setSelectedId(svc.id);
+                        setMobileInspectorOpen(true);
+                      }}
                       className={cn(
-                        'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-md',
-                        svc.isActive
-                          ? 'bg-success-container text-on-success-container'
-                          : 'bg-surface-container text-on-surface-variant'
+                        'cursor-pointer transition-colors duration-state-change',
+                        isSelected ? 'bg-primary-container/35' : 'hover:bg-surface-container-low'
                       )}
                     >
-                      <span
-                        className={cn(
-                          'w-1.5 h-1.5 rounded-full',
-                          svc.isActive ? 'bg-success' : 'bg-outline'
-                        )}
-                      />
-                      {svc.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td
-                    className="px-gutter-sm py-gutter-sm text-right"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <DropdownMenu.Root>
-                      <DropdownMenu.Trigger asChild>
-                        <button
-                          type="button"
-                          aria-label={`Actions for ${svc.name}`}
-                          className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container"
+                      <td className="px-gutter-md py-2.5">
+                        <div className="flex items-center gap-gutter-sm">
+                          <GripVertical className="w-4 h-4 text-outline shrink-0" aria-hidden="true" />
+                          <div className="min-w-0">
+                            <span className="font-label text-label-lg text-on-surface block truncate">
+                              {svc.name}
+                            </span>
+                            <span className="font-body text-body-sm text-outline">
+                              {svc.activeTasks} active task{svc.activeTasks === 1 ? '' : 's'}
+                              {svc.requiredDocuments.length > 0 &&
+                                ` · ${svc.requiredDocuments.length} doc${svc.requiredDocuments.length === 1 ? '' : 's'}`}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap font-label text-label-md text-on-surface tabular-nums">
+                        {formatInr(svc.price)}
+                      </td>
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden sm:table-cell font-body text-body-md text-on-surface-variant tabular-nums">
+                        {svc.durationDays
+                          ? `${svc.durationDays} day${svc.durationDays === 1 ? '' : 's'}`
+                          : '—'}
+                      </td>
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden md:table-cell text-right tabular-nums font-body text-body-md text-on-surface-variant">
+                        {svc.requiredDocuments.length}
+                      </td>
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell text-right tabular-nums font-body text-body-md text-on-surface-variant">
+                        {svc.defaultChecklistSteps.length}
+                      </td>
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-sm',
+                            svc.isActive
+                              ? 'bg-success-container text-on-success-container'
+                              : 'bg-surface-container text-on-surface-variant'
+                          )}
                         >
-                          <MoreHorizontal className="w-4 h-4" />
-                        </button>
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Portal>
-                        <DropdownMenu.Content
-                          align="end"
-                          className="z-50 w-48 rounded-md bg-surface border border-outline-variant shadow-overlay py-1"
-                        >
-                          <DropdownMenu.Item
-                            onSelect={() => openEditDrawer(svc)}
-                            className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                          >
-                            Edit Service
-                          </DropdownMenu.Item>
-                          <DropdownMenu.Item
-                            onSelect={() => moveService(svc, 'UP')}
-                            className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Move Up</span>
-                          </DropdownMenu.Item>
-                          <DropdownMenu.Item
-                            onSelect={() => moveService(svc, 'DOWN')}
-                            className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Move Down</span>
-                          </DropdownMenu.Item>
-                          <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
-                          <DropdownMenu.Item
-                            onSelect={() => {
-                              if (svc.isActive) {
-                                setDeactivateTarget(svc);
-                              } else {
-                                toggleServiceActive(svc);
-                              }
-                            }}
+                          <span
                             className={cn(
-                              'px-gutter-md py-1.5 font-body text-body-md cursor-pointer outline-none',
-                              svc.isActive
-                                ? 'text-error hover:bg-error-container/40'
-                                : 'text-success hover:bg-success-container/40'
+                              'w-1.5 h-1.5 rounded-full',
+                              svc.isActive ? 'bg-success' : 'bg-outline'
                             )}
-                          >
-                            {svc.isActive ? 'Deactivate Service' : 'Activate Service'}
-                          </DropdownMenu.Item>
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Portal>
-                    </DropdownMenu.Root>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                          />
+                          {svc.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td
+                        className="px-gutter-sm py-gutter-sm text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <DropdownMenu.Root>
+                          <DropdownMenu.Trigger asChild>
+                            <button
+                              type="button"
+                              aria-label={`Actions for ${svc.name}`}
+                              className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container"
+                            >
+                              <MoreHorizontal className="w-4 h-4" />
+                            </button>
+                          </DropdownMenu.Trigger>
+                          <DropdownMenu.Portal>
+                            <DropdownMenu.Content
+                              align="end"
+                              className="z-50 w-52 rounded-md bg-surface border border-outline-variant shadow-overlay py-1"
+                            >
+                              {svc.isActive && (
+                                <DropdownMenu.Item asChild>
+                                  <Link
+                                    href={`/tasks/new?serviceId=${svc.id}`}
+                                    className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-primary hover:bg-surface-container-low outline-none"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Create Task</span>
+                                  </Link>
+                                </DropdownMenu.Item>
+                              )}
+                              <DropdownMenu.Item
+                                onSelect={() => copyRequiredDocs(svc)}
+                                className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                              >
+                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Copy Required Docs</span>
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
+                                onSelect={() => openEditDrawer(svc)}
+                                className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                              >
+                                <Edit className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Edit Service</span>
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
+                                onSelect={() => openDuplicateDrawer(svc)}
+                                className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                              >
+                                Duplicate Service
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                              <DropdownMenu.Item
+                                onSelect={() => moveService(svc, 'UP')}
+                                className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Move Up</span>
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
+                                onSelect={() => moveService(svc, 'DOWN')}
+                                className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Move Down</span>
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                              <DropdownMenu.Item
+                                onSelect={() => {
+                                  if (svc.isActive) {
+                                    setDeactivateTarget(svc);
+                                  } else {
+                                    toggleServiceActive(svc);
+                                  }
+                                }}
+                                className={cn(
+                                  'px-gutter-md py-1.5 font-body text-body-md cursor-pointer outline-none',
+                                  svc.isActive
+                                    ? 'text-error hover:bg-error-container/40'
+                                    : 'text-success hover:bg-success-container/40'
+                                )}
+                              >
+                                {svc.isActive ? 'Deactivate Service' : 'Activate Service'}
+                              </DropdownMenu.Item>
+                            </DropdownMenu.Content>
+                          </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Right Inspection Panel */}
+        {selectedService && (
+          <>
+            {mobileInspectorOpen && (
+              <div
+                className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+                onClick={() => setMobileInspectorOpen(false)}
+                aria-hidden="true"
+              />
+            )}
+
+            <aside
+              aria-label="Service details preview"
+              className={cn(
+                'w-full max-w-[440px] lg:w-[410px] xl:w-[450px] shrink-0 border-l border-outline-variant bg-surface overflow-y-auto flex-col',
+                mobileInspectorOpen
+                  ? 'fixed inset-y-0 right-0 z-40 flex shadow-overlay lg:static lg:z-auto lg:shadow-none'
+                  : 'hidden lg:flex'
+              )}
+            >
+              <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
+                <div className="flex items-center gap-gutter-sm min-w-0">
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full font-label text-label-sm',
+                      selectedService.isActive
+                        ? 'bg-success-container text-on-success-container'
+                        : 'bg-surface-container text-on-surface-variant'
+                    )}
+                  >
+                    {selectedService.isActive ? 'Active' : 'Inactive'}
+                  </span>
+                  <span className="font-body text-body-sm text-outline tabular-nums">
+                    {selectedService.activeTasks} active / {selectedService.totalTasks} total tasks
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileInspectorOpen(false)}
+                  aria-label="Close service preview"
+                  className="lg:hidden inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-gutter-lg space-y-gutter-lg flex-1">
+                <div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    {selectedService.name}
+                  </h2>
+                </div>
+
+                {/* Quick Metrics */}
+                <dl className="grid grid-cols-2 gap-gutter-md p-gutter-md rounded border border-outline-variant bg-surface-container-low">
+                  <div>
+                    <dt className="font-label text-label-sm text-outline">Price (INR)</dt>
+                    <dd className="font-headline text-headline-sm text-on-surface mt-0.5 tabular-nums">
+                      {formatInr(selectedService.price)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-label text-label-sm text-outline">Turnaround Duration</dt>
+                    <dd className="font-headline text-headline-sm text-on-surface mt-0.5 tabular-nums flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-outline" aria-hidden="true" />
+                      <span>
+                        {selectedService.durationDays
+                          ? `${selectedService.durationDays} day${selectedService.durationDays === 1 ? '' : 's'}`
+                          : '—'}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Primary Workflow Actions */}
+                <div className="flex flex-wrap items-center gap-gutter-sm">
+                  {selectedService.isActive && (
+                    <Link
+                      href={`/tasks/new?serviceId=${selectedService.id}`}
+                      className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Create Task</span>
+                    </Link>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => copyRequiredDocs(selectedService)}
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copy Req. Docs</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openEditDrawer(selectedService)}
+                  >
+                    <Edit className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openDuplicateDrawer(selectedService)}
+                  >
+                    <span>Duplicate</span>
+                  </Button>
+                </div>
+
+                {/* Required Documents Full List */}
+                <div className="space-y-gutter-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-label text-label-md text-on-surface">
+                      <FileText className="w-4 h-4 text-primary" aria-hidden="true" />
+                      <span>Required Documents ({selectedService.requiredDocuments.length})</span>
+                    </div>
+                  </div>
+                  {selectedService.requiredDocuments.length === 0 ? (
+                    <p className="font-body text-body-sm text-outline rounded border border-dashed border-outline-variant p-gutter-md">
+                      No required documents configured yet. Click Edit to add documents.
+                    </p>
+                  ) : (
+                    <ol className="divide-y divide-outline-variant rounded border border-outline-variant bg-surface">
+                      {selectedService.requiredDocuments.map((doc, idx) => (
+                        <li
+                          key={idx}
+                          className="px-gutter-md py-2 flex items-start gap-2 font-body text-body-md text-on-surface"
+                        >
+                          <span className="font-mono text-mono-sm text-outline mt-0.5">
+                            {idx + 1}.
+                          </span>
+                          <span>{doc}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+
+                {/* Checklist Steps Full List */}
+                <div className="space-y-gutter-xs">
+                  <div className="flex items-center gap-1.5 font-label text-label-md text-on-surface">
+                    <CheckSquare className="w-4 h-4 text-success" aria-hidden="true" />
+                    <span>Checklist Steps ({selectedService.defaultChecklistSteps.length})</span>
+                  </div>
+                  {selectedService.defaultChecklistSteps.length === 0 ? (
+                    <p className="font-body text-body-sm text-outline rounded border border-dashed border-outline-variant p-gutter-md">
+                      No checklist steps configured yet. Click Edit to add template steps.
+                    </p>
+                  ) : (
+                    <ol className="divide-y divide-outline-variant rounded border border-outline-variant bg-surface">
+                      {selectedService.defaultChecklistSteps.map((step, idx) => (
+                        <li
+                          key={idx}
+                          className="px-gutter-md py-2 flex items-start gap-2 font-body text-body-md text-on-surface"
+                        >
+                          <span className="font-mono text-mono-sm text-outline mt-0.5">
+                            {idx + 1}.
+                          </span>
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </div>
+            </aside>
+          </>
         )}
       </main>
 
-      {/* Add / Edit Service Slide-Over Drawer */}
+      {/* Add / Edit / Duplicate Service Slide-Over Drawer */}
       <SlideOverDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
@@ -613,7 +913,7 @@ export function ServicesWorkspaceView({
 
           <ServiceStringListField
             label="Required Documents List"
-            helperText="Documents needed from the NGO client before/during filing."
+            helperText="Documents needed from the NGO client (supports pasting multiple lines)."
             items={draft.requiredDocuments}
             placeholderPrefix="Required document"
             addLabel="Add Document"
@@ -639,7 +939,7 @@ export function ServicesWorkspaceView({
               Cancel
             </Button>
             <Button type="submit" loading={saving}>
-              {editingService ? 'Save Changes' : 'Add Service'}
+              {editingService ? 'Save Changes' : 'Save Service'}
             </Button>
           </div>
         </form>

@@ -8,7 +8,7 @@ import { TaskForm } from '@/components/tasks/TaskForm';
 export default async function NewTaskPage({
   searchParams,
 }: {
-  searchParams: Promise<{ clientId?: string; ownerId?: string }>;
+  searchParams: Promise<{ clientId?: string; ownerId?: string; serviceId?: string }>;
 }) {
   const { user } = await requirePageAuth();
   const sp = await searchParams;
@@ -22,7 +22,9 @@ export default async function NewTaskPage({
     WorkspaceSettings.findOne({ key: 'default' }).lean(),
   ]);
 
-  const firstServiceDays = services[0]?.durationDays;
+  const preselectedService =
+    (sp.serviceId && services.find((s) => String(s._id) === sp.serviceId)) || services[0];
+  const firstServiceDays = preselectedService?.durationDays;
   const defaultDue = new Date(
     Date.now() + (firstServiceDays && firstServiceDays > 0 ? firstServiceDays : 7) * 86400_000
   )
@@ -57,7 +59,7 @@ export default async function NewTaskPage({
           title: '',
           description: '',
           clientId: preselectedClientId,
-          serviceCategoryId: services[0] ? String(services[0]._id) : '',
+          serviceCategoryId: preselectedService ? String(preselectedService._id) : '',
           initialOwnerId: sp.ownerId || '',
           priority: settings?.defaultPriority ?? 'MEDIUM',
           dueDate: defaultDue,

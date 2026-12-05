@@ -2,12 +2,13 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Clock, FileText, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input, Select, Textarea } from '@/components/ui/FormControls';
 import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
+import { formatInr } from '@/lib/utils';
 
 export interface QuickTaskFormState {
   title: string;
@@ -15,6 +16,14 @@ export interface QuickTaskFormState {
   serviceCategoryId: string;
   initialOwnerId: string;
   dueDate: string;
+}
+
+export interface QuickServiceOption {
+  id: string;
+  name: string;
+  price?: number | null;
+  durationDays?: number | null;
+  requiredDocuments?: string[];
 }
 
 export function TaskQuickModals({
@@ -53,7 +62,7 @@ export function TaskQuickModals({
   onQuickFormChange: (next: QuickTaskFormState) => void;
   onQuickCreateSubmit: (e: React.FormEvent) => void;
   clientOptions: Array<{ id: string; name: string }>;
-  services: Array<{ id: string; name: string }>;
+  services: QuickServiceOption[];
   teammates: Array<{ id: string; name: string }>;
   currentUserId: string;
   addClientOpen: boolean;
@@ -62,6 +71,8 @@ export function TaskQuickModals({
   isAdmin?: boolean;
   busy: boolean;
 }) {
+  const [dueDateCustomized, setDueDateCustomized] = React.useState(false);
+  const selectedService = services.find((s) => s.id === quickForm.serviceCategoryId) || null;
   return (
     <>
       <Modal
@@ -150,9 +161,21 @@ export function TaskQuickModals({
               <Select
                 required
                 value={quickForm.serviceCategoryId}
-                onChange={(e) =>
-                  onQuickFormChange({ ...quickForm, serviceCategoryId: e.target.value })
-                }
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  const nextSvc = services.find((s) => s.id === nextId);
+                  const nextDue =
+                    !dueDateCustomized && nextSvc?.durationDays && nextSvc.durationDays > 0
+                      ? new Date(Date.now() + nextSvc.durationDays * 86400_000)
+                          .toISOString()
+                          .slice(0, 10)
+                      : quickForm.dueDate;
+                  onQuickFormChange({
+                    ...quickForm,
+                    serviceCategoryId: nextId,
+                    dueDate: nextDue,
+                  });
+                }}
                 className="px-gutter-sm"
               >
                 {services.length === 0 && <option value="">No active services</option>}
@@ -164,6 +187,38 @@ export function TaskQuickModals({
               </Select>
             </div>
           </div>
+
+          {selectedService &&
+            (selectedService.price !== null ||
+              selectedService.durationDays ||
+              (selectedService.requiredDocuments &&
+                selectedService.requiredDocuments.length > 0)) && (
+              <div className="rounded border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm space-y-1">
+                <div className="flex flex-wrap items-center gap-gutter-sm font-label text-label-sm text-on-surface">
+                  {selectedService.price !== null && selectedService.price !== undefined && (
+                    <span>Fee: {formatInr(selectedService.price)}</span>
+                  )}
+                  {selectedService.durationDays && (
+                    <span className="inline-flex items-center gap-1 text-on-surface-variant">
+                      <Clock className="w-3 h-3" aria-hidden="true" />
+                      <span>
+                        {selectedService.durationDays} day
+                        {selectedService.durationDays === 1 ? '' : 's'}
+                      </span>
+                    </span>
+                  )}
+                </div>
+                {selectedService.requiredDocuments &&
+                  selectedService.requiredDocuments.length > 0 && (
+                    <div className="flex items-start gap-1 font-body text-body-sm text-on-surface-variant">
+                      <FileText className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        <strong>Docs:</strong> {selectedService.requiredDocuments.join(', ')}
+                      </span>
+                    </div>
+                  )}
+              </div>
+            )}
 
           <div className="grid grid-cols-2 gap-gutter-md">
             <div className="space-y-1">
@@ -189,7 +244,10 @@ export function TaskQuickModals({
                 type="date"
                 required
                 value={quickForm.dueDate}
-                onChange={(e) => onQuickFormChange({ ...quickForm, dueDate: e.target.value })}
+                onChange={(e) => {
+                  setDueDateCustomized(true);
+                  onQuickFormChange({ ...quickForm, dueDate: e.target.value });
+                }}
                 className="px-gutter-sm tabular-nums"
               />
             </div>

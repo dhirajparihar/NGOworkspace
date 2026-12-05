@@ -15,7 +15,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import { TaskInspectionDrawer, DrawerActivityDTO } from './TaskInspectionDrawer';
-import { TaskQuickModals } from './TaskQuickModals';
+import { QuickServiceOption, TaskQuickModals } from './TaskQuickModals';
 import { cn, formatDate, getInitials } from '@/lib/utils';
 import { TaskPriority, TaskStatus } from '@/models/constants';
 
@@ -53,7 +53,7 @@ export function TaskWorkspaceView({
   mode: 'admin' | 'employee';
   initialTasks: TaskRowDTO[];
   clients: Array<{ id: string; name: string }>;
-  services: Array<{ id: string; name: string }>;
+  services: QuickServiceOption[];
   teammates: Array<{ id: string; name: string }>;
   currentUser: { id: string; name: string };
   requireHandoverNote: boolean;
@@ -83,12 +83,19 @@ export function TaskWorkspaceView({
   const [clientOptions, setClientOptions] = useState(clients);
   const [addClientOpen, setAddClientOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [quickForm, setQuickForm] = useState({
-    title: '',
-    clientId: clients[0]?.id || '',
-    serviceCategoryId: services[0]?.id || '',
-    initialOwnerId: mode === 'employee' ? currentUser.id : '',
-    dueDate: new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10),
+  const [quickForm, setQuickForm] = useState(() => {
+    const initialDays = services[0]?.durationDays;
+    return {
+      title: '',
+      clientId: clients[0]?.id || '',
+      serviceCategoryId: services[0]?.id || '',
+      initialOwnerId: mode === 'employee' ? currentUser.id : '',
+      dueDate: new Date(
+        Date.now() + (initialDays && initialDays > 0 ? initialDays : 7) * 86400_000
+      )
+        .toISOString()
+        .slice(0, 10),
+    };
   });
 
   function handleClientCreated(created: CreatedClientDTO) {

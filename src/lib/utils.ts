@@ -44,6 +44,15 @@ export function formatInr(amount: number | null | undefined): string {
   }).format(amount);
 }
 
+export function formatRequiredDocsMessage(serviceName: string, docs: string[]): string {
+  const cleaned = docs.map((doc) => doc.trim()).filter(Boolean);
+  if (cleaned.length === 0) {
+    return `Required documents for ${serviceName}: None specified`;
+  }
+  const lines = cleaned.map((doc, idx) => `${idx + 1}. ${doc}`);
+  return `Required documents for ${serviceName}:\n${lines.join('\n')}`;
+}
+
 export function formatRelativeTime(date: Date | string | null | undefined): string {
   if (!date) return 'Never';
   const d = typeof date === 'string' ? new Date(date) : date;

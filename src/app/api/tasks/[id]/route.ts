@@ -17,13 +17,21 @@ export async function GET(
 
     const task = await Task.findById(id)
       .populate('clientId', 'name orgType registrationNumber')
-      .populate('serviceCategoryId', 'name')
+      .populate('serviceCategoryId', 'name price durationDays requiredDocuments')
       .populate('currentOwnerId', 'name email')
       .populate('createdById', 'name role')
       .populate('lastUpdatedById', 'name')
       .lean();
 
     if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
+
+    const serviceObj = task.serviceCategoryId as unknown as {
+      _id?: unknown;
+      name?: string;
+      price?: number | null;
+      durationDays?: number | null;
+      requiredDocuments?: string[];
+    } | null;
 
     const [activities, documents, clientDocuments] = await Promise.all([
       TaskActivity.find({ taskId: task._id }).sort({ createdAt: -1 }).lean(),
@@ -39,10 +47,11 @@ export async function GET(
         description: task.description,
         clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
         clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',
-        serviceCategoryId: String(
-          (task.serviceCategoryId as unknown as { _id?: unknown })?._id || task.serviceCategoryId
-        ),
-        serviceName: (task.serviceCategoryId as unknown as { name?: string })?.name || 'General',
+        serviceCategoryId: String(serviceObj?._id || task.serviceCategoryId),
+        serviceName: serviceObj?.name || 'General',
+        servicePrice: serviceObj?.price ?? null,
+        serviceDurationDays: serviceObj?.durationDays ?? null,
+        serviceRequiredDocuments: serviceObj?.requiredDocuments || [],
         ownerId: task.currentOwnerId
           ? String((task.currentOwnerId as unknown as { _id?: unknown })?._id || task.currentOwnerId)
           : null,

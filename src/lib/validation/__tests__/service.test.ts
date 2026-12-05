@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatInr } from '@/lib/utils';
+import { formatInr, formatRequiredDocsMessage } from '@/lib/utils';
 import { createServiceSchema, updateServiceSchema } from '../service';
 
 describe('Service validation & INR formatting', () => {
@@ -53,5 +53,15 @@ describe('Service validation & INR formatting', () => {
     expect(updated.success).toBe(true);
     expect(formatInr(150000)).toBe('₹1,50,000');
     expect(formatInr(null)).toBe('—');
+  });
+
+  it('formats numbered required document share messages and handles empty lists', () => {
+    expect(
+      formatRequiredDocsMessage('12A Registration', ['Trust Deed', 'PAN Card', '  '])
+    ).toBe('Required documents for 12A Registration:\n1. Trust Deed\n2. PAN Card');
+
+    expect(formatRequiredDocsMessage('General Consultation', [])).toBe(
+      'Required documents for General Consultation: None specified'
+    );
   });
 });

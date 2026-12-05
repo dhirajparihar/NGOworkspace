@@ -2,10 +2,18 @@ import { connectDB } from '@/lib/db';
 import { Client, ServiceCategory, Task, User, WorkspaceSettings } from '@/models';
 import type { TaskRowDTO } from '@/components/tasks/TaskWorkspaceView';
 
+export interface WorkspaceServiceOption {
+  id: string;
+  name: string;
+  price: number | null;
+  durationDays: number | null;
+  requiredDocuments: string[];
+}
+
 export async function getTasksWorkspaceData(): Promise<{
   initialTasks: TaskRowDTO[];
   clients: Array<{ id: string; name: string }>;
-  services: Array<{ id: string; name: string }>;
+  services: WorkspaceServiceOption[];
   teammates: Array<{ id: string; name: string }>;
   requireHandoverNote: boolean;
 }> {
@@ -22,7 +30,10 @@ export async function getTasksWorkspaceData(): Promise<{
       .sort({ name: 1 })
       .select('_id name')
       .lean(),
-    ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1 }).select('_id name').lean(),
+    ServiceCategory.find({ isActive: true })
+      .sort({ sortOrder: 1 })
+      .select('_id name price durationDays requiredDocuments')
+      .lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
     WorkspaceSettings.findOne({ key: 'default' }).lean(),
   ]);
@@ -55,7 +66,13 @@ export async function getTasksWorkspaceData(): Promise<{
   return {
     initialTasks,
     clients: clients.map((c) => ({ id: String(c._id), name: c.name })),
-    services: services.map((s) => ({ id: String(s._id), name: s.name })),
+    services: services.map((s) => ({
+      id: String(s._id),
+      name: s.name,
+      price: s.price ?? null,
+      durationDays: s.durationDays ?? null,
+      requiredDocuments: s.requiredDocuments || [],
+    })),
     teammates: users.map((u) => ({ id: String(u._id), name: u.name })),
     requireHandoverNote: settings?.requireHandoverNote ?? true,
   };

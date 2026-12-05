@@ -9,7 +9,9 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   CheckCircle2,
+  Copy,
   Edit,
+  FileText,
   Hand,
   Lock,
   LogOut,
@@ -23,7 +25,14 @@ import { Input, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
 import { TaskDetailsModals } from './TaskDetailsModals';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
-import { cn, formatDate, formatRelativeTime, getInitials } from '@/lib/utils';
+import {
+  cn,
+  formatDate,
+  formatInr,
+  formatRelativeTime,
+  formatRequiredDocsMessage,
+  getInitials,
+} from '@/lib/utils';
 import { TaskPriority, TaskStatus, TASK_STATUS_LABELS, UserRole } from '@/models/constants';
 
 export interface ChecklistItemDTO {
@@ -42,6 +51,9 @@ export interface TaskDetailFullDTO {
   clientId: string;
   clientName: string;
   serviceName: string;
+  servicePrice?: number | null;
+  serviceDurationDays?: number | null;
+  serviceRequiredDocuments?: string[];
   ownerId: string | null;
   ownerName: string | null;
   createdByName: string;
@@ -455,6 +467,22 @@ export function TaskDetailsView({
               <span className="block font-label text-label-lg text-on-surface">
                 {task.serviceName}
               </span>
+              {(task.servicePrice !== null && task.servicePrice !== undefined) ||
+              task.serviceDurationDays ? (
+                <span className="block font-body text-body-sm text-on-surface-variant tabular-nums">
+                  {task.servicePrice !== null && task.servicePrice !== undefined
+                    ? `Fee: ${formatInr(task.servicePrice)}`
+                    : ''}
+                  {task.servicePrice !== null &&
+                  task.servicePrice !== undefined &&
+                  task.serviceDurationDays
+                    ? ' · '
+                    : ''}
+                  {task.serviceDurationDays
+                    ? `${task.serviceDurationDays} day${task.serviceDurationDays === 1 ? '' : 's'}`
+                    : ''}
+                </span>
+              ) : null}
             </div>
             <div className="space-y-gutter-xs">
               <span className="block font-label text-label-sm text-outline uppercase">
@@ -562,6 +590,49 @@ export function TaskDetailsView({
                   </div>
                 )}
               </div>
+
+              {task.serviceRequiredDocuments && task.serviceRequiredDocuments.length > 0 && (
+                <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <div className="flex items-center gap-1.5">
+                      <FileText className="w-4 h-4 text-primary" aria-hidden="true" />
+                      <h2 className="font-headline text-headline-sm text-on-surface">
+                        Required Client Documents ({task.serviceRequiredDocuments.length})
+                      </h2>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(
+                          formatRequiredDocsMessage(
+                            task.serviceName,
+                            task.serviceRequiredDocuments || []
+                          )
+                        );
+                        showToast('Required documents list copied to clipboard.');
+                      }}
+                    >
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copy Docs List</span>
+                    </Button>
+                  </div>
+                  <ol className="divide-y divide-outline-variant border border-outline-variant rounded">
+                    {task.serviceRequiredDocuments.map((doc, idx) => (
+                      <li
+                        key={idx}
+                        className="px-gutter-md py-1.5 flex items-start gap-2 font-body text-body-md text-on-surface"
+                      >
+                        <span className="font-mono text-mono-sm text-outline mt-0.5">
+                          {idx + 1}.
+                        </span>
+                        <span>{doc}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
 
               {/* Document Checklist & Sign-Off Gate */}
               <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">

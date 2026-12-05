@@ -19,13 +19,20 @@ export default async function TaskDetailPage({
 
   const task = await Task.findById(id)
     .populate('clientId', 'name')
-    .populate('serviceCategoryId', 'name')
+    .populate('serviceCategoryId', 'name price durationDays requiredDocuments')
     .populate('currentOwnerId', 'name')
     .populate('createdById', 'name')
     .populate('lastUpdatedById', 'name')
     .lean();
 
   if (!task) notFound();
+
+  const serviceObj = task.serviceCategoryId as unknown as {
+    name?: string;
+    price?: number | null;
+    durationDays?: number | null;
+    requiredDocuments?: string[];
+  } | null;
 
   const [counts, activities, documents, clientDocuments, teammates, settings] = await Promise.all([
     getShellCounts(user),
@@ -46,8 +53,10 @@ export default async function TaskDetailPage({
           description: task.description,
           clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
           clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',
-          serviceName:
-            (task.serviceCategoryId as unknown as { name?: string })?.name || 'General',
+          serviceName: serviceObj?.name || 'General',
+          servicePrice: serviceObj?.price ?? null,
+          serviceDurationDays: serviceObj?.durationDays ?? null,
+          serviceRequiredDocuments: serviceObj?.requiredDocuments || [],
           ownerId: task.currentOwnerId
             ? String((task.currentOwnerId as unknown as { _id?: unknown })?._id || task.currentOwnerId)
             : null,
