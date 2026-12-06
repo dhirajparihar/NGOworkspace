@@ -15,45 +15,67 @@ export default async function EmployeeWorkspacePage() {
   const { user } = await requirePageAuth();
   await connectDB();
 
-  const [counts, myTasks, poolTasks, totalPoolCount, completedByMe, recentActivities] =
-    await Promise.all([
-      getShellCounts(user),
-      Task.find({
-        currentOwnerId: user.id,
-        status: { $nin: ['COMPLETED', 'ARCHIVED'] },
-      })
-        .populate('clientId', 'name')
-        .populate('serviceCategoryId', 'name')
-        .sort({ dueDate: 1 })
-        .lean(),
-      Task.find({
-        currentOwnerId: null,
-        status: { $in: ['AVAILABLE', 'RELEASED'] },
-      })
-        .populate('clientId', 'name')
-        .populate('serviceCategoryId', 'name')
-        .sort({ dueDate: 1 })
-        .limit(6)
-        .lean(),
-      Task.countDocuments({
-        currentOwnerId: null,
-        status: { $in: ['AVAILABLE', 'RELEASED'] },
-      }),
-      Task.countDocuments({ currentOwnerId: user.id, status: 'COMPLETED' }),
-      TaskActivity.find({ actorId: user.id })
-        .populate('taskId', 'code')
-        .sort({ createdAt: -1 })
-        .limit(8)
-        .lean(),
-    ]);
-
   const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const endOfDay = startOfDay + 86400_000;
-  const dueTodayCount = myTasks.filter((t) => {
-    const ms = new Date(t.dueDate).getTime();
-    return ms >= startOfDay && ms < endOfDay;
-  }).length;
+  const todayIstKey = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  const istStartOfDay = new Date(`${todayIstKey}T00:00:00.000+05:30`);
+  const istEndOfDay = new Date(istStartOfDay.getTime() + 86400_000);
+
+  const [
+    counts,
+    myActiveCount,
+    dueTodayCount,
+    myTasks,
+    poolTasks,
+    totalPoolCount,
+    completedByMe,
+    recentActivities,
+  ] = await Promise.all([
+    getShellCounts(user),
+    Task.countDocuments({
+      currentOwnerId: user.id,
+      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+    }),
+    Task.countDocuments({
+      currentOwnerId: user.id,
+      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+      dueDate: { $gte: istStartOfDay, $lt: istEndOfDay },
+    }),
+    Task.find({
+      currentOwnerId: user.id,
+      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+    })
+      .select('code title clientId serviceCategoryId status priority dueDate')
+      .populate('clientId', 'name')
+      .populate('serviceCategoryId', 'name')
+      .sort({ dueDate: 1 })
+      .limit(6)
+      .lean(),
+    Task.find({
+      currentOwnerId: null,
+      status: { $in: ['AVAILABLE', 'RELEASED'] },
+    })
+      .select('code title clientId serviceCategoryId priority dueDate latestHandoverNote')
+      .populate('clientId', 'name')
+      .populate('serviceCategoryId', 'name')
+      .sort({ dueDate: 1 })
+      .limit(6)
+      .lean(),
+    Task.countDocuments({
+      currentOwnerId: null,
+      status: { $in: ['AVAILABLE', 'RELEASED'] },
+    }),
+    Task.countDocuments({ currentOwnerId: user.id, status: 'COMPLETED' }),
+    TaskActivity.find({ actorId: user.id })
+      .populate('taskId', 'code')
+      .sort({ createdAt: -1 })
+      .limit(8)
+      .lean(),
+  ]);
 
   return (
     <AppShell user={user} {...counts}>
@@ -94,7 +116,7 @@ export default async function EmployeeWorkspacePage() {
               <ArrowRight className="w-3.5 h-3.5 text-outline group-hover:text-primary" />
             </div>
             <p className="mt-gutter-sm font-headline text-headline-lg text-on-surface tabular-nums">
-              {myTasks.length}
+              {myActiveCount}
             </p>
           </Link>
 

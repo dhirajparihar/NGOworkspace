@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import { Schema, Document } from 'mongoose';
+import { compileModel } from '@/lib/db';
 import { ACCOUNT_STATUSES, AccountStatus, USER_ROLES, UserRole } from './constants';
 
 export interface IUser extends Document {
@@ -43,6 +44,6 @@ const UserSchema = new Schema<IUser>(
 );
 
 UserSchema.index({ role: 1, status: 1 });
+UserSchema.index({ status: 1, name: 1 });
 
-export const User: Model<IUser> =
-  (mongoose.models.User as Model<IUser>) || mongoose.model<IUser>('User', UserSchema);
+export const User = compileModel<IUser>('User', UserSchema);

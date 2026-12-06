@@ -13,15 +13,17 @@ export interface TaskCsvRow {
   latestHandoverNote?: string;
 }
 
+const IST_DATE_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function formatIstDateOnly(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
+  return IST_DATE_KEY_FMT.format(d);
 }
 
 export function formatTasksCsv(rows: TaskCsvRow[]): string {

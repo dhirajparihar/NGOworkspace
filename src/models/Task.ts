@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model, Types } from 'mongoose';
+import { Schema, Document, Types } from 'mongoose';
+import { compileModel } from '@/lib/db';
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -98,10 +99,11 @@ const TaskSchema = new Schema<ITask>(
 
 TaskSchema.index({ status: 1, dueDate: 1 });
 TaskSchema.index({ status: 1, lastUpdatedAt: -1 });
-TaskSchema.index({ currentOwnerId: 1, status: 1 });
+TaskSchema.index({ status: 1, completedAt: -1 });
+TaskSchema.index({ currentOwnerId: 1, status: 1, dueDate: 1 });
+TaskSchema.index({ currentOwnerId: 1, status: 1, completedAt: -1 });
 TaskSchema.index({ clientId: 1, status: 1 });
 TaskSchema.index({ contributorIds: 1, status: 1 });
 TaskSchema.index({ serviceCategoryId: 1 });
 
-export const Task: Model<ITask> =
-  (mongoose.models.Task as Model<ITask>) || mongoose.model<ITask>('Task', TaskSchema);
+export const Task = compileModel<ITask>('Task', TaskSchema);

@@ -15,16 +15,18 @@ export interface PaymentCsvRow {
   notes: string;
 }
 
+const IST_DATE_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function formatIstDateOnly(date: Date | string | null): string {
   if (!date) return '';
   const d = typeof date === 'string' ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
+  return IST_DATE_KEY_FMT.format(d);
 }
 
 export function formatPaymentsCsv(rows: PaymentCsvRow[]): string {

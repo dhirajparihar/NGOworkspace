@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model, Types } from 'mongoose';
+import { Schema, Document, Types } from 'mongoose';
+import { compileModel } from '@/lib/db';
 import { NOTIFICATION_CATEGORIES, NotificationCategory } from './constants';
 
 export interface INotification extends Document {
@@ -25,10 +26,10 @@ const NotificationSchema = new Schema<INotification>(
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'notifications' }
 );
 
+NotificationSchema.index({ userId: 1, createdAt: -1 });
 NotificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
 NotificationSchema.index({ userId: 1, taskId: 1, isRead: 1 });
+NotificationSchema.index({ userId: 1, taskId: 1, category: 1, createdAt: -1 });
 NotificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 90 });
 
-export const Notification: Model<INotification> =
-  (mongoose.models.Notification as Model<INotification>) ||
-  mongoose.model<INotification>('Notification', NotificationSchema);
+export const Notification = compileModel<INotification>('Notification', NotificationSchema);

@@ -26,7 +26,9 @@ export type SessionLookupResult =
   | { status: 'authenticated'; context: SessionContext }
   | { status: 'unauthenticated'; reason: 'missing' | 'expired' | 'revoked' | 'deactivated' };
 
-function toAuthUserDTO(u: IUser): AuthUserDTO {
+function toAuthUserDTO(
+  u: Pick<IUser, '_id' | 'name' | 'email' | 'phone' | 'title' | 'role' | 'mustChangePassword'>
+): AuthUserDTO {
   return {
     id: String(u._id),
     name: u.name,
@@ -123,7 +125,9 @@ export async function lookupSession(): Promise<SessionLookupResult> {
     }
   }
 
-  const user = await User.findById(session.userId);
+  const user = await User.findById(session.userId)
+    .select('_id name email phone title role status mustChangePassword')
+    .lean();
   if (!user || user.status !== 'ACTIVE') {
     session.revokedAt = now;
     await session.save();

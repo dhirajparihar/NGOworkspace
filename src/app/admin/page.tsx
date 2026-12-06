@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
+import { Types } from 'mongoose';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
@@ -10,6 +11,16 @@ import { StatusBadge } from '@/components/ui/Badge';
 import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
 
+function getIstStartOfToday(nowMs: number): Date {
+  const istKey = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(nowMs));
+  return new Date(`${istKey}T00:00:00.000+05:30`);
+}
+
 export default async function AdminDashboardPage({
   searchParams,
 }: {
@@ -19,23 +30,126 @@ export default async function AdminDashboardPage({
   const sp = await searchParams;
   const range = sp.range === '7d' || sp.range === 'quarter' ? sp.range : '30d';
   const days = range === '7d' ? 7 : range === 'quarter' ? 90 : 30;
-  const since = new Date(Date.now() - days * 86400_000);
+  const now = Date.now();
+  const since = new Date(now - days * 86400_000);
+  const istTodayStart = getIstStartOfToday(now);
 
   await connectDB();
 
-  const currentUtcMonth = new Date().getUTCMonth() + 1;
+  const currentIstMonth = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', month: 'numeric' }).format(
+      new Date(now)
+    )
+  );
   const currentMonthLabel =
-    MONTH_OPTIONS.find((m) => Number(m.value) === currentUtcMonth)?.label || 'This Month';
+    MONTH_OPTIONS.find((m) => Number(m.value) === currentIstMonth)?.label || 'This Month';
 
-  const [counts, allTasks, employees, recentActivities, monthAnniversaries] = await Promise.all([
+  const [
+    counts,
+    taskFacetArr,
+    myActiveCount,
+    myActiveTasks,
+    attentionTasks,
+    employees,
+    recentActivities,
+    monthAnniversaries,
+  ] = await Promise.all([
     getShellCounts(user),
-    Task.find({ status: { $ne: 'ARCHIVED' } })
+    Task.aggregate([
+      { $match: { status: { $ne: 'ARCHIVED' } } },
+      {
+        $facet: {
+          activeSummary: [
+            { $match: { status: { $ne: 'COMPLETED' } } },
+            {
+              $group: {
+                _id: null,
+                activeCount: { $sum: 1 },
+                unassignedCount: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $or: [
+                          { $eq: ['$currentOwnerId', null] },
+                          { $in: ['$status', ['AVAILABLE', 'RELEASED']] },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+                inProgressCount: {
+                  $sum: { $cond: [{ $eq: ['$status', 'IN_PROGRESS'] }, 1, 0] },
+                },
+                awaitingCount: {
+                  $sum: { $cond: [{ $eq: ['$status', 'AWAITING_CLIENT'] }, 1, 0] },
+                },
+                overdueCount: {
+                  $sum: { $cond: [{ $lt: ['$dueDate', istTodayStart] }, 1, 0] },
+                },
+              },
+            },
+          ],
+          completedInRange: [
+            { $match: { status: 'COMPLETED', completedAt: { $gte: since } } },
+            { $count: 'count' },
+          ],
+          ownerActive: [
+            { $match: { status: { $ne: 'COMPLETED' }, currentOwnerId: { $ne: null } } },
+            {
+              $group: {
+                _id: '$currentOwnerId',
+                active: { $sum: 1 },
+                overdue: {
+                  $sum: { $cond: [{ $lt: ['$dueDate', istTodayStart] }, 1, 0] },
+                },
+              },
+            },
+          ],
+          workedCounts: [
+            { $unwind: '$contributorIds' },
+            { $group: { _id: '$contributorIds', worked: { $sum: 1 } } },
+          ],
+          completedCounts: [
+            { $match: { status: 'COMPLETED', currentOwnerId: { $ne: null } } },
+            { $group: { _id: '$currentOwnerId', completed: { $sum: 1 } } },
+          ],
+        },
+      },
+    ]),
+    Task.countDocuments({
+      currentOwnerId: new Types.ObjectId(user.id),
+      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+    }),
+    Task.find({
+      currentOwnerId: new Types.ObjectId(user.id),
+      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+    })
+      .select('code title clientId serviceCategoryId status dueDate')
+      .populate('clientId', 'name')
+      .populate('serviceCategoryId', 'name')
+      .sort({ dueDate: 1 })
+      .limit(4)
+      .lean(),
+    Task.find({
+      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+      $or: [
+        { dueDate: { $lt: istTodayStart } },
+        { status: { $in: ['RELEASED', 'AVAILABLE', 'AWAITING_CLIENT'] } },
+      ],
+    })
+      .select('code title clientId serviceCategoryId currentOwnerId status dueDate')
       .populate('clientId', 'name')
       .populate('serviceCategoryId', 'name')
       .populate('currentOwnerId', 'name')
       .sort({ dueDate: 1 })
+      .limit(6)
       .lean(),
-    User.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
+    User.find({ status: 'ACTIVE' })
+      .select('_id name role lastActivityAt')
+      .sort({ name: 1 })
+      .lean(),
     TaskActivity.find()
       .populate('taskId', 'code title')
       .sort({ createdAt: -1 })
@@ -44,7 +158,7 @@ export default async function AdminDashboardPage({
     Client.find({
       organizationRegDate: { $ne: null },
       $expr: {
-        $eq: [{ $month: { date: '$organizationRegDate', timezone: 'UTC' } }, currentUtcMonth],
+        $eq: [{ $month: { date: '$organizationRegDate', timezone: 'UTC' } }, currentIstMonth],
       },
     })
       .sort({ name: 1 })
@@ -53,64 +167,56 @@ export default async function AdminDashboardPage({
       .lean(),
   ]);
 
-  const now = Date.now();
-  const activeTasks = allTasks.filter((t) => t.status !== 'COMPLETED');
-  const unassignedCount = activeTasks.filter(
-    (t) => !t.currentOwnerId || t.status === 'AVAILABLE' || t.status === 'RELEASED'
-  ).length;
-  const inProgressCount = activeTasks.filter((t) => t.status === 'IN_PROGRESS').length;
-  const awaitingCount = activeTasks.filter((t) => t.status === 'AWAITING_CLIENT').length;
-  const completedInRange = allTasks.filter(
-    (t) => t.status === 'COMPLETED' && t.completedAt && t.completedAt >= since
-  ).length;
-  const overdueTasks = activeTasks.filter((t) => new Date(t.dueDate).getTime() < now);
+  const facet = taskFacetArr[0] || {};
+  const summary = facet.activeSummary?.[0] || {
+    activeCount: 0,
+    unassignedCount: 0,
+    inProgressCount: 0,
+    awaitingCount: 0,
+    overdueCount: 0,
+  };
+  const activeCount: number = summary.activeCount ?? 0;
+  const unassignedCount: number = summary.unassignedCount ?? 0;
+  const inProgressCount: number = summary.inProgressCount ?? 0;
+  const awaitingCount: number = summary.awaitingCount ?? 0;
+  const overdueCount: number = summary.overdueCount ?? 0;
+  const completedInRange: number = facet.completedInRange?.[0]?.count ?? 0;
 
-  const myActiveTasks = activeTasks.filter(
-    (t) =>
-      t.currentOwnerId &&
-      String((t.currentOwnerId as unknown as { _id: unknown })._id) === user.id
+  const ownerActiveMap = new Map<string, { active: number; overdue: number }>(
+    (facet.ownerActive || []).map((r: { _id: unknown; active: number; overdue: number }) => [
+      String(r._id),
+      { active: r.active, overdue: r.overdue },
+    ])
   );
-
-  const attentionTasks = activeTasks
-    .filter(
-      (t) =>
-        new Date(t.dueDate).getTime() < now ||
-        t.status === 'RELEASED' ||
-        t.status === 'AVAILABLE' ||
-        t.status === 'AWAITING_CLIENT'
-    )
-    .slice(0, 6);
+  const workedMap = new Map<string, number>(
+    (facet.workedCounts || []).map((r: { _id: unknown; worked: number }) => [
+      String(r._id),
+      r.worked,
+    ])
+  );
+  const completedMap = new Map<string, number>(
+    (facet.completedCounts || []).map((r: { _id: unknown; completed: number }) => [
+      String(r._id),
+      r.completed,
+    ])
+  );
 
   const employeeStats = employees.map((emp) => {
     const idStr = String(emp._id);
-    const ownedActive = activeTasks.filter(
-      (t) =>
-        t.currentOwnerId &&
-        String((t.currentOwnerId as unknown as { _id: unknown })._id) === idStr
-    );
-    const worked = allTasks.filter((t) =>
-      t.contributorIds.some((c) => String(c) === idStr)
-    ).length;
-    const completed = allTasks.filter(
-      (t) =>
-        t.status === 'COMPLETED' &&
-        t.currentOwnerId &&
-        String((t.currentOwnerId as unknown as { _id: unknown })._id) === idStr
-    ).length;
-    const overdue = ownedActive.filter((t) => new Date(t.dueDate).getTime() < now).length;
+    const ownerStats = ownerActiveMap.get(idStr) || { active: 0, overdue: 0 };
     return {
       id: idStr,
       name: emp.name,
       role: emp.role,
-      active: ownedActive.length,
-      worked,
-      completed,
-      overdue,
+      active: ownerStats.active,
+      worked: workedMap.get(idStr) ?? 0,
+      completed: completedMap.get(idStr) ?? 0,
+      overdue: ownerStats.overdue,
       lastActivityAt: emp.lastActivityAt,
     };
   });
 
-  const totalOverview = Math.max(1, activeTasks.length + completedInRange);
+  const totalOverview = Math.max(1, activeCount + completedInRange);
   const overviewBars = [
     { label: 'Completed', count: completedInRange, color: 'bg-success' },
     { label: 'In Progress', count: inProgressCount, color: 'bg-info' },
@@ -119,7 +225,7 @@ export default async function AdminDashboardPage({
   ];
 
   const kpis = [
-    { label: 'Active Tasks', value: activeTasks.length, href: '/admin/tasks', tone: 'text-on-surface' },
+    { label: 'Active Tasks', value: activeCount, href: '/admin/tasks', tone: 'text-on-surface' },
     {
       label: 'Unassigned Tasks',
       value: unassignedCount,
@@ -141,9 +247,9 @@ export default async function AdminDashboardPage({
     { label: 'Completed Tasks', value: completedInRange, href: '/admin/reports', tone: 'text-success' },
     {
       label: 'Overdue Tasks',
-      value: overdueTasks.length,
+      value: overdueCount,
       href: '/admin/tasks?scope=overdue',
-      tone: overdueTasks.length > 0 ? 'text-error' : 'text-on-surface-variant',
+      tone: overdueCount > 0 ? 'text-error' : 'text-on-surface-variant',
     },
   ];
 
@@ -210,7 +316,7 @@ export default async function AdminDashboardPage({
             <section className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
               <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
                 <h2 className="font-headline text-headline-sm text-on-surface">
-                  My Active Tasks ({myActiveTasks.length})
+                  My Active Tasks ({myActiveCount})
                 </h2>
                 <Link
                   href="/admin/tasks?scope=mine"
@@ -448,7 +554,7 @@ export default async function AdminDashboardPage({
               <div className="flex items-center justify-between">
                 <h2 className="font-headline text-headline-sm text-on-surface">Task Overview</h2>
                 <span className="font-label text-label-sm text-outline tabular-nums">
-                  {activeTasks.length + completedInRange} total
+                  {activeCount + completedInRange} total
                 </span>
               </div>
               <div className="space-y-gutter-sm">
@@ -469,12 +575,12 @@ export default async function AdminDashboardPage({
                   );
                 })}
               </div>
-              {overdueTasks.length > 0 && (
+              {overdueCount > 0 && (
                 <div className="pt-gutter-sm border-t border-outline-variant flex items-center justify-between font-body text-body-sm">
                   <Link href="/admin/tasks?scope=overdue" className="text-error hover:underline font-label">
                     Overdue across active statuses
                   </Link>
-                  <span className="font-label text-error tabular-nums">{overdueTasks.length}</span>
+                  <span className="font-label text-error tabular-nums">{overdueCount}</span>
                 </div>
               )}
             </section>
@@ -485,7 +591,7 @@ export default async function AdminDashboardPage({
                   Registered in {currentMonthLabel}
                 </h2>
                 <Link
-                  href={`/admin/clients?regMonth=${currentUtcMonth}`}
+                  href={`/admin/clients?regMonth=${currentIstMonth}`}
                   className="font-label text-label-md text-primary hover:underline"
                 >
                   View all

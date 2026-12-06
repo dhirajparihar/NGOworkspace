@@ -51,13 +51,15 @@ const PRIORITY_RANK: Record<TaskPriority, number> = {
   LOW: 3,
 };
 
+const IST_DATE_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function toIstDateKey(date: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  return IST_DATE_KEY_FMT.format(date);
 }
 
 function parseDateKeyUtcMs(dateKey: string): number {

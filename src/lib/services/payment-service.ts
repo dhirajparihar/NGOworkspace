@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { withTransaction } from '@/lib/db';
+import { connectDB, withTransaction } from '@/lib/db';
 import {
   Client,
   ClientType,
@@ -131,6 +131,7 @@ export async function getPaymentById(paymentId: string): Promise<PaymentRecordDT
   if (!Types.ObjectId.isValid(paymentId)) {
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
   }
+  await connectDB();
   const doc = await PaymentRecord.findById(paymentId)
     .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
@@ -464,6 +465,7 @@ export async function deletePaymentRecord(_actor: AuthUserDTO, paymentId: string
   if (!Types.ObjectId.isValid(paymentId)) {
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
   }
+  await connectDB();
   const deleted = await PaymentRecord.findByIdAndDelete(paymentId);
   if (!deleted) {
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
@@ -474,6 +476,7 @@ export async function listAllPayments(params: PaymentFilterParams = {}): Promise
   payments: PaymentRecordDTO[];
   kpis: PaymentSummaryKPI;
 }> {
+  await connectDB();
   const docs = await PaymentRecord.find({})
     .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
@@ -493,6 +496,7 @@ export async function getTaskPayments(taskId: string): Promise<{
   if (!Types.ObjectId.isValid(taskId)) {
     return { payments: [], summary: { totalBilled: 0, totalPaid: 0, totalBalance: 0 } };
   }
+  await connectDB();
   const docs = await PaymentRecord.find({ taskId })
     .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
@@ -521,6 +525,7 @@ export async function getClientPayments(clientId: string): Promise<{
       kpis: computePaymentKpis([]),
     };
   }
+  await connectDB();
   const docs = await PaymentRecord.find({ clientId })
     .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
@@ -535,6 +540,7 @@ export async function getClientPayments(clientId: string): Promise<{
 }
 
 export async function getAdminPaymentsWorkspaceData() {
+  await connectDB();
   const [{ payments, kpis }, clientDocs, taskDocs] = await Promise.all([
     listAllPayments(),
     Client.find({ status: 'ACTIVE' }).select('name clientType').sort({ name: 1 }).lean(),

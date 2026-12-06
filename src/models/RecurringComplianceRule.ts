@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model, Types } from 'mongoose';
+import { Schema, Document, Types } from 'mongoose';
+import { compileModel } from '@/lib/db';
 import {
   RECURRENCE_CADENCES,
   RecurrenceCadence,
@@ -39,15 +40,14 @@ const RecurringComplianceRuleSchema = new Schema<IRecurringComplianceRule>(
 
 RecurringComplianceRuleSchema.index({ isActive: 1, nextSpawnAt: 1 });
 
-export const RecurringComplianceRule: Model<IRecurringComplianceRule> =
-  (mongoose.models.RecurringComplianceRule as Model<IRecurringComplianceRule>) ||
-  mongoose.model<IRecurringComplianceRule>(
-    'RecurringComplianceRule',
-    RecurringComplianceRuleSchema
-  );
+export const RecurringComplianceRule = compileModel<IRecurringComplianceRule>(
+  'RecurringComplianceRule',
+  RecurringComplianceRuleSchema
+);
 
 export interface IRecurringSpawnLog extends Document {
   ruleId: Types.ObjectId;
+  clientId?: Types.ObjectId | null;
   periodKey: string;
   taskId: Types.ObjectId;
   spawnedAt: Date;
@@ -56,6 +56,7 @@ export interface IRecurringSpawnLog extends Document {
 const RecurringSpawnLogSchema = new Schema<IRecurringSpawnLog>(
   {
     ruleId: { type: Schema.Types.ObjectId, ref: 'RecurringComplianceRule', required: true },
+    clientId: { type: Schema.Types.ObjectId, ref: 'Client', default: null },
     periodKey: { type: String, required: true },
     taskId: { type: Schema.Types.ObjectId, ref: 'Task', required: true },
     spawnedAt: { type: Date, required: true, default: () => new Date() },
@@ -63,8 +64,9 @@ const RecurringSpawnLogSchema = new Schema<IRecurringSpawnLog>(
   { collection: 'recurring_spawn_logs' }
 );
 
-RecurringSpawnLogSchema.index({ ruleId: 1, periodKey: 1 }, { unique: true });
+RecurringSpawnLogSchema.index({ ruleId: 1, clientId: 1, periodKey: 1 }, { unique: true });
 
-export const RecurringSpawnLog: Model<IRecurringSpawnLog> =
-  (mongoose.models.RecurringSpawnLog as Model<IRecurringSpawnLog>) ||
-  mongoose.model<IRecurringSpawnLog>('RecurringSpawnLog', RecurringSpawnLogSchema);
+export const RecurringSpawnLog = compileModel<IRecurringSpawnLog>(
+  'RecurringSpawnLog',
+  RecurringSpawnLogSchema
+);

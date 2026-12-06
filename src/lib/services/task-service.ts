@@ -39,9 +39,11 @@ export async function createTaskRecord(
     priority?: TaskPriority;
     dueDate: string;
     checklistSteps?: string[];
-  }
+    recurringRuleId?: string | null;
+  },
+  options?: { session?: ClientSession | null }
 ) {
-  return withTransaction(async (session) => {
+  const runInSession = async (session: ClientSession | null) => {
     const [client, service, settings] = await Promise.all([
       Client.findById(input.clientId).session(session),
       ServiceCategory.findById(input.serviceCategoryId).session(session),
@@ -104,6 +106,7 @@ export async function createTaskRecord(
           lastUpdatedById: actor.id,
           lastUpdatedAt: now,
           checklist,
+          recurringRuleId: input.recurringRuleId ? new Types.ObjectId(input.recurringRuleId) : null,
         },
       ],
       { session: session ?? undefined }
@@ -131,7 +134,11 @@ export async function createTaskRecord(
       { session: session ?? undefined }
     );
 
-    if (ownerUser && String(ownerUser._id) !== actor.id) {
+    if (
+      ownerUser &&
+      String(ownerUser._id) !== actor.id &&
+      ownerUser.notificationPrefs?.onAssigned !== false
+    ) {
       await Notification.create(
         [
           {
@@ -148,7 +155,12 @@ export async function createTaskRecord(
     }
 
     return created;
-  });
+  };
+
+  if (options?.session !== undefined) {
+    return runInSession(options.session);
+  }
+  return withTransaction(runInSession);
 }
 
 export async function pickUpTask(actor: AuthUserDTO, taskId: string) {
@@ -219,7 +231,7 @@ export async function releaseTaskWithHandover(
   taskId: string,
   handoverNote: string
 ) {
-  return withTransaction(async (session) => {
+  const releasedTask = await withTransaction(async (session) => {
     const [task, settings] = await Promise.all([
       Task.findById(taskId).session(session),
       WorkspaceSettings.findOne({ key: 'default' }).session(session).lean(),
@@ -242,23 +254,42 @@ export async function releaseTaskWithHandover(
     const now = new Date();
     const noteToSave = trimmed || 'Released back to Open Pool.';
 
-    task.currentOwnerId = null;
-    task.status = 'RELEASED';
-    task.lastUpdatedById = new Types.ObjectId(actor.id);
-    task.lastUpdatedAt = now;
-    task.latestHandoverNote = {
-      authorId: new Types.ObjectId(actor.id),
-      authorName: actor.name,
-      note: noteToSave,
-      releasedAt: now,
-    };
-    task.version += 1;
-    await task.save({ session: session ?? undefined });
+    const updated = await Task.findOneAndUpdate(
+      {
+        _id: task._id,
+        version: task.version,
+        status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+      },
+      {
+        $set: {
+          currentOwnerId: null,
+          status: 'RELEASED',
+          lastUpdatedById: new Types.ObjectId(actor.id),
+          lastUpdatedAt: now,
+          latestHandoverNote: {
+            authorId: new Types.ObjectId(actor.id),
+            authorName: actor.name,
+            note: noteToSave,
+            releasedAt: now,
+          },
+        },
+        $inc: { version: 1 },
+      },
+      { new: true, session: session ?? undefined }
+    );
+
+    if (!updated) {
+      throw new ApiError(
+        409,
+        'TASK_CONFLICT',
+        'Task was modified concurrently. Please refresh and try again.'
+      );
+    }
 
     await TaskActivity.create(
       [
         {
-          taskId: task._id,
+          taskId: updated._id,
           actorId: actor.id,
           actorName: actor.name,
           actorRoleSnapshot: 'Previous Contributor',
@@ -269,14 +300,17 @@ export async function releaseTaskWithHandover(
       { session: session ?? undefined }
     );
 
-    // Notify active employees who opted into pool-release alerts (plus admins)
+    return updated;
+  });
+
+  // Dispatch pool-release fan-out notifications outside the transaction lock
+  try {
     const recipients = await User.find({
       _id: { $ne: actor.id },
       status: 'ACTIVE',
       $or: [{ role: 'ADMIN' }, { 'notificationPrefs.onPoolRelease': true }],
     })
       .select('_id')
-      .session(session)
       .lean();
 
     if (recipients.length > 0) {
@@ -284,17 +318,19 @@ export async function releaseTaskWithHandover(
         recipients.map((r) => ({
           userId: r._id,
           category: 'HANDOVER',
-          title: `Task Released to Pool · ${task.code}`,
-          body: `${actor.name} released ${task.title} with a handover note. Available for pickup.`,
-          taskId: task._id,
-          taskCode: task.code,
+          title: `Task Released to Pool · ${releasedTask.code}`,
+          body: `${actor.name} released ${releasedTask.title} with a handover note. Available for pickup.`,
+          taskId: releasedTask._id,
+          taskCode: releasedTask.code,
         })),
-        { session: session ?? undefined }
+        { ordered: false }
       );
     }
+  } catch (err) {
+    console.error('[releaseTaskWithHandover] notification dispatch failed:', err);
+  }
 
-    return task;
-  });
+  return releasedTask;
 }
 
 export async function reassignTask(
@@ -368,7 +404,11 @@ export async function reassignTask(
       { session: session ?? undefined }
     );
 
-    if (nextOwner && String(nextOwner._id) !== actor.id) {
+    if (
+      nextOwner &&
+      String(nextOwner._id) !== actor.id &&
+      nextOwner.notificationPrefs?.onAssigned !== false
+    ) {
       await Notification.create(
         [
           {
@@ -458,40 +498,80 @@ export async function toggleChecklistStep(
   itemId: string,
   isVerified: boolean
 ) {
-  await connectDB();
-  const task = await Task.findById(taskId);
-  if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
+  return withTransaction(async (session) => {
+    const task = await Task.findById(taskId).session(session);
+    if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
-  const item = task.checklist.find((c) => String(c._id) === itemId);
-  if (!item) throw new ApiError(404, 'CHECKLIST_ITEM_NOT_FOUND', 'Checklist step not found.');
+    if (task.status === 'COMPLETED' || task.status === 'ARCHIVED') {
+      throw new ApiError(
+        400,
+        'INVALID_TRANSITION',
+        'Reopen the task before modifying checklist verification items.'
+      );
+    }
 
-  const now = new Date();
-  item.isVerified = isVerified;
-  item.verifiedById = isVerified ? new Types.ObjectId(actor.id) : null;
-  item.verifiedByName = isVerified ? actor.name : null;
-  item.verifiedAt = isVerified ? now : null;
+    const item = task.checklist.find((c) => String(c._id) === itemId);
+    if (!item) throw new ApiError(404, 'CHECKLIST_ITEM_NOT_FOUND', 'Checklist step not found.');
 
-  // Auto-sync progress percentage if checklist exists and status is active
-  if (task.checklist.length > 0 && task.status !== 'COMPLETED') {
-    const done = task.checklist.filter((c) => c.isVerified).length;
-    task.progressPercent = Math.round((done / task.checklist.length) * 100);
-  }
+    const now = new Date();
+    const updatedChecklist = task.checklist.map((c) => {
+      if (String(c._id) !== itemId) return c;
+      return {
+        _id: c._id,
+        label: c.label,
+        sortOrder: c.sortOrder,
+        isVerified,
+        verifiedById: isVerified ? new Types.ObjectId(actor.id) : null,
+        verifiedByName: isVerified ? actor.name : null,
+        verifiedAt: isVerified ? now : null,
+      };
+    });
 
-  task.lastUpdatedById = new Types.ObjectId(actor.id);
-  task.lastUpdatedAt = now;
-  task.version += 1;
-  await task.save();
+    const nextProgress =
+      updatedChecklist.length > 0
+        ? Math.round(
+            (updatedChecklist.filter((c) => c.isVerified).length / updatedChecklist.length) * 100
+          )
+        : task.progressPercent;
 
-  await TaskActivity.create({
-    taskId: task._id,
-    actorId: actor.id,
-    actorName: actor.name,
-    actorRoleSnapshot: getActorRoleSnapshot(actor, task.currentOwnerId),
-    actionType: 'CHECKLIST_VERIFIED',
-    note: `${isVerified ? 'Verified' : 'Unchecked'} checklist item: "${item.label}".`,
+    const updated = await Task.findOneAndUpdate(
+      { _id: task._id, version: task.version },
+      {
+        $set: {
+          checklist: updatedChecklist,
+          progressPercent: nextProgress,
+          lastUpdatedById: new Types.ObjectId(actor.id),
+          lastUpdatedAt: now,
+        },
+        $inc: { version: 1 },
+      },
+      { new: true, session: session ?? undefined }
+    );
+
+    if (!updated) {
+      throw new ApiError(
+        409,
+        'TASK_CONFLICT',
+        'Checklist was modified concurrently. Please try again.'
+      );
+    }
+
+    await TaskActivity.create(
+      [
+        {
+          taskId: updated._id,
+          actorId: actor.id,
+          actorName: actor.name,
+          actorRoleSnapshot: getActorRoleSnapshot(actor, updated.currentOwnerId),
+          actionType: 'CHECKLIST_VERIFIED',
+          note: `${isVerified ? 'Verified' : 'Unchecked'} checklist item: "${item.label}".`,
+        },
+      ],
+      { session: session ?? undefined }
+    );
+
+    return updated;
   });
-
-  return task;
 }
 
 export async function addTaskProgressUpdate(

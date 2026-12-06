@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model, Types } from 'mongoose';
+import { Schema, Document, Types } from 'mongoose';
+import { compileModel } from '@/lib/db';
 import { TASK_ACTION_TYPES, TaskActionType } from './constants';
 
 export interface ITaskActivity extends Document {
@@ -30,8 +31,8 @@ const TaskActivitySchema = new Schema<ITaskActivity>(
 );
 
 TaskActivitySchema.index({ taskId: 1, createdAt: -1 });
-TaskActivitySchema.index({ actorId: 1, createdAt: -1 });
+TaskActivitySchema.index({ actorId: 1, actionType: 1, createdAt: -1 });
+TaskActivitySchema.index({ actionType: 1, createdAt: -1 });
+TaskActivitySchema.index({ createdAt: -1 });
 
-export const TaskActivity: Model<ITaskActivity> =
-  (mongoose.models.TaskActivity as Model<ITaskActivity>) ||
-  mongoose.model<ITaskActivity>('TaskActivity', TaskActivitySchema);
+export const TaskActivity = compileModel<ITaskActivity>('TaskActivity', TaskActivitySchema);

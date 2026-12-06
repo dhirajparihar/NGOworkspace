@@ -75,6 +75,7 @@ const PaymentRecordSchema = new Schema<IPaymentRecord>(
 );
 
 PaymentRecordSchema.index({ clientId: 1, status: 1 });
+PaymentRecordSchema.index({ clientId: 1, createdAt: -1 });
 PaymentRecordSchema.index({ taskId: 1, createdAt: -1 });
 PaymentRecordSchema.index({ createdAt: -1 });
 

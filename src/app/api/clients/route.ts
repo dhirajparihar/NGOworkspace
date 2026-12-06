@@ -63,76 +63,126 @@ export async function GET(req: NextRequest) {
     }
     const filter = andClauses.length > 0 ? { $and: andClauses } : {};
 
-    const sortSpec: Record<string, 1 | -1> =
-      sort === 'activity'
-        ? { lastActivityAt: -1, name: 1 }
-        : sort === 'regDate'
-          ? { organizationRegDate: -1, name: 1 }
-          : { name: 1 };
+    let total = 0;
+    let clients: Array<Record<string, unknown>> = [];
+    const countMap = new Map<string, { activeTasks: number; completedTasks: number }>();
 
-    const [total, clients] = await Promise.all([
-      Client.countDocuments(filter),
-      Client.find(filter)
-        .sort(sortSpec)
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-    ]);
-
-    const clientIds = clients.map((c) => c._id);
-    const counts = await Task.aggregate([
-      { $match: { clientId: { $in: clientIds }, status: { $ne: 'ARCHIVED' } } },
-      {
-        $group: {
-          _id: '$clientId',
-          activeTasks: {
-            $sum: { $cond: [{ $ne: ['$status', 'COMPLETED'] }, 1, 0] },
-          },
-          completedTasks: {
-            $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0] },
+    if (sort === 'active') {
+      const [aggResult] = await Client.aggregate([
+        { $match: filter },
+        {
+          $lookup: {
+            from: 'tasks',
+            let: { cid: '$_id' },
+            pipeline: [
+              { $match: { $expr: { $eq: ['$clientId', '$$cid'] }, status: { $ne: 'ARCHIVED' } } },
+              {
+                $group: {
+                  _id: null,
+                  activeTasks: { $sum: { $cond: [{ $ne: ['$status', 'COMPLETED'] }, 1, 0] } },
+                  completedTasks: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0] } },
+                },
+              },
+            ],
+            as: 'taskStats',
           },
         },
-      },
-    ]);
+        {
+          $addFields: {
+            activeTasks: { $ifNull: [{ $arrayElemAt: ['$taskStats.activeTasks', 0] }, 0] },
+            completedTasks: { $ifNull: [{ $arrayElemAt: ['$taskStats.completedTasks', 0] }, 0] },
+          },
+        },
+        { $project: { taskStats: 0 } },
+        { $sort: { activeTasks: -1, name: 1 } },
+        {
+          $facet: {
+            meta: [{ $count: 'total' }],
+            items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+          },
+        },
+      ]);
+      total = aggResult?.meta?.[0]?.total ?? 0;
+      clients = aggResult?.items || [];
+      for (const c of clients) {
+        countMap.set(String(c._id), {
+          activeTasks: Number(c.activeTasks ?? 0),
+          completedTasks: Number(c.completedTasks ?? 0),
+        });
+      }
+    } else {
+      const sortSpec: Record<string, 1 | -1> =
+        sort === 'activity'
+          ? { lastActivityAt: -1, name: 1 }
+          : sort === 'regDate'
+            ? { organizationRegDate: -1, name: 1 }
+            : { name: 1 };
 
-    const countMap = new Map(
-      counts.map((c) => [
-        String(c._id),
-        { activeTasks: c.activeTasks as number, completedTasks: c.completedTasks as number },
-      ])
-    );
+      const [docTotal, docList] = await Promise.all([
+        Client.countDocuments(filter),
+        Client.find(filter)
+          .sort(sortSpec)
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+      ]);
+      total = docTotal;
+      clients = docList as Array<Record<string, unknown>>;
+
+      const clientIds = clients.map((c) => c._id);
+      const counts = await Task.aggregate([
+        { $match: { clientId: { $in: clientIds }, status: { $ne: 'ARCHIVED' } } },
+        {
+          $group: {
+            _id: '$clientId',
+            activeTasks: {
+              $sum: { $cond: [{ $ne: ['$status', 'COMPLETED'] }, 1, 0] },
+            },
+            completedTasks: {
+              $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0] },
+            },
+          },
+        },
+      ]);
+
+      for (const c of counts) {
+        countMap.set(String(c._id), {
+          activeTasks: c.activeTasks as number,
+          completedTasks: c.completedTasks as number,
+        });
+      }
+    }
 
     const items = clients.map((c) => {
       const stats = countMap.get(String(c._id)) ?? { activeTasks: 0, completedTasks: 0 };
-      const decryptedCreds = decryptClientCredentials(c);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const decryptedCreds = decryptClientCredentials(c as any);
       return {
         id: String(c._id),
-        name: c.name,
-        clientType: c.clientType || 'CLIENT',
-        orgType: c.orgType,
-        registrationNumber: c.registrationNumber,
+        name: c.name as string,
+        clientType: (c.clientType as string) || 'CLIENT',
+        orgType: c.orgType as string,
+        registrationNumber: c.registrationNumber as string,
         organizationRegDate: c.organizationRegDate
-          ? new Date(c.organizationRegDate).toISOString()
+          ? new Date(c.organizationRegDate as string | Date).toISOString()
           : null,
-        leadFollowUpDate: c.leadFollowUpDate ? new Date(c.leadFollowUpDate).toISOString() : null,
-        contactPerson: c.contactPerson,
-        phone: c.phone,
-        email: c.email,
-        city: c.city || '',
+        leadFollowUpDate: c.leadFollowUpDate
+          ? new Date(c.leadFollowUpDate as string | Date).toISOString()
+          : null,
+        contactPerson: c.contactPerson as string,
+        phone: c.phone as string,
+        email: c.email as string,
+        city: (c.city as string) || '',
         credentialId: decryptedCreds[0]?.credentialId || '',
         credentialPassword: decryptedCreds[0]?.credentialPassword || '',
         credentials: decryptedCreds,
-        notes: c.notes,
-        status: c.status,
+        notes: c.notes as string,
+        status: c.status as string,
         lastActivityAt: c.lastActivityAt,
         activeTasks: stats.activeTasks,
         completedTasks: stats.completedTasks,
       };
     });
-
-    if (sort === 'active') {
-      items.sort((a, b) => b.activeTasks - a.activeTasks || a.name.localeCompare(b.name));
-    }
 
     return NextResponse.json({
       items,

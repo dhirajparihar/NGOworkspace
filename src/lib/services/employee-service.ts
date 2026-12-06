@@ -1,6 +1,13 @@
 import { Types } from 'mongoose';
 import { withTransaction } from '@/lib/db';
-import { Notification, Task, TaskActivity, User, UserSession } from '@/models';
+import {
+  Notification,
+  RecurringComplianceRule,
+  Task,
+  TaskActivity,
+  User,
+  UserSession,
+} from '@/models';
 import { generateTemporaryPassword, hashPassword } from '@/lib/auth/password';
 import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
@@ -182,6 +189,12 @@ export async function deactivateEmployeeAccount(
     await UserSession.updateMany(
       { userId: employee._id, revokedAt: null },
       { $set: { revokedAt: now } },
+      { session: session ?? undefined }
+    );
+
+    await RecurringComplianceRule.updateMany(
+      { defaultOwnerId: employee._id },
+      { $set: { defaultOwnerId: null } },
       { session: session ?? undefined }
     );
 
