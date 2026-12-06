@@ -4,7 +4,11 @@ import {
   createPaymentSchema,
   updatePaymentSchema,
 } from '@/lib/validation/payment';
-import { formatPaymentReminderMessage } from '@/lib/utils';
+import {
+  buildWhatsAppReminderUrl,
+  formatPaymentReminderMessage,
+  normalizeWhatsAppPhone,
+} from '@/lib/utils';
 import { formatPaymentsCsv } from '@/lib/utils/payment-csv';
 
 describe('payment validation & formatting helpers', () => {
@@ -82,6 +86,34 @@ describe('payment validation & formatting helpers', () => {
     expect(msg).toContain('Paid So Far: ₹5,000');
     expect(msg).toContain('Balance Due: ₹10,000');
     expect(msg).toContain('Due Date: Dec 20, 2026');
+  });
+
+  it('normalizes phone numbers and builds WhatsApp deep links cleanly', () => {
+    expect(normalizeWhatsAppPhone('9876543210')).toBe('919876543210');
+    expect(normalizeWhatsAppPhone('09876543210')).toBe('919876543210');
+    expect(normalizeWhatsAppPhone('+91 98765-43210')).toBe('919876543210');
+    expect(normalizeWhatsAppPhone('12345')).toBeNull();
+
+    const withPhone = buildWhatsAppReminderUrl({
+      phone: '9876543210',
+      clientName: 'Jal dhara Trust',
+      title: '12A Registration',
+      taskCode: 'TSK-104',
+      billedAmount: 15000,
+      paidAmount: 5000,
+    });
+    expect(withPhone.hasPhone).toBe(true);
+    expect(withPhone.url.startsWith('https://wa.me/919876543210?text=')).toBe(true);
+
+    const withoutPhone = buildWhatsAppReminderUrl({
+      phone: '',
+      clientName: 'Jal dhara Trust',
+      title: '12A Registration',
+      billedAmount: 15000,
+      paidAmount: 5000,
+    });
+    expect(withoutPhone.hasPhone).toBe(false);
+    expect(withoutPhone.url.startsWith('https://wa.me/?text=')).toBe(true);
   });
 
   it('sanitizes formula cells and renders payment CSV export rows', () => {

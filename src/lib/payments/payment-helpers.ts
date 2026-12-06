@@ -16,6 +16,7 @@ export interface PaymentRecordDTO {
   code: string;
   clientId: string;
   clientName: string;
+  clientPhone: string;
   clientType: ClientType;
   taskId: string | null;
   taskCode: string | null;

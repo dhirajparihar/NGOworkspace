@@ -1,13 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Copy, IndianRupee, Plus } from 'lucide-react';
+import { IndianRupee, MessageCircle, Plus } from 'lucide-react';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
   cn,
   formatDate,
   formatInr,
-  formatPaymentReminderMessage,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
@@ -16,6 +15,7 @@ import {
   AddInstallmentModal,
   CreatePaymentModal,
   EditPaymentModal,
+  openWhatsAppReminder,
   PaymentDetailDrawer,
 } from './PaymentModals';
 
@@ -92,24 +92,6 @@ export function TaskPaymentsSection({
     setPayments((prev) => prev.filter((p) => p.id !== paymentId));
     if (drawerPaymentId === paymentId) {
       setDrawerPaymentId(null);
-    }
-  };
-
-  const handleCopyReminder = async (e: React.MouseEvent, p: PaymentRecordDTO) => {
-    e.stopPropagation();
-    try {
-      const text = formatPaymentReminderMessage({
-        clientName: p.clientName,
-        title: p.title,
-        taskCode: p.taskCode,
-        billedAmount: p.billedAmount,
-        paidAmount: p.paidAmount,
-        dueDate: p.dueDate,
-      });
-      await navigator.clipboard.writeText(text);
-      showToast('WhatsApp payment reminder copied.');
-    } catch {
-      showToast('Unable to copy reminder.', 'error');
     }
   };
 
@@ -203,11 +185,15 @@ export function TaskPaymentsSection({
                 {p.balanceAmount > 0 && p.status !== 'WAIVED' && (
                   <Button
                     size="sm"
-                    variant="ghost"
-                    onClick={(e) => handleCopyReminder(e, p)}
+                    variant="secondary"
+                    className="text-success border-success/40 hover:bg-success-container/30"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openWhatsAppReminder(p, showToast);
+                    }}
                   >
-                    <Copy className="w-3 h-3" />
-                    <span>Copy Reminder</span>
+                    <MessageCircle className="w-3 h-3" />
+                    <span>WhatsApp</span>
                   </Button>
                 )}
               </div>

@@ -125,6 +125,7 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     });
 
     expect(pay1.code).toBe('PAY-101');
+    expect(pay1.clientPhone).toBe('9876543210');
     expect(pay1.status).toBe('PARTIAL');
     expect(pay1.paidAmount).toBe(5000);
     expect(pay1.balanceAmount).toBe(10000);

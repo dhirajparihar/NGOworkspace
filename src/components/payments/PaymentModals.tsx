@@ -5,9 +5,9 @@ import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   CheckCircle2,
-  Copy,
   Edit3,
   IndianRupee,
+  MessageCircle,
   Plus,
   Trash2,
   X,
@@ -19,10 +19,10 @@ import {
 } from '@/models/constants';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
+  buildWhatsAppReminderUrl,
   cn,
   formatDate,
   formatInr,
-  formatPaymentReminderMessage,
 } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -85,6 +85,25 @@ async function readPaymentResponse(res: Response, fallbackMessage: string) {
     throw new Error(data?.error?.message || fallbackMessage);
   }
   return data;
+}
+
+export function openWhatsAppReminder(
+  payment: PaymentRecordDTO,
+  showToast: (message: string, tone?: 'success' | 'error' | 'info') => void
+): void {
+  const { url, hasPhone } = buildWhatsAppReminderUrl({
+    phone: payment.clientPhone,
+    clientName: payment.clientName,
+    title: payment.title,
+    taskCode: payment.taskCode,
+    billedAmount: payment.billedAmount,
+    paidAmount: payment.paidAmount,
+    dueDate: payment.dueDate,
+  });
+  window.open(url, '_blank', 'noopener,noreferrer');
+  if (!hasPhone) {
+    showToast('No phone saved on client — pick recipient in WhatsApp.', 'info');
+  }
 }
 
 export function CreatePaymentModal({
@@ -836,23 +855,6 @@ export function PaymentDetailDrawer({
 
   if (!payment) return null;
 
-  const handleCopyReminder = async () => {
-    try {
-      const msg = formatPaymentReminderMessage({
-        clientName: payment.clientName,
-        title: payment.title,
-        taskCode: payment.taskCode,
-        billedAmount: payment.billedAmount,
-        paidAmount: payment.paidAmount,
-        dueDate: payment.dueDate,
-      });
-      await navigator.clipboard.writeText(msg);
-      showToast('WhatsApp payment reminder copied to clipboard.');
-    } catch {
-      showToast('Unable to copy reminder.', 'error');
-    }
-  };
-
   const handleDeletePayment = async () => {
     setDeleting(true);
     try {
@@ -968,9 +970,14 @@ export function PaymentDetailDrawer({
                 </Button>
               )}
               {payment.balanceAmount > 0 && payment.status !== 'WAIVED' && (
-                <Button size="sm" variant="secondary" onClick={handleCopyReminder}>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy WhatsApp Reminder</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="text-success border-success/40 hover:bg-success-container/30"
+                  onClick={() => openWhatsAppReminder(payment, showToast)}
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Send on WhatsApp</span>
                 </Button>
               )}
               {onEdit && (

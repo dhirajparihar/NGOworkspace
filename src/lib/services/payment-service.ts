@@ -54,6 +54,7 @@ function parseRequiredDate(value: string, fieldLabel: string): Date {
 interface PopulatedClientRef {
   _id: Types.ObjectId;
   name?: string;
+  phone?: string;
   clientType?: ClientType;
 }
 
@@ -105,6 +106,7 @@ export function mapPaymentDocToDTO(doc: any): PaymentRecordDTO {
     code: doc.code,
     clientId,
     clientName: clientObj?.name || 'Unknown Client',
+    clientPhone: clientObj?.phone || '',
     clientType: clientObj?.clientType || 'CLIENT',
     taskId,
     taskCode: taskObj?.code || null,
@@ -130,7 +132,7 @@ export async function getPaymentById(paymentId: string): Promise<PaymentRecordDT
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
   }
   const doc = await PaymentRecord.findById(paymentId)
-    .populate('clientId', 'name clientType')
+    .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
     .lean();
   if (!doc) {
@@ -389,7 +391,7 @@ export async function listAllPayments(params: PaymentFilterParams = {}): Promise
   kpis: PaymentSummaryKPI;
 }> {
   const docs = await PaymentRecord.find({})
-    .populate('clientId', 'name clientType')
+    .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
     .sort({ createdAt: -1 })
     .lean();
@@ -408,7 +410,7 @@ export async function getTaskPayments(taskId: string): Promise<{
     return { payments: [], summary: { totalBilled: 0, totalPaid: 0, totalBalance: 0 } };
   }
   const docs = await PaymentRecord.find({ taskId })
-    .populate('clientId', 'name clientType')
+    .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
     .sort({ createdAt: -1 })
     .lean();
@@ -436,7 +438,7 @@ export async function getClientPayments(clientId: string): Promise<{
     };
   }
   const docs = await PaymentRecord.find({ clientId })
-    .populate('clientId', 'name clientType')
+    .populate('clientId', 'name clientType phone')
     .populate('taskId', 'code title')
     .sort({ createdAt: -1 })
     .lean();

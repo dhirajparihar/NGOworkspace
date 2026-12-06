@@ -102,6 +102,34 @@ export function formatPaymentReminderMessage(params: {
   ].join('\n');
 }
 
+export function normalizeWhatsAppPhone(phone?: string | null): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+  if (digits.length >= 10) return digits;
+  return null;
+}
+
+export function buildWhatsAppReminderUrl(params: {
+  phone?: string | null;
+  clientName: string;
+  title: string;
+  taskCode?: string | null;
+  billedAmount: number;
+  paidAmount: number;
+  dueDate?: Date | string | null;
+}): { url: string; hasPhone: boolean; message: string } {
+  const message = formatPaymentReminderMessage(params);
+  const normalizedPhone = normalizeWhatsAppPhone(params.phone);
+  const base = normalizedPhone ? `https://wa.me/${normalizedPhone}` : 'https://wa.me/';
+  return {
+    url: `${base}?text=${encodeURIComponent(message)}`,
+    hasPhone: Boolean(normalizedPhone),
+    message,
+  };
+}
+
 export function getEffectiveDurationDays(
   durationDays: number | null | undefined,
   fallbackDays = 7

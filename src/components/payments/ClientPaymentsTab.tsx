@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Copy, Plus } from 'lucide-react';
+import { MessageCircle, Plus } from 'lucide-react';
 import {
   computePaymentKpis,
   PaymentRecordDTO,
@@ -11,7 +11,6 @@ import {
   cn,
   formatDate,
   formatInr,
-  formatPaymentReminderMessage,
   handleRowKeyDown,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +20,7 @@ import {
   AddInstallmentModal,
   CreatePaymentModal,
   EditPaymentModal,
+  openWhatsAppReminder,
   PaymentDetailDrawer,
   PaymentTaskOption,
 } from './PaymentModals';
@@ -65,24 +65,6 @@ export function ClientPaymentsTab({
     setPayments((prev) => prev.filter((p) => p.id !== paymentId));
     if (drawerPaymentId === paymentId) {
       setDrawerPaymentId(null);
-    }
-  };
-
-  const handleCopyReminder = async (e: React.MouseEvent, p: PaymentRecordDTO) => {
-    e.stopPropagation();
-    try {
-      const text = formatPaymentReminderMessage({
-        clientName: p.clientName,
-        title: p.title,
-        taskCode: p.taskCode,
-        billedAmount: p.billedAmount,
-        paidAmount: p.paidAmount,
-        dueDate: p.dueDate,
-      });
-      await navigator.clipboard.writeText(text);
-      showToast('WhatsApp payment reminder copied.');
-    } catch {
-      showToast('Unable to copy reminder.', 'error');
     }
   };
 
@@ -218,12 +200,15 @@ export function ClientPaymentsTab({
                       {p.balanceAmount > 0 && p.status !== 'WAIVED' && (
                         <button
                           type="button"
-                          onClick={(e) => handleCopyReminder(e, p)}
-                          title="Copy WhatsApp Reminder"
-                          aria-label="Copy WhatsApp Reminder"
-                          className="p-1.5 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openWhatsAppReminder(p, showToast);
+                          }}
+                          title="Send Payment Reminder on WhatsApp"
+                          aria-label="Send Payment Reminder on WhatsApp"
+                          className="p-1.5 rounded border border-success/40 bg-surface text-success hover:bg-success-container/30"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <MessageCircle className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
