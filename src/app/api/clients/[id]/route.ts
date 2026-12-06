@@ -8,6 +8,7 @@ import {
   encryptCredentialList,
   encryptSecret,
 } from '@/lib/auth/credentials-crypto';
+import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 
 export async function GET(
   _req: NextRequest,
@@ -44,7 +45,7 @@ export async function GET(
     const completedTasks = tasks.filter((t) => t.status === 'COMPLETED').length;
     const activeTasks = totalTasks - completedTasks;
     const overdueTasks = tasks.filter(
-      (t) => t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < now
+      (t) => getDueUrgency(t.dueDate.toISOString(), t.status, now).tone === 'overdue'
     ).length;
 
     const decryptedCreds = decryptClientCredentials(client);
@@ -130,6 +131,18 @@ export async function PATCH(
     }
 
     await connectDB();
+
+    if (parsed.data.name) {
+      const escapedName = parsed.data.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const duplicate = await Client.findOne({
+        _id: { $ne: id },
+        name: new RegExp(`^${escapedName}$`, 'i'),
+      }).lean();
+      if (duplicate) {
+        throw new ApiError(409, 'CLIENT_EXISTS', 'Another NGO / client with this name already exists.');
+      }
+    }
+
     const {
       organizationRegDate,
       leadFollowUpDate,

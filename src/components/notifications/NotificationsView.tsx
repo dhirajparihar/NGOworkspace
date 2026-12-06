@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftRight, Calendar, CheckCheck, Clock, FileUp, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { cn, formatRelativeTime } from '@/lib/utils';
+import { fetchJson } from '@/lib/fetch-json';
 import { NotificationCategory } from '@/models/constants';
 
 export interface NotificationDTO {
@@ -28,6 +29,9 @@ export function NotificationsView({
   const router = useRouter();
   const { showToast } = useToast();
   const [items, setItems] = useState<NotificationDTO[]>(initialItems);
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
   const [filter, setFilter] = useState<'all' | 'unread' | 'handover' | 'deadline'>('all');
   const [busy, setBusy] = useState(false);
 
@@ -47,12 +51,16 @@ export function NotificationsView({
   async function markAllRead() {
     setBusy(true);
     try {
-      const res = await fetch('/api/notifications/read-all', { method: 'POST' });
-      if (res.ok) {
-        setItems((prev) => prev.map((i) => ({ ...i, isRead: true })));
-        showToast('All notifications marked as read.');
-        router.refresh();
-      }
+      await fetchJson(
+        '/api/notifications/read-all',
+        { method: 'POST' },
+        'Unable to mark notifications as read.'
+      );
+      setItems((prev) => prev.map((i) => ({ ...i, isRead: true })));
+      showToast('All notifications marked as read.');
+      router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to mark notifications read.', 'error');
     } finally {
       setBusy(false);
     }
@@ -61,7 +69,11 @@ export function NotificationsView({
   async function openNotification(item: NotificationDTO) {
     if (!item.isRead) {
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, isRead: true } : i)));
-      await fetch(`/api/notifications/${item.id}`, { method: 'PATCH' });
+      try {
+        await fetchJson(`/api/notifications/${item.id}`, { method: 'PATCH' });
+      } catch {
+        // Non-blocking notification read update during navigation.
+      }
     }
     if (item.taskId) {
       router.push(`/tasks/${item.taskId}`);

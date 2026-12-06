@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -35,6 +35,8 @@ import {
   formatRequiredDocsMessage,
   getInitials,
 } from '@/lib/utils';
+import { fetchJson } from '@/lib/fetch-json';
+import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { TaskPriority, TaskStatus, TASK_STATUS_LABELS, UserRole } from '@/models/constants';
 
 export interface ChecklistItemDTO {
@@ -116,6 +118,20 @@ export function TaskDetailsView({
   const [documents, setDocuments] = useState<DocumentDTO[]>(initialDocuments);
   const [clientDocuments, setClientDocuments] = useState<DocumentDTO[]>(initialClientDocuments);
   const [busy, setBusy] = useState(false);
+  const [pendingChecklistId, setPendingChecklistId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTask(initialTask);
+  }, [initialTask]);
+  useEffect(() => {
+    setActivities(initialActivities);
+  }, [initialActivities]);
+  useEffect(() => {
+    setDocuments(initialDocuments);
+  }, [initialDocuments]);
+  useEffect(() => {
+    setClientDocuments(initialClientDocuments);
+  }, [initialClientDocuments]);
 
   // Modals
   const [releaseOpen, setReleaseOpen] = useState(false);
@@ -130,26 +146,48 @@ export function TaskDetailsView({
   const [targetOwnerId, setTargetOwnerId] = useState(task.ownerId || '');
   const [reassignNote, setReassignNote] = useState('');
 
+  useEffect(() => {
+    if (releaseOpen) {
+      setHandoverNote('');
+      setHandoverError('');
+    }
+  }, [releaseOpen]);
+
+  useEffect(() => {
+    if (progressOpen) {
+      setProgressPercent(task.progressPercent);
+      setProgressNote('');
+    }
+  }, [progressOpen, task.progressPercent]);
+
+  useEffect(() => {
+    if (reassignOpen) {
+      setTargetOwnerId(task.ownerId || '');
+      setReassignNote('');
+    }
+  }, [reassignOpen, task.ownerId]);
+
   const [remarkInput, setRemarkInput] = useState('');
 
   const isAdmin = currentUser.role === 'ADMIN';
   const isPool = !task.ownerId && (task.status === 'AVAILABLE' || task.status === 'RELEASED');
   const canEdit = true;
   const isCompleted = task.status === 'COMPLETED' || task.status === 'ARCHIVED';
-  const isOverdue = !isCompleted && new Date(task.dueDate).getTime() < Date.now();
+  const isOverdue = getDueUrgency(task.dueDate, task.status).tone === 'overdue';
 
   const verifiedCount = task.checklist.filter((c) => c.isVerified).length;
   const totalChecklist = task.checklist.length;
   const checklistGateOpen = totalChecklist === 0 || verifiedCount === totalChecklist;
 
   async function refreshTask() {
-    const res = await fetch(`/api/tasks/${task.id}`);
-    if (res.ok) {
-      const data = await res.json();
-      setTask(data.task);
-      setActivities(data.activities);
+    try {
+      const data = await fetchJson(`/api/tasks/${task.id}`, undefined, 'Unable to refresh task.');
+      if (data.task) setTask(data.task);
+      if (data.activities) setActivities(data.activities);
       if (data.documents) setDocuments(data.documents);
       if (data.clientDocuments) setClientDocuments(data.clientDocuments);
+    } catch {
+      // Fall back to RSC refresh below.
     }
     router.refresh();
   }
@@ -157,14 +195,15 @@ export function TaskDetailsView({
   async function handlePickUp() {
     setBusy(true);
     try {
-      const res = await fetch(`/api/tasks/${task.id}/pickup`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to pick up task.', 'error');
-        return;
-      }
+      await fetchJson(
+        `/api/tasks/${task.id}/pickup`,
+        { method: 'POST' },
+        'Unable to pick up task.'
+      );
       showToast(`Picked up ${task.code}. Work history preserved.`);
       await refreshTask();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to pick up task.', 'error');
     } finally {
       setBusy(false);
     }
@@ -179,20 +218,21 @@ export function TaskDetailsView({
     setHandoverError('');
     setBusy(true);
     try {
-      const res = await fetch(`/api/tasks/${task.id}/release`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ handoverNote: handoverNote.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to release task.', 'error');
-        return;
-      }
+      await fetchJson(
+        `/api/tasks/${task.id}/release`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handoverNote: handoverNote.trim() }),
+        },
+        'Unable to release task.'
+      );
       setReleaseOpen(false);
       setHandoverNote('');
       showToast(`${task.code} released to Open Pool with handover note.`);
       await refreshTask();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to release task.', 'error');
     } finally {
       setBusy(false);
     }
@@ -201,46 +241,56 @@ export function TaskDetailsView({
   async function handleStatusChange(nextStatus: TaskStatus) {
     setBusy(true);
     try {
-      const res = await fetch(`/api/tasks/${task.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Status update failed.', 'error');
-        return;
-      }
+      const data = await fetchJson<{ task?: { status?: TaskStatus } }>(
+        `/api/tasks/${task.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus }),
+        },
+        'Status update failed.'
+      );
       showToast(
         data.task?.status === 'PENDING_APPROVAL'
           ? 'Submitted for admin approval.'
           : 'Task status updated.'
       );
       await refreshTask();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Status update failed.', 'error');
     } finally {
       setBusy(false);
     }
   }
 
   async function handleToggleChecklist(item: ChecklistItemDTO) {
-    if (!canEdit) return;
+    if (!canEdit || pendingChecklistId === item.id) return;
+    const prevTask = task;
     const nextVal = !item.isVerified;
+    setPendingChecklistId(item.id);
     setTask((prev) => ({
       ...prev,
       checklist: prev.checklist.map((c) =>
         c.id === item.id ? { ...c, isVerified: nextVal } : c
       ),
     }));
-    const res = await fetch(`/api/tasks/${task.id}/checklist`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemId: item.id, isVerified: nextVal }),
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      showToast(data.error?.message || 'Unable to update checklist.', 'error');
+    try {
+      await fetchJson(
+        `/api/tasks/${task.id}/checklist`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemId: item.id, isVerified: nextVal }),
+        },
+        'Unable to update checklist.'
+      );
+      await refreshTask();
+    } catch (err) {
+      setTask(prevTask);
+      showToast(err instanceof Error ? err.message : 'Unable to update checklist.', 'error');
+    } finally {
+      setPendingChecklistId(null);
     }
-    await refreshTask();
   }
 
   async function handleProgressSubmit(e: React.FormEvent) {
@@ -248,20 +298,21 @@ export function TaskDetailsView({
     if (!progressNote.trim()) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/tasks/${task.id}/progress`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ progressPercent, note: progressNote.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Failed to save progress.', 'error');
-        return;
-      }
+      await fetchJson(
+        `/api/tasks/${task.id}/progress`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ progressPercent, note: progressNote.trim() }),
+        },
+        'Failed to save progress.'
+      );
       setProgressOpen(false);
       setProgressNote('');
       showToast('Progress update saved.');
       await refreshTask();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save progress.', 'error');
     } finally {
       setBusy(false);
     }
@@ -271,23 +322,24 @@ export function TaskDetailsView({
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await fetch(`/api/tasks/${task.id}/reassign`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ownerId: targetOwnerId || null,
-          note: reassignNote.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to reassign task.', 'error');
-        return;
-      }
+      await fetchJson(
+        `/api/tasks/${task.id}/reassign`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ownerId: targetOwnerId || null,
+            note: reassignNote.trim(),
+          }),
+        },
+        'Unable to reassign task.'
+      );
       setReassignOpen(false);
       setReassignNote('');
       showToast('Task ownership updated.');
       await refreshTask();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to reassign task.', 'error');
     } finally {
       setBusy(false);
     }
@@ -298,19 +350,20 @@ export function TaskDetailsView({
     if (!remarkInput.trim()) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/tasks/${task.id}/remarks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note: remarkInput.trim() }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(data.error?.message || 'Unable to post remark.', 'error');
-        return;
-      }
+      await fetchJson(
+        `/api/tasks/${task.id}/remarks`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: remarkInput.trim() }),
+        },
+        'Unable to post remark.'
+      );
       setRemarkInput('');
       showToast('Remark posted to timeline.');
       await refreshTask();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to post remark.', 'error');
     } finally {
       setBusy(false);
     }
@@ -683,7 +736,7 @@ export function TaskDetailsView({
                           <input
                             type="checkbox"
                             checked={item.isVerified}
-                            disabled={!canEdit || isCompleted}
+                            disabled={!canEdit || isCompleted || pendingChecklistId === item.id}
                             onChange={() => handleToggleChecklist(item)}
                             className="w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary"
                           />

@@ -222,7 +222,10 @@ export function AdminEmployeesView({
         showToast(data.error?.message || 'Unable to deactivate employee.', 'error');
         return;
       }
-      const movedCount = deactivateTarget.activeTasks;
+      const movedCount =
+        typeof data.affectedTaskCount === 'number'
+          ? data.affectedTaskCount
+          : deactivateTarget.activeTasks;
       setEmployees((prev) =>
         prev.map((item) => {
           if (item.id === deactivateTarget.id) {

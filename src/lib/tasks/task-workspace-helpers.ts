@@ -58,8 +58,10 @@ const IST_DATE_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
-function toIstDateKey(date: Date): string {
-  return IST_DATE_KEY_FMT.format(date);
+export function toIstDateKey(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return '';
+  return IST_DATE_KEY_FMT.format(d);
 }
 
 function parseDateKeyUtcMs(dateKey: string): number {

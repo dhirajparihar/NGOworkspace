@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Play, Plus, Trash2 } from 'lucide-react';
@@ -10,6 +10,12 @@ import { useToast } from '@/components/ui/Toast';
 import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import { cn, formatDate } from '@/lib/utils';
+import { fetchJson } from '@/lib/fetch-json';
+import {
+  getDueUrgency,
+  getIstTodayKey,
+  toIstDateKey,
+} from '@/lib/tasks/task-workspace-helpers';
 import { RecurrenceCadence, TaskPriority, TaskStatus } from '@/models/constants';
 
 export interface CalendarTaskDTO {
@@ -60,20 +66,24 @@ export function ComplianceCalendarView({
   });
   const [scope, setScope] = useState<'all' | 'mine' | 'pool'>('all');
   const [rules, setRules] = useState<RecurringRuleDTO[]>(initialRules);
+  useEffect(() => {
+    setRules(initialRules);
+  }, [initialRules]);
   const [clientOptions, setClientOptions] = useState(clients);
   const [addClientOpen, setAddClientOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingRuleId, setPendingRuleId] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     name: '',
     clientId: clients[0]?.id || '',
     serviceCategoryId: services[0]?.id || '',
     cadence: 'QUARTERLY' as RecurrenceCadence,
     leadTimeDays: 14,
     defaultOwnerId: '',
-    nextSpawnAt: new Date().toISOString().slice(0, 10),
-  });
+    nextSpawnAt: getIstTodayKey(),
+  }));
 
   function handleClientCreated(created: CreatedClientDTO) {
     if (created.clientType === 'LEAD') {
@@ -104,7 +114,7 @@ export function ComplianceCalendarView({
   const tasksByDay = useMemo(() => {
     const map = new Map<string, CalendarTaskDTO[]>();
     for (const t of filteredTasks) {
-      const key = t.dueDate.slice(0, 10);
+      const key = toIstDateKey(t.dueDate);
       const list = map.get(key) || [];
       list.push(t);
       map.set(key, list);
@@ -137,82 +147,110 @@ export function ComplianceCalendarView({
     year: 'numeric',
   }).format(cursor);
 
-  const todayKey = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const updateNow = () => setNowMs(Date.now());
+    const timer = window.setInterval(updateNow, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') updateNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
-  const nowMs = Date.now();
+  const todayKey = useMemo(() => getIstTodayKey(nowMs), [nowMs]);
 
   async function handleCreateRule(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await fetch('/api/recurring-rules', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          clientId: form.clientId || null,
-          defaultOwnerId: form.defaultOwnerId || null,
-        }),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        showToast(d.error?.message || 'Unable to save rule.', 'error');
-        return;
-      }
-      const listRes = await fetch('/api/recurring-rules');
-      if (listRes.ok) {
-        const d = await listRes.json();
-        setRules(d.items || []);
-      }
+      await fetchJson(
+        '/api/recurring-rules',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...form,
+            clientId: form.clientId || null,
+            defaultOwnerId: form.defaultOwnerId || null,
+          }),
+        },
+        'Unable to save rule.'
+      );
+      const listData = await fetchJson<{ items?: RecurringRuleDTO[] }>(
+        '/api/recurring-rules',
+        undefined,
+        'Unable to refresh rules.'
+      );
+      setRules(listData.items || []);
       setModalOpen(false);
       setForm((prev) => ({ ...prev, name: '' }));
       showToast('Recurring compliance rule saved.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to save rule.', 'error');
     } finally {
       setBusy(false);
     }
   }
 
   async function toggleRule(rule: RecurringRuleDTO) {
-    if (!isAdmin) return;
+    if (!isAdmin || pendingRuleId === rule.id) return;
     const next = !rule.isActive;
-    const res = await fetch(`/api/recurring-rules/${rule.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: next }),
-    });
-    if (res.ok) {
+    setPendingRuleId(rule.id);
+    try {
+      await fetchJson(
+        `/api/recurring-rules/${rule.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isActive: next }),
+        },
+        'Unable to update rule.'
+      );
       setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, isActive: next } : r)));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to update rule.', 'error');
+    } finally {
+      setPendingRuleId(null);
     }
   }
 
   async function deleteRule(id: string) {
-    const res = await fetch(`/api/recurring-rules/${id}`, { method: 'DELETE' });
-    if (res.ok) {
+    if (pendingRuleId === id) return;
+    setPendingRuleId(id);
+    try {
+      await fetchJson(`/api/recurring-rules/${id}`, { method: 'DELETE' }, 'Unable to delete rule.');
       setRules((prev) => prev.filter((r) => r.id !== id));
       showToast('Recurring rule deleted.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to delete rule.', 'error');
+    } finally {
+      setPendingRuleId(null);
     }
   }
 
   async function runDueRulesNow() {
     setBusy(true);
     try {
-      const res = await fetch('/api/cron/recurring', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast('Failed to run recurring rules.', 'error');
-        return;
-      }
-      const rulesRes = await fetch('/api/recurring-rules');
-      if (rulesRes.ok) {
-        const rulesData = await rulesRes.json();
-        if (Array.isArray(rulesData.items)) {
-          setRules(rulesData.items);
-        }
+      const data = await fetchJson<{ spawnedCount: number }>(
+        '/api/cron/recurring',
+        { method: 'POST' },
+        'Failed to run recurring rules.'
+      );
+      const rulesData = await fetchJson<{ items?: RecurringRuleDTO[] }>(
+        '/api/recurring-rules',
+        undefined,
+        'Unable to refresh rules.'
+      );
+      if (Array.isArray(rulesData.items)) {
+        setRules(rulesData.items);
       }
       showToast(`Spawned ${data.spawnedCount} due task(s).`);
       router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to run recurring rules.', 'error');
     } finally {
       setBusy(false);
     }
@@ -313,8 +351,7 @@ export function ComplianceCalendarView({
 
                     <div className="space-y-1">
                       {dayTasks.slice(0, 3).map((t) => {
-                        const overdue =
-                          t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < nowMs;
+                        const overdue = getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue';
                         const pillClass = overdue
                           ? 'bg-error-container text-on-error-container'
                           : t.status === 'COMPLETED'

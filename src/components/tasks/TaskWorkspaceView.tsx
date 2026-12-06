@@ -35,7 +35,9 @@ import {
   parseTaskSort,
   parseTaskViewMode,
   sortTasks,
+  toIstDateKey,
 } from '@/lib/tasks/task-workspace-helpers';
+import { fetchJson } from '@/lib/fetch-json';
 import {
   calculateDueDateFromDuration,
   cn,
@@ -148,6 +150,21 @@ export function TaskWorkspaceView({
   }
 
   useEffect(() => {
+    setScope(initialFilters?.scope || initialScope || 'all');
+    setSearch(initialFilters?.q || '');
+    setOwnerFilter(initialFilters?.owner || 'all');
+    setServiceFilter(initialFilters?.service || 'all');
+    setSortBy(parseTaskSort(initialFilters?.sort));
+  }, [
+    initialScope,
+    initialFilters?.scope,
+    initialFilters?.q,
+    initialFilters?.owner,
+    initialFilters?.service,
+    initialFilters?.sort,
+  ]);
+
+  useEffect(() => {
     const params = new URLSearchParams();
     if (scope && scope !== 'all') params.set('scope', scope);
     if (viewMode !== 'list') params.set('view', viewMode);
@@ -158,13 +175,27 @@ export function TaskWorkspaceView({
     if (showOlderCompleted) params.set('completed', 'all');
     const qs = params.toString();
     const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-    window.history.replaceState(null, '', nextUrl);
+    const currentUrl = window.location.pathname + window.location.search;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
   }, [scope, viewMode, sortBy, ownerFilter, serviceFilter, search, showOlderCompleted]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [scope, ownerFilter, serviceFilter, search, viewMode]);
 
   // Release modal
   const [releaseTaskId, setReleaseTaskId] = useState<string | null>(null);
   const [handoverNote, setHandoverNote] = useState('');
   const [handoverErr, setHandoverErr] = useState('');
+
+  useEffect(() => {
+    if (releaseTaskId) {
+      setHandoverNote('');
+      setHandoverErr('');
+    }
+  }, [releaseTaskId]);
 
   // Quick Create Modal
   const [clientOptions, setClientOptions] = useState(clients);
@@ -261,7 +292,7 @@ export function TaskWorkspaceView({
       }
       if (
         scope === 'due-today' &&
-        (t.ownerId !== currentUser.id || t.dueDate.slice(0, 10) !== todayKey)
+        (t.ownerId !== currentUser.id || toIstDateKey(t.dueDate) !== todayKey)
       ) {
         return false;
       }
@@ -336,13 +367,14 @@ export function TaskWorkspaceView({
 
   async function refreshTasks(includeAllCompleted = showOlderCompleted) {
     const url = includeAllCompleted ? '/api/tasks?completed=all' : '/api/tasks';
-    const res = await fetch(url);
-    if (res.ok) {
-      const data = await res.json();
-      setTasks(data.items || []);
-      if (typeof data.hiddenCompletedCount === 'number') {
-        setHiddenCompletedCount(data.hiddenCompletedCount);
-      }
+    const data = await fetchJson<{ items?: TaskRowDTO[]; hiddenCompletedCount?: number }>(
+      url,
+      undefined,
+      'Unable to load tasks.'
+    );
+    setTasks(data.items || []);
+    if (typeof data.hiddenCompletedCount === 'number') {
+      setHiddenCompletedCount(data.hiddenCompletedCount);
     }
     router.refresh();
   }
@@ -351,8 +383,10 @@ export function TaskWorkspaceView({
     const next = !showOlderCompleted;
     setBusy(true);
     try {
-      setShowOlderCompleted(next);
       await refreshTasks(next);
+      setShowOlderCompleted(next);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to load completed tasks.', 'error');
     } finally {
       setBusy(false);
     }
@@ -403,20 +437,21 @@ export function TaskWorkspaceView({
     setHandoverErr('');
     setBusy(true);
     try {
-      const res = await fetch(`/api/tasks/${releaseTaskId}/release`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ handoverNote: handoverNote.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to release task.', 'error');
-        return;
-      }
+      await fetchJson(
+        `/api/tasks/${releaseTaskId}/release`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handoverNote: handoverNote.trim() }),
+        },
+        'Unable to release task.'
+      );
       setReleaseTaskId(null);
       setHandoverNote('');
       showToast('Task released to Open Pool with handover note.');
       await refreshTasks();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to release task.', 'error');
     } finally {
       setBusy(false);
     }
@@ -470,16 +505,15 @@ export function TaskWorkspaceView({
     if (selectedIds.length === 0) return;
     setBusy(true);
     try {
-      const res = await fetch('/api/tasks/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskIds: selectedIds, action, ...payload }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Bulk action failed.', 'error');
-        return;
-      }
+      const data = await fetchJson<{ succeeded: number; failed?: unknown[] }>(
+        '/api/tasks/bulk',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ taskIds: selectedIds, action, ...payload }),
+        },
+        'Bulk action failed.'
+      );
       const failedCount = data.failed?.length || 0;
       showToast(
         failedCount > 0
@@ -489,6 +523,8 @@ export function TaskWorkspaceView({
       );
       setSelectedIds([]);
       await refreshTasks();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Bulk action failed.', 'error');
     } finally {
       setBusy(false);
     }
@@ -502,22 +538,21 @@ export function TaskWorkspaceView({
     }
     setBusy(true);
     try {
-      const res = await fetch('/api/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: quickForm.title.trim(),
-          clientId: quickForm.clientId,
-          serviceCategoryId: quickForm.serviceCategoryId,
-          initialOwnerId: quickForm.initialOwnerId || null,
-          dueDate: quickForm.dueDate,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to create task.', 'error');
-        return;
-      }
+      const data = await fetchJson<{ task: { code: string } }>(
+        '/api/tasks',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: quickForm.title.trim(),
+            clientId: quickForm.clientId,
+            serviceCategoryId: quickForm.serviceCategoryId,
+            initialOwnerId: quickForm.initialOwnerId || null,
+            dueDate: quickForm.dueDate,
+          }),
+        },
+        'Unable to create task.'
+      );
       setCreateOpen(false);
       const currentSvc =
         services.find((s) => s.id === quickForm.serviceCategoryId) || services[0];
@@ -528,6 +563,8 @@ export function TaskWorkspaceView({
       }));
       showToast(`Created ${data.task.code}`);
       await refreshTasks();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to create task.', 'error');
     } finally {
       setBusy(false);
     }

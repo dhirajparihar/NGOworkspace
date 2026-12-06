@@ -44,27 +44,40 @@ export function EmployeeProfileView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, phone }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         showToast('Personal information updated.');
         router.refresh();
       } else {
-        showToast('Unable to save profile.', 'error');
+        showToast(data?.error?.message || 'Unable to save profile.', 'error');
       }
+    } catch {
+      showToast('Network error while saving profile.', 'error');
     } finally {
       setSaving(false);
     }
   }
 
   async function updatePref(key: keyof typeof prefs, value: boolean) {
+    const previous = prefs;
     const next = { ...prefs, [key]: value };
     setPrefs(next);
-    const res = await fetch('/api/profile', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notificationPrefs: next }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notificationPrefs: next }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setPrefs(previous);
+        showToast(data?.error?.message || 'Unable to update notification preference.', 'error');
+        return;
+      }
       showToast('Notification preference updated.');
+    } catch {
+      setPrefs(previous);
+      showToast('Network error while updating preference.', 'error');
     }
   }
 

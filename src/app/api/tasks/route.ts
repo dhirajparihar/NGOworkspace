@@ -13,6 +13,7 @@ import {
   getIstTodayKey,
   parseTaskSort,
   sortTasks,
+  toIstDateKey,
 } from '@/lib/tasks/task-workspace-helpers';
 
 export async function GET(req: NextRequest) {
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
       }
       if (
         scope === 'due-today' &&
-        (t.ownerId !== user.id || t.dueDate.slice(0, 10) !== todayKey)
+        (t.ownerId !== user.id || toIstDateKey(t.dueDate) !== todayKey)
       ) {
         return false;
       }

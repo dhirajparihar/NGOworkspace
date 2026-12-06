@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CheckSquare,
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { cn, formatRelativeTime } from '@/lib/utils';
+import { fetchJson } from '@/lib/fetch-json';
 import { TaskPriority } from '@/models/constants';
 import { SettingsConfirmAction, SettingsModals } from './SettingsModals';
 import { AdminHistoryRowDTO, SettingsWorkHistorySection } from './SettingsWorkHistorySection';
@@ -60,6 +61,12 @@ export function AdminSettingsView({
   >('general');
   const [settings, setSettings] = useState<WorkspaceSettingsDTO>(initialSettings);
   const [sessions, setSessions] = useState<ActiveSessionDTO[]>(initialSessions);
+  useEffect(() => {
+    setSettings(initialSettings);
+  }, [initialSettings]);
+  useEffect(() => {
+    setSessions(initialSessions);
+  }, [initialSessions]);
   const [busy, setBusy] = useState(false);
 
   // Security password form
@@ -71,18 +78,20 @@ export function AdminSettingsView({
   async function saveSettingsPatch(patch: Partial<WorkspaceSettingsDTO>, successMsg: string) {
     setBusy(true);
     try {
-      const res = await fetch('/api/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      });
-      if (!res.ok) {
-        showToast('Failed to save settings.', 'error');
-        return;
-      }
+      await fetchJson(
+        '/api/settings',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch),
+        },
+        'Failed to save settings.'
+      );
       setSettings((prev) => ({ ...prev, ...patch }));
       showToast(successMsg);
       router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save settings.', 'error');
     } finally {
       setBusy(false);
     }
@@ -92,32 +101,37 @@ export function AdminSettingsView({
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await fetch('/api/auth/change-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(pwForm),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error?.message || 'Unable to update password.', 'error');
-        return;
-      }
+      await fetchJson(
+        '/api/auth/change-password',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pwForm),
+        },
+        'Unable to update password.'
+      );
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       showToast('Password updated.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to update password.', 'error');
     } finally {
       setBusy(false);
     }
   }
 
   async function revokeSession(id: string) {
-    const res = await fetch(`/api/sessions/${id}`, { method: 'DELETE' });
-    if (!res.ok) {
-      showToast('Failed to revoke session.', 'error');
-      return;
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fetchJson(`/api/sessions/${id}`, { method: 'DELETE' }, 'Failed to revoke session.');
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+      showToast('Session revoked.');
+      router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to revoke session.', 'error');
+    } finally {
+      setBusy(false);
     }
-    setSessions((prev) => prev.filter((s) => s.id !== id));
-    showToast('Session revoked.');
-    router.refresh();
   }
 
   const navItems = [

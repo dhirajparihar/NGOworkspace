@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -55,6 +55,9 @@ export function AdminPaymentsView({
 }) {
   const { showToast } = useToast();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
+  useEffect(() => {
+    setPayments(initialPayments);
+  }, [initialPayments]);
   const [scope, setScope] = useState<PaymentScopeFilter>('all');
   const [clientFilter, setClientFilter] = useState('all');
   const [linkedFilter, setLinkedFilter] = useState('all');

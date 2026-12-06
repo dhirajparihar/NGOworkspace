@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CheckSquare,
   History,
+  IndianRupee,
   LayoutDashboard,
   Plus,
   Search,
@@ -84,6 +85,20 @@ const QUICK_ACTIONS: QuickAction[] = [
     href: '/services',
     icon: <Tag className="w-4 h-4" />,
     roles: ['ADMIN', 'EMPLOYEE'],
+  },
+  {
+    label: 'Payments & Invoices',
+    hint: 'Fee Ledger',
+    href: '/admin/payments',
+    icon: <IndianRupee className="w-4 h-4" />,
+    roles: ['ADMIN'],
+  },
+  {
+    label: 'Payments & Invoices',
+    hint: 'Fee Ledger',
+    href: '/workspace/payments',
+    icon: <IndianRupee className="w-4 h-4" />,
+    roles: ['EMPLOYEE'],
   },
   {
     label: 'Employees & Workload',

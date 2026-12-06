@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { IndianRupee, Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
@@ -55,6 +55,9 @@ export function TaskPaymentsSection({
 }) {
   const { showToast } = useToast();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
+  useEffect(() => {
+    setPayments(initialPayments);
+  }, [initialPayments]);
   const [createOpen, setCreateOpen] = useState(false);
   const [installmentTarget, setInstallmentTarget] = useState<PaymentRecordDTO | null>(null);
   const [editTarget, setEditTarget] = useState<PaymentRecordDTO | null>(null);

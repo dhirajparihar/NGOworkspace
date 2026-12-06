@@ -43,18 +43,26 @@ export async function PATCH(
     }
 
     if (parsed.data.direction) {
-      const sibling = await ServiceCategory.findOne({
-        sortOrder:
-          parsed.data.direction === 'UP'
-            ? { $lt: service.sortOrder }
-            : { $gt: service.sortOrder },
-      }).sort({ sortOrder: parsed.data.direction === 'UP' ? -1 : 1 });
+      const ordered = await ServiceCategory.find()
+        .sort({ sortOrder: 1, name: 1 })
+        .select('_id sortOrder')
+        .lean();
+      const idx = ordered.findIndex((s) => String(s._id) === String(service._id));
+      const swapIdx = parsed.data.direction === 'UP' ? idx - 1 : idx + 1;
+      if (idx !== -1 && swapIdx >= 0 && swapIdx < ordered.length) {
+        const reordered = [...ordered];
+        const [moved] = reordered.splice(idx, 1);
+        reordered.splice(swapIdx, 0, moved);
 
-      if (sibling) {
-        const tmp = service.sortOrder;
-        service.sortOrder = sibling.sortOrder;
-        sibling.sortOrder = tmp;
-        await sibling.save();
+        await ServiceCategory.bulkWrite(
+          reordered.map((item, position) => ({
+            updateOne: {
+              filter: { _id: item._id },
+              update: { $set: { sortOrder: position + 1 } },
+            },
+          }))
+        );
+        service.sortOrder = swapIdx + 1;
       }
     }
 

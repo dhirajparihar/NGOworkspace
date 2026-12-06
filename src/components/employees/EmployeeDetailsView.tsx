@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { AccountStatusBadge, PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { cn, formatDate, formatRelativeTime, getInitials } from '@/lib/utils';
+import { cn, formatDate, formatRelativeTime, getInitials, handleRowKeyDown } from '@/lib/utils';
+import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { AccountStatus, TaskPriority, TaskStatus, UserRole } from '@/models/constants';
 
 export interface EmployeeProfileDTO {
@@ -61,6 +62,9 @@ export function EmployeeDetailsView({
   const { showToast } = useToast();
 
   const [emp, setEmp] = useState<EmployeeProfileDTO>(initialEmployee);
+  useEffect(() => {
+    setEmp(initialEmployee);
+  }, [initialEmployee]);
   const [activeTab, setActiveTab] = useState<'assignments' | 'completed' | 'contributions' | 'activity'>(
     'assignments'
   );
@@ -76,7 +80,22 @@ export function EmployeeDetailsView({
     role: emp.role,
   });
 
-  const nowMs = Date.now();
+  function openEditModal() {
+    setEditForm({
+      name: emp.name,
+      phone: emp.phone,
+      title: emp.title,
+      role: emp.role,
+    });
+    setEditOpen(true);
+  }
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const updateNow = () => setNowMs(Date.now());
+    const timer = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const currentAssignments = useMemo(
     () =>
@@ -98,7 +117,10 @@ export function EmployeeDetailsView({
   );
 
   const overdueCount = useMemo(
-    () => currentAssignments.filter((t) => new Date(t.dueDate).getTime() < nowMs).length,
+    () =>
+      currentAssignments.filter(
+        (t) => getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue'
+      ).length,
     [currentAssignments, nowMs]
   );
 
@@ -112,7 +134,7 @@ export function EmployeeDetailsView({
   const filteredAssignments = useMemo(() => {
     const q = search.trim().toLowerCase();
     return currentAssignments.filter((t) => {
-      const overdue = new Date(t.dueDate).getTime() < nowMs;
+      const overdue = getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue';
       if (overdueOnly && !overdue) return false;
       if (q && !`${t.code} ${t.title} ${t.clientName} ${t.serviceName}`.toLowerCase().includes(q)) {
         return false;
@@ -137,8 +159,11 @@ export function EmployeeDetailsView({
       }
       setEmp((prev) => ({ ...prev, ...data.employee }));
       setEditOpen(false);
+      setEditOpen(false);
       showToast('Employee details updated.');
       router.refresh();
+    } catch {
+      showToast('Network error while saving employee details.', 'error');
     } finally {
       setSaving(false);
     }
@@ -165,7 +190,7 @@ export function EmployeeDetailsView({
         </div>
 
         <div className="flex items-center gap-gutter-sm">
-          <Button variant="secondary" onClick={() => setEditOpen(true)}>
+          <Button variant="secondary" onClick={openEditModal}>
             <Edit className="w-4 h-4 text-on-surface-variant" />
             <span>Edit Details</span>
           </Button>
@@ -346,11 +371,13 @@ export function EmployeeDetailsView({
                   </thead>
                   <tbody className="divide-y divide-outline-variant">
                     {filteredAssignments.map((t) => {
-                      const overdue = new Date(t.dueDate).getTime() < nowMs;
+                      const overdue = getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue';
                       return (
                         <tr
                           key={t.id}
+                          tabIndex={0}
                           onClick={() => router.push(`/tasks/${t.id}`)}
+                          onKeyDown={(e) => handleRowKeyDown(e, () => router.push(`/tasks/${t.id}`))}
                           className="hover:bg-surface-container-low cursor-pointer"
                         >
                           <td className="px-gutter-md py-gutter-sm">
@@ -409,7 +436,9 @@ export function EmployeeDetailsView({
                     {completedTasks.map((t) => (
                       <tr
                         key={t.id}
+                        tabIndex={0}
                         onClick={() => router.push(`/tasks/${t.id}`)}
+                        onKeyDown={(e) => handleRowKeyDown(e, () => router.push(`/tasks/${t.id}`))}
                         className="hover:bg-surface-container-low cursor-pointer"
                       >
                         <td className="px-gutter-md py-gutter-sm">
@@ -464,7 +493,9 @@ export function EmployeeDetailsView({
                     {previousContributions.map((t) => (
                       <tr
                         key={t.id}
+                        tabIndex={0}
                         onClick={() => router.push(`/tasks/${t.id}`)}
+                        onKeyDown={(e) => handleRowKeyDown(e, () => router.push(`/tasks/${t.id}`))}
                         className="hover:bg-surface-container-low cursor-pointer"
                       >
                         <td className="px-gutter-md py-gutter-sm">
@@ -486,9 +517,7 @@ export function EmployeeDetailsView({
                         <td className="px-gutter-md py-gutter-sm">
                           <StatusBadge
                             status={t.status}
-                            isOverdue={
-                              t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < nowMs
-                            }
+                            isOverdue={getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue'}
                           />
                         </td>
                       </tr>

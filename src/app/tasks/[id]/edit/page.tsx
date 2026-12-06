@@ -6,6 +6,7 @@ import { connectDB } from '@/lib/db';
 import { Client, ServiceCategory, Task, User } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { TaskForm } from '@/components/tasks/TaskForm';
+import { toIstDateKey } from '@/lib/tasks/task-workspace-helpers';
 
 export default async function EditTaskPage({
   params,
@@ -59,7 +60,7 @@ export default async function EditTaskPage({
           serviceCategoryId: String(task.serviceCategoryId),
           initialOwnerId: task.currentOwnerId ? String(task.currentOwnerId) : '',
           priority: task.priority,
-          dueDate: task.dueDate.toISOString().slice(0, 10),
+          dueDate: toIstDateKey(task.dueDate),
           checklistSteps: task.checklist.map((c) => ({
             id: String(c._id),
             label: c.label,

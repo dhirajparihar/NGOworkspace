@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/FormControls';
 import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
+import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { TaskPriority, TaskStatus, TASK_STATUS_LABELS } from '@/models/constants';
 
 export interface WorkspaceTaskDTO {
@@ -100,9 +101,7 @@ export function TaskInspectionDrawer({
             <span className="font-mono text-mono-sm text-outline">{task.code}</span>
             <StatusBadge
               status={task.status}
-              isOverdue={
-                task.status !== 'COMPLETED' && new Date(task.dueDate).getTime() < nowMs
-              }
+              isOverdue={getDueUrgency(task.dueDate, task.status, nowMs).tone === 'overdue'}
             />
           </div>
           <div className="flex items-center gap-gutter-xs">

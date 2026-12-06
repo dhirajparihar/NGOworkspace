@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -19,7 +19,14 @@ import { Button } from '@/components/ui/Button';
 import { StatusBadge, PriorityIndicator } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
+import {
+  cn,
+  formatDate,
+  formatRelativeTime,
+  formatUtcDate,
+  handleRowKeyDown,
+} from '@/lib/utils';
+import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import {
   AccountStatus,
   CLIENT_TYPES,
@@ -61,6 +68,7 @@ export interface ClientTaskDTO {
   code: string;
   title: string;
   serviceName: string;
+  servicePrice?: number | null;
   ownerName: string | null;
   status: TaskStatus;
   priority: TaskPriority;
@@ -102,6 +110,12 @@ export function ClientDetailsView({
 
   const [client, setClient] = useState<ClientDetailDTO>(initialClient);
   const [documents, setDocuments] = useState<ClientDocDTO[]>(initialDocuments);
+  useEffect(() => {
+    setClient(initialClient);
+  }, [initialClient]);
+  useEffect(() => {
+    setDocuments(initialDocuments);
+  }, [initialDocuments]);
   const [kpiFilter, setKpiFilter] = useState<'all' | 'active' | 'completed' | 'overdue'>('all');
   const [taskSearch, setTaskSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
@@ -169,13 +183,19 @@ export function ClientDetailsView({
     setEditOpen(true);
   }
 
-  const nowMs = Date.now();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const updateNow = () => setNowMs(Date.now());
+    const timer = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const summary = useMemo(() => {
     const total = tasks.length;
     const completed = tasks.filter((t) => t.status === 'COMPLETED').length;
     const active = total - completed;
     const overdue = tasks.filter(
-      (t) => t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < nowMs
+      (t) => getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue'
     ).length;
     return { total, active, completed, overdue };
   }, [tasks, nowMs]);
@@ -183,7 +203,7 @@ export function ClientDetailsView({
   const filteredTasks = useMemo(() => {
     const q = taskSearch.trim().toLowerCase();
     return tasks.filter((t) => {
-      const isOverdue = t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < nowMs;
+      const isOverdue = getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue';
       if (kpiFilter === 'active' && t.status === 'COMPLETED') return false;
       if (kpiFilter === 'completed' && t.status !== 'COMPLETED') return false;
       if (kpiFilter === 'overdue' && !isOverdue) return false;
@@ -624,12 +644,13 @@ export function ClientDetailsView({
                   </thead>
                   <tbody className="divide-y divide-outline-variant">
                     {filteredTasks.map((t) => {
-                      const overdue =
-                        t.status !== 'COMPLETED' && new Date(t.dueDate).getTime() < nowMs;
+                      const overdue = getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue';
                       return (
                         <tr
                           key={t.id}
+                          tabIndex={0}
                           onClick={() => router.push(`/tasks/${t.id}`)}
+                          onKeyDown={(e) => handleRowKeyDown(e, () => router.push(`/tasks/${t.id}`))}
                           className="hover:bg-surface-container-low cursor-pointer"
                         >
                           <td className="px-gutter-md py-gutter-sm">
@@ -716,6 +737,7 @@ export function ClientDetailsView({
                 clientId: client.id,
                 dueDate: t.dueDate,
                 serviceName: t.serviceName,
+                servicePrice: t.servicePrice ?? null,
               }))}
             />
           </Tabs.Content>

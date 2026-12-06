@@ -25,12 +25,19 @@ function ForgotPasswordContent() {
     setEmailError('');
     setLoading(true);
     try {
-      await fetch('/api/auth/forgot-password', {
+      const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: trimmed }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEmailError(data?.error?.message || 'Unable to process request. Please try again.');
+        return;
+      }
       setSent(true);
+    } catch {
+      setEmailError('Network error. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }

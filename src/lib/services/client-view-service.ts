@@ -80,7 +80,7 @@ export async function getClientDetailPageData(
 
   const [tasks, documents, paymentsData] = await Promise.all([
     Task.find({ clientId: client._id, status: { $ne: 'ARCHIVED' } })
-      .populate('serviceCategoryId', 'name')
+      .populate('serviceCategoryId', 'name price')
       .populate('currentOwnerId', 'name')
       .sort({ dueDate: 1 })
       .lean(),
@@ -122,17 +122,21 @@ export async function getClientDetailPageData(
       notes: client.notes,
       status: client.status,
     },
-    tasks: tasks.map((t) => ({
-      id: String(t._id),
-      code: t.code,
-      title: t.title,
-      serviceName: (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
-      ownerName: (t.currentOwnerId as unknown as { name?: string } | null)?.name || null,
-      status: t.status,
-      priority: t.priority,
-      dueDate: t.dueDate.toISOString(),
-      lastUpdatedAt: t.lastUpdatedAt.toISOString(),
-    })),
+    tasks: tasks.map((t) => {
+      const svc = t.serviceCategoryId as unknown as { name?: string; price?: number | null } | null;
+      return {
+        id: String(t._id),
+        code: t.code,
+        title: t.title,
+        serviceName: svc?.name || 'General',
+        servicePrice: typeof svc?.price === 'number' ? svc.price : null,
+        ownerName: (t.currentOwnerId as unknown as { name?: string } | null)?.name || null,
+        status: t.status,
+        priority: t.priority,
+        dueDate: t.dueDate.toISOString(),
+        lastUpdatedAt: t.lastUpdatedAt.toISOString(),
+      };
+    }),
     documents: documents.map((d) => ({
       id: String(d._id),
       taskId: d.taskId ? String(d.taskId) : null,

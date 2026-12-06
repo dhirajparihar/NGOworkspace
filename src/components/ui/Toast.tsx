@@ -56,7 +56,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               {t.tone === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
               {t.tone === 'error' && <AlertCircle className="w-4 h-4 shrink-0" />}
               {t.tone === 'info' && <Info className="w-4 h-4 shrink-0" />}
-              <span className="font-label text-label-md truncate">{t.message}</span>
+              <span className="font-label text-label-md break-words line-clamp-3">{t.message}</span>
             </div>
             <button
               type="button"

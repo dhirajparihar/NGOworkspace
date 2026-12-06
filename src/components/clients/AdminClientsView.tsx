@@ -86,6 +86,15 @@ export function AdminClientsView({
   const [typeFilter, setTypeFilter] = useState<'all' | OrgType>('all');
   const [cityFilter, setCityFilter] = useState<string>(initialCity);
   const [regMonthFilter, setRegMonthFilter] = useState<'all' | string>(initialRegMonth);
+  useEffect(() => {
+    setClientTypeFilter(initialClientType);
+  }, [initialClientType]);
+  useEffect(() => {
+    setCityFilter(initialCity);
+  }, [initialCity]);
+  useEffect(() => {
+    setRegMonthFilter(initialRegMonth);
+  }, [initialRegMonth]);
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus>('all');
   const [sortBy, setSortBy] = useState<'name' | 'active' | 'activity' | 'regDate'>('name');
 

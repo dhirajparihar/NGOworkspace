@@ -7,8 +7,7 @@ import { ExternalLink, Search } from 'lucide-react';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/FormControls';
-import { formatDate } from '@/lib/utils';
-import { cn } from '@/lib/utils';
+import { cn, formatDate, handleRowKeyDown } from '@/lib/utils';
 
 export interface WorkHistoryItemDTO {
   id: string;
@@ -178,7 +177,9 @@ export function WorkHistoryView({
                   {visible.map((row) => (
                     <tr
                       key={`${row.id}-${row.outcome}-${row.date}`}
+                      tabIndex={0}
                       onClick={() => setSelected(row)}
+                      onKeyDown={(e) => handleRowKeyDown(e, () => setSelected(row))}
                       className="hover:bg-surface-container-low cursor-pointer"
                     >
                       <td className="px-gutter-md py-gutter-sm">

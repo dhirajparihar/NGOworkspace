@@ -28,6 +28,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { cn, formatInr, formatRequiredDocsMessage, handleRowKeyDown } from '@/lib/utils';
+import { fetchJson } from '@/lib/fetch-json';
 
 export interface ServiceItemDTO {
   id: string;
@@ -278,10 +279,14 @@ export function ServicesWorkspaceView({
       showToast(`No required documents listed for "${svc.name}".`, 'info');
       return;
     }
-    await navigator.clipboard.writeText(
-      formatRequiredDocsMessage(svc.name, svc.requiredDocuments)
-    );
-    showToast(`Copied ${svc.requiredDocuments.length} required document(s) for ${svc.name}.`);
+    try {
+      await navigator.clipboard.writeText(
+        formatRequiredDocsMessage(svc.name, svc.requiredDocuments)
+      );
+      showToast(`Copied ${svc.requiredDocuments.length} required document(s) for ${svc.name}.`);
+    } catch {
+      showToast('Unable to copy required documents.', 'error');
+    }
   }
 
   async function handleSaveService(e: React.FormEvent) {
@@ -324,16 +329,15 @@ export function ServicesWorkspaceView({
       };
 
       if (editingService) {
-        const res = await fetch(`/api/services/${editingService.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error?.message || 'Unable to update service.', 'error');
-          return;
-        }
+        const data = await fetchJson<{ service: ServiceItemDTO }>(
+          `/api/services/${editingService.id}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          },
+          'Unable to update service.'
+        );
         setServices((prev) =>
           prev.map((s) =>
             s.id === editingService.id ? { ...s, ...data.service } : s
@@ -343,63 +347,82 @@ export function ServicesWorkspaceView({
         setDrawerOpen(false);
         showToast(`Updated "${data.service.name}".`);
       } else {
-        const res = await fetch('/api/services', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error?.message || 'Unable to add service.', 'error');
-          return;
-        }
+        const data = await fetchJson<{ service: ServiceItemDTO }>(
+          '/api/services',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          },
+          'Unable to add service.'
+        );
         setServices((prev) => [...prev, data.service]);
         setSelectedId(data.service.id);
         setDrawerOpen(false);
         showToast(`Added service "${data.service.name}".`);
       }
       router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to save service.', 'error');
     } finally {
       setSaving(false);
     }
   }
 
   async function toggleServiceActive(svc: ServiceItemDTO) {
+    if (saving) return;
     const next = !svc.isActive;
-    const res = await fetch(`/api/services/${svc.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isActive: next }),
-    });
-    if (!res.ok) {
-      showToast('Failed to update service status.', 'error');
-      return;
+    setSaving(true);
+    try {
+      await fetchJson(
+        `/api/services/${svc.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isActive: next }),
+        },
+        'Failed to update service status.'
+      );
+      setServices((prev) => prev.map((s) => (s.id === svc.id ? { ...s, isActive: next } : s)));
+      showToast(next ? `${svc.name} reactivated.` : `${svc.name} deactivated.`);
+      router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update service status.', 'error');
+    } finally {
+      setSaving(false);
     }
-    setServices((prev) => prev.map((s) => (s.id === svc.id ? { ...s, isActive: next } : s)));
-    showToast(next ? `${svc.name} reactivated.` : `${svc.name} deactivated.`);
-    router.refresh();
   }
 
   async function moveService(svc: ServiceItemDTO, direction: 'UP' | 'DOWN') {
-    const res = await fetch(`/api/services/${svc.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ direction }),
-    });
-    if (!res.ok) {
-      showToast('Failed to reorder service.', 'error');
-      return;
+    if (saving) return;
+    setSaving(true);
+    try {
+      await fetchJson(
+        `/api/services/${svc.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ direction }),
+        },
+        'Failed to reorder service.'
+      );
+      const sorted = [...services].sort(
+        (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+      );
+      const idx = sorted.findIndex((s) => s.id === svc.id);
+      const swapIdx = direction === 'UP' ? idx - 1 : idx + 1;
+      if (idx !== -1 && swapIdx >= 0 && swapIdx < sorted.length) {
+        const reordered = [...sorted];
+        const [moved] = reordered.splice(idx, 1);
+        reordered.splice(swapIdx, 0, moved);
+        setServices(reordered.map((item, position) => ({ ...item, sortOrder: position + 1 })));
+      }
+      router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to reorder service.', 'error');
+    } finally {
+      setSaving(false);
     }
-    const sorted = [...services].sort((a, b) => a.sortOrder - b.sortOrder);
-    const idx = sorted.findIndex((s) => s.id === svc.id);
-    const swapIdx = direction === 'UP' ? idx - 1 : idx + 1;
-    if (swapIdx >= 0 && swapIdx < sorted.length) {
-      const tmp = sorted[idx].sortOrder;
-      sorted[idx] = { ...sorted[idx], sortOrder: sorted[swapIdx].sortOrder };
-      sorted[swapIdx] = { ...sorted[swapIdx], sortOrder: tmp };
-      setServices(sorted);
-    }
-    router.refresh();
   }
 
   return (

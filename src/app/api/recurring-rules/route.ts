@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Types } from 'mongoose';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import { RecurringComplianceRule } from '@/models';
@@ -6,14 +7,28 @@ import { RECURRENCE_CADENCES, TASK_PRIORITIES } from '@/models/constants';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 
 const createRuleSchema = z.object({
-  name: z.string().trim().min(2, 'Rule name is required.'),
-  clientId: z.string().nullable().optional(),
-  serviceCategoryId: z.string().min(1, 'Service category is required.'),
+  name: z.string().trim().min(2, 'Rule name is required.').max(160),
+  clientId: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((v) => !v || Types.ObjectId.isValid(v), 'Invalid client ID.'),
+  serviceCategoryId: z
+    .string()
+    .min(1, 'Service category is required.')
+    .refine((v) => Types.ObjectId.isValid(v), 'Invalid service category ID.'),
   cadence: z.enum(RECURRENCE_CADENCES),
   leadTimeDays: z.number().int().min(1).max(90).default(14),
-  defaultOwnerId: z.string().nullable().optional(),
+  defaultOwnerId: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((v) => !v || Types.ObjectId.isValid(v), 'Invalid owner ID.'),
   priority: z.enum(TASK_PRIORITIES).default('HIGH'),
-  nextSpawnAt: z.string().min(1, 'Next spawn date is required.'),
+  nextSpawnAt: z
+    .string()
+    .min(1, 'Next spawn date is required.')
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid next spawn date.'),
 });
 
 export async function GET() {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
@@ -41,6 +41,9 @@ export function ClientPaymentsTab({
 }) {
   const { showToast } = useToast();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
+  useEffect(() => {
+    setPayments(initialPayments);
+  }, [initialPayments]);
   const [createOpen, setCreateOpen] = useState(false);
   const [installmentTarget, setInstallmentTarget] = useState<PaymentRecordDTO | null>(null);
   const [editTarget, setEditTarget] = useState<PaymentRecordDTO | null>(null);
