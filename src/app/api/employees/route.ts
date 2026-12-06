@@ -7,11 +7,11 @@ import { createEmployeeAccount } from '@/lib/services/employee-service';
 
 export async function GET() {
   try {
-    await requireApiAuth();
+    await requireApiAuth({ role: 'ADMIN' });
     await connectDB();
 
     const [users, activeAgg, workedAgg, completedAgg] = await Promise.all([
-      User.find().sort({ role: 1, name: 1 }).lean(),
+      User.find().select('-passwordHash').sort({ role: 1, name: 1 }).lean(),
       Task.aggregate([
         { $match: { currentOwnerId: { $ne: null }, status: { $nin: ['COMPLETED', 'ARCHIVED'] } } },
         { $group: { _id: '$currentOwnerId', count: { $sum: 1 } } },

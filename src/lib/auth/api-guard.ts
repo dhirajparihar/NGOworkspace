@@ -56,6 +56,12 @@ export function handleApiError(err: unknown): NextResponse {
       { status: err.status }
     );
   }
+  if (err instanceof SyntaxError) {
+    return NextResponse.json(
+      { error: { code: 'INVALID_JSON', message: 'Malformed JSON request payload.' } },
+      { status: 400 }
+    );
+  }
   if (err instanceof MongooseError.CastError) {
     return NextResponse.json(
       { error: { code: 'INVALID_ID', message: 'Invalid resource identifier.' } },

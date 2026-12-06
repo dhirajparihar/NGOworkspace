@@ -24,8 +24,10 @@ export async function GET(req: NextRequest) {
     const regMonth = sp.get('regMonth') || 'all';
     const status = sp.get('status') || 'all';
     const sort = sp.get('sort') || 'name';
-    const page = Math.max(1, Number(sp.get('page') || 1));
-    const limit = Math.min(50, Math.max(1, Number(sp.get('limit') || 20)));
+    const rawPage = Number(sp.get('page'));
+    const rawLimit = Number(sp.get('limit'));
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.trunc(rawPage)) : 1;
+    const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.trunc(rawLimit))) : 20;
 
     const andClauses: Record<string, unknown>[] = [];
     if (clientType === 'CLIENT') {

@@ -9,7 +9,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireApiAuth({ role: 'ADMIN' });
+    const { user } = await requireApiAuth({ role: 'ADMIN' });
     const { id } = await params;
     const body = await req.json();
     const parsed = updateEmployeeSchema.safeParse(body);
@@ -21,12 +21,22 @@ export async function PATCH(
       );
     }
 
+    if (id === user.id && (parsed.data.role !== undefined || parsed.data.status !== undefined)) {
+      throw new ApiError(
+        400,
+        'SELF_MODIFICATION_FORBIDDEN',
+        'You cannot modify your own role or account status.'
+      );
+    }
+
     await connectDB();
     const updated = await User.findByIdAndUpdate(
       id,
       { $set: parsed.data },
       { new: true }
-    ).lean();
+    )
+      .select('-passwordHash')
+      .lean();
     if (!updated) throw new ApiError(404, 'USER_NOT_FOUND', 'Employee not found.');
 
     return NextResponse.json({

@@ -1,13 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { connectDB } from '@/lib/db';
+import { connectDB, withTransaction } from '@/lib/db';
 import { PasswordResetToken, User, UserSession } from '@/models';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { hashToken } from '@/lib/auth/tokens';
 import { lookupSession, revokeCurrentSession } from '@/lib/auth/session';
 import { changePasswordSchema } from '@/lib/validation/auth';
+import { checkRateLimit, getRateLimitClientIp } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getRateLimitClientIp(req.headers);
+    const rl = checkRateLimit(`change-pw:${ip}`, 10, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'RATE_LIMITED',
+            message: `Too many password attempts. Please wait ${rl.retryAfterSeconds}s.`,
+          },
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = changePasswordSchema.safeParse(body);
     if (!parsed.success) {
@@ -30,39 +45,43 @@ export async function POST(req: NextRequest) {
     // Case 1: Password reset token flow (from Forgot Password email link)
     if (parsed.data.resetToken) {
       const tokenHash = hashToken(parsed.data.resetToken);
-      const resetDoc = await PasswordResetToken.findOne({ tokenHash });
-      if (!resetDoc || resetDoc.usedAt || resetDoc.expiresAt.getTime() <= now.getTime()) {
+      const nextHash = await hashPassword(parsed.data.newPassword);
+
+      const txOutcome = await withTransaction(async (session) => {
+        const resetDoc = await PasswordResetToken.findOneAndUpdate(
+          { tokenHash, usedAt: null, expiresAt: { $gt: now } },
+          { $set: { usedAt: now } },
+          { new: true, session: session ?? undefined }
+        );
+        if (!resetDoc) {
+          return { ok: false as const, status: 400, code: 'RESET_TOKEN_EXPIRED', message: 'This reset link is no longer valid. Request a new password reset link.' };
+        }
+
+        const user = await User.findById(resetDoc.userId).session(session);
+        if (!user || user.status !== 'ACTIVE') {
+          return { ok: false as const, status: 403, code: 'ACCOUNT_DEACTIVATED', message: 'Account is inactive.' };
+        }
+
+        user.passwordHash = nextHash;
+        user.mustChangePassword = false;
+        user.passwordUpdatedAt = now;
+        await user.save({ session: session ?? undefined });
+
+        await UserSession.updateMany(
+          { userId: user._id, revokedAt: null },
+          { $set: { revokedAt: now } },
+          { session: session ?? undefined }
+        );
+
+        return { ok: true as const };
+      });
+
+      if (!txOutcome.ok) {
         return NextResponse.json(
-          {
-            error: {
-              code: 'RESET_TOKEN_EXPIRED',
-              message: 'This reset link is no longer valid. Request a new password reset link.',
-            },
-          },
-          { status: 400 }
+          { error: { code: txOutcome.code, message: txOutcome.message } },
+          { status: txOutcome.status }
         );
       }
-
-      const user = await User.findById(resetDoc.userId);
-      if (!user || user.status !== 'ACTIVE') {
-        return NextResponse.json(
-          { error: { code: 'ACCOUNT_DEACTIVATED', message: 'Account is inactive.' } },
-          { status: 403 }
-        );
-      }
-
-      user.passwordHash = await hashPassword(parsed.data.newPassword);
-      user.mustChangePassword = false;
-      user.passwordUpdatedAt = now;
-      await user.save();
-
-      resetDoc.usedAt = now;
-      await resetDoc.save();
-
-      await UserSession.updateMany(
-        { userId: user._id, revokedAt: null },
-        { $set: { revokedAt: now } }
-      );
 
       return NextResponse.json({ ok: true, requiresRelogin: true });
     }

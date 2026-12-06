@@ -154,6 +154,19 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     expect(pay1Settled.paidAmount).toBe(15000);
     expect(pay1Settled.balanceAmount).toBe(0);
 
+    // 3b. Reject overpayment and lowering billedAmount below collected amount
+    await expect(
+      addInstallmentRecord(employee, pay1Settled.id, {
+        amount: 500,
+        mode: 'CASH',
+        paidAt: '2026-12-06',
+      })
+    ).rejects.toMatchObject({ status: 400, code: 'ALREADY_PAID' });
+
+    await expect(
+      updatePaymentRecord(employee, pay1Settled.id, { billedAmount: 12000 })
+    ).rejects.toMatchObject({ status: 400, code: 'BILLED_BELOW_PAID' });
+
     // 4. Employee CAN remove an installment -> pay1 returns to PARTIAL
     const neftTx = pay1Settled.installments.find((i) => i.reference === 'NEFT/884422')!;
     const pay1Reverted = await deleteInstallmentRecord(employee, pay1.id, neftTx.id);

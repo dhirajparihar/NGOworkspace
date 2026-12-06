@@ -355,5 +355,34 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
 
     const archived = await changeTaskStatus(empA, String(created._id), 'ARCHIVED');
     expect(archived.status).toBe('ARCHIVED');
+
+    // Enforce WorkspaceSettings.allowEmployeeTransfer = false & requireAdminApprovalForCompletion = true
+    await WorkspaceSettings.updateOne(
+      { key: 'default' },
+      { $set: { allowEmployeeTransfer: false, requireAdminApprovalForCompletion: true } }
+    );
+    const activeForSettings = await createTaskRecord(empA, {
+      title: 'Settings Enforcement Test',
+      clientId: String(client._id),
+      serviceCategoryId: String(service._id),
+      initialOwnerId: String(empA.id),
+      dueDate: '2026-12-30',
+    });
+    await expect(
+      reassignTask(empA, String(activeForSettings._id), String(empBDoc._id), 'Attempt transfer')
+    ).rejects.toMatchObject({ status: 403, code: 'TRANSFER_DISABLED' });
+
+    const pendingApproval = await changeTaskStatus(
+      empA,
+      String(activeForSettings._id),
+      'COMPLETED'
+    );
+    expect(pendingApproval.status).toBe('PENDING_APPROVAL');
+
+    // Restore default settings cleanly
+    await WorkspaceSettings.updateOne(
+      { key: 'default' },
+      { $set: { allowEmployeeTransfer: true, requireAdminApprovalForCompletion: false } }
+    );
   });
 });

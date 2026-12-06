@@ -75,8 +75,7 @@ export function computePaymentStatus(
   currentStatus?: PaymentStatus
 ): PaymentStatus {
   if (currentStatus === 'WAIVED') return 'WAIVED';
-  if (paidAmount >= billedAmount && (billedAmount > 0 || paidAmount > 0)) return 'PAID';
-  if (billedAmount === 0 && paidAmount === 0) return 'PAID';
+  if (billedAmount > 0 && paidAmount >= billedAmount) return 'PAID';
   if (paidAmount > 0) return 'PARTIAL';
   return 'UNPAID';
 }
@@ -108,6 +107,8 @@ export function computePaymentKpis(records: PaymentRecordDTO[]): PaymentSummaryK
     if (r.status !== 'WAIVED') {
       totalBilled += r.billedAmount;
       totalPending += r.balanceAmount;
+    } else if (r.paidAmount > 0) {
+      totalBilled += r.paidAmount;
     }
     totalCollected += r.paidAmount;
 

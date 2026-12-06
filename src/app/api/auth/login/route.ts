@@ -4,11 +4,14 @@ import { User } from '@/models';
 import { verifyPassword } from '@/lib/auth/password';
 import { createUserSession, setSessionCookie } from '@/lib/auth/session';
 import { loginSchema } from '@/lib/validation/auth';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getRateLimitClientIp } from '@/lib/rate-limit';
+
+const DUMMY_SCRYPT_HASH =
+  'scrypt$00000000000000000000000000000000$' + '0'.repeat(128);
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    const ip = getRateLimitClientIp(req.headers);
     const rl = checkRateLimit(`login:${ip}`, 15, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
@@ -38,9 +41,23 @@ export async function POST(req: NextRequest) {
 
     await connectDB();
     const identifier = parsed.data.identifier.toLowerCase();
+    const acctLimit = checkRateLimit(`login:acct:${identifier}`, 10, 60_000);
+    if (!acctLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'RATE_LIMITED',
+            message: `Too many sign-in attempts for this account. Try again in ${acctLimit.retryAfterSeconds}s.`,
+          },
+        },
+        { status: 429 }
+      );
+    }
+
     const user = await User.findOne({ email: identifier });
 
     if (!user) {
+      await verifyPassword(parsed.data.password, DUMMY_SCRYPT_HASH);
       return NextResponse.json(
         {
           error: {

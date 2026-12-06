@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleApiError, requireApiAuth } from '@/lib/auth/api-guard';
+import { safeTokenEquals } from '@/lib/auth/tokens';
 import { spawnDueRecurringTasks } from '@/lib/services/recurring-service';
 
 export async function POST(req: NextRequest) {
@@ -7,7 +8,7 @@ export async function POST(req: NextRequest) {
     const authHeader = req.headers.get('authorization');
     const cronSecret = process.env.CRON_SECRET;
 
-    if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+    if (cronSecret && authHeader && safeTokenEquals(authHeader, `Bearer ${cronSecret}`)) {
       const result = await spawnDueRecurringTasks(new Date());
       return NextResponse.json({ ok: true, ...result });
     }

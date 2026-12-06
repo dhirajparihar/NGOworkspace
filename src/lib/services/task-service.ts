@@ -304,9 +304,24 @@ export async function reassignTask(
   note?: string
 ) {
   return withTransaction(async (session) => {
-    const task = await Task.findById(taskId).session(session);
+    const [task, settings] = await Promise.all([
+      Task.findById(taskId).session(session),
+      WorkspaceSettings.findOne({ key: 'default' }).session(session).lean(),
+    ]);
 
     if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
+
+    if (actor.role !== 'ADMIN' && settings && settings.allowEmployeeTransfer === false) {
+      throw new ApiError(
+        403,
+        'TRANSFER_DISABLED',
+        'Task reassignment by employees is currently disabled in Workspace Settings.'
+      );
+    }
+
+    if (task.status === 'ARCHIVED') {
+      throw new ApiError(400, 'TASK_ARCHIVED', 'Archived tasks cannot be reassigned.');
+    }
 
     let nextOwner = null;
     if (ownerId) {
@@ -325,7 +340,7 @@ export async function reassignTask(
       if (!task.contributorIds.some((c) => String(c) === String(nextOwner._id))) {
         task.contributorIds.push(nextOwner._id);
       }
-    } else if (task.status !== 'COMPLETED' && task.status !== 'ARCHIVED') {
+    } else if (task.status !== 'COMPLETED') {
       task.status = 'RELEASED';
     }
 
@@ -380,11 +395,21 @@ export async function changeTaskStatus(
   session?: ClientSession | null
 ) {
   await connectDB();
-  const task = await Task.findById(taskId).session(session ?? null);
+  const [task, settings] = await Promise.all([
+    Task.findById(taskId).session(session ?? null),
+    WorkspaceSettings.findOne({ key: 'default' }).session(session ?? null).lean(),
+  ]);
 
   if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
-  const resolvedStatus: TaskStatus = nextStatus;
+  let resolvedStatus: TaskStatus = nextStatus;
+  if (
+    actor.role !== 'ADMIN' &&
+    settings?.requireAdminApprovalForCompletion &&
+    nextStatus === 'COMPLETED'
+  ) {
+    resolvedStatus = 'PENDING_APPROVAL';
+  }
 
   if (nextStatus === 'COMPLETED' || nextStatus === 'PENDING_APPROVAL') {
     const unverified = task.checklist.filter((item) => !item.isVerified);

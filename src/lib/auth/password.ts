@@ -12,13 +12,22 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  if (password.length > 256) {
+    return false;
+  }
   const parts = storedHash.split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') {
     return false;
   }
   const [, salt, hashHex] = parts;
+  if (!salt || !/^[0-9a-f]{128}$/i.test(hashHex)) {
+    return false;
+  }
   const expected = Buffer.from(hashHex, 'hex');
-  const derived = (await scryptAsync(password, salt, expected.length)) as Buffer;
+  if (expected.length !== KEY_LENGTH) {
+    return false;
+  }
+  const derived = (await scryptAsync(password, salt, KEY_LENGTH)) as Buffer;
   if (derived.length !== expected.length) {
     return false;
   }

@@ -2,32 +2,39 @@ import { z } from 'zod';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@/models/constants';
 
 export const createTaskSchema = z.object({
-  title: z.string().trim().min(2, 'Task title is required.'),
-  description: z.string().trim().optional().default(''),
+  title: z.string().trim().min(2, 'Task title is required.').max(200),
+  description: z.string().trim().max(4000).optional().default(''),
   clientId: z.string().min(1, 'Please select a client.'),
   serviceCategoryId: z.string().min(1, 'Please select a service category.'),
   initialOwnerId: z.string().nullable().optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
-  dueDate: z.string().min(1, 'Due date is required.'),
-  checklistSteps: z.array(z.string().trim().min(1)).optional().default([]),
+  dueDate: z
+    .string()
+    .min(1, 'Due date is required.')
+    .refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid due date.'),
+  checklistSteps: z.array(z.string().trim().min(1).max(300)).max(50).optional().default([]),
 });
 
 export const updateTaskSchema = z.object({
-  title: z.string().trim().min(2).optional(),
-  description: z.string().trim().optional(),
+  title: z.string().trim().min(2).max(200).optional(),
+  description: z.string().trim().max(4000).optional(),
   clientId: z.string().optional(),
   serviceCategoryId: z.string().optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
-  dueDate: z.string().optional(),
+  dueDate: z
+    .string()
+    .refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid due date.')
+    .optional(),
   status: z.enum(TASK_STATUSES).optional(),
   checklistSteps: z
     .array(
       z.object({
         id: z.string().optional(),
-        label: z.string().trim().min(1),
+        label: z.string().trim().min(1).max(300),
         isVerified: z.boolean().optional(),
       })
     )
+    .max(50)
     .optional(),
 });
 
@@ -55,9 +62,9 @@ export const toggleChecklistSchema = z.object({
 });
 
 export const bulkTaskActionSchema = z.object({
-  taskIds: z.array(z.string().min(1)).min(1),
+  taskIds: z.array(z.string().min(1)).min(1).max(100),
   action: z.enum(['REASSIGN', 'UPDATE_STATUS', 'RELEASE_TO_POOL']),
   ownerId: z.string().optional(),
   status: z.enum(TASK_STATUSES).optional(),
-  handoverNote: z.string().trim().optional(),
+  handoverNote: z.string().trim().max(500).optional(),
 });

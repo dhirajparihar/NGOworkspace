@@ -95,12 +95,13 @@ function LoginFormContent() {
         return;
       }
 
+      const isSafeRelativeNext =
+        Boolean(nextParam) &&
+        nextParam!.startsWith('/') &&
+        !/^\/[/\\]/.test(nextParam!);
       const target =
-        nextParam &&
-        nextParam.startsWith('/') &&
-        !nextParam.startsWith('//') &&
-        !data.user?.mustChangePassword
-          ? nextParam
+        isSafeRelativeNext && !data.user?.mustChangePassword
+          ? nextParam!
           : data.redirectTo || '/';
       router.push(target);
       router.refresh();

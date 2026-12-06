@@ -189,7 +189,7 @@ export function ClientPaymentsTab({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="inline-flex items-center gap-gutter-xs">
-                      {p.status !== 'WAIVED' && (
+                      {p.status !== 'WAIVED' && p.status !== 'PAID' && p.balanceAmount > 0 && (
                         <Button
                           size="sm"
                           variant="secondary"

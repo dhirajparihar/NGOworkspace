@@ -3,11 +3,11 @@ import { connectDB } from '@/lib/db';
 import { PasswordResetToken, User } from '@/models';
 import { forgotPasswordSchema } from '@/lib/validation/auth';
 import { generateOpaqueToken, hashToken } from '@/lib/auth/tokens';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getRateLimitClientIp } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    const ip = getRateLimitClientIp(req.headers);
     const rl = checkRateLimit(`forgot:${ip}`, 5, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
@@ -35,13 +35,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const emailLimit = checkRateLimit(`forgot:email:${parsed.data.email}`, 3, 60_000);
+    if (!emailLimit.allowed) {
+      return NextResponse.json({
+        ok: true,
+        message:
+          'If an account is associated with that email address, you will receive a password reset link shortly.',
+      });
+    }
+
     await connectDB();
     const user = await User.findOne({ email: parsed.data.email, status: 'ACTIVE' });
 
     if (user) {
+      const now = new Date();
+      await PasswordResetToken.updateMany(
+        { userId: user._id, usedAt: null },
+        { $set: { usedAt: now } }
+      );
+
       const rawToken = generateOpaqueToken(32);
       const tokenHash = hashToken(rawToken);
-      const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
+      const expiresAt = new Date(now.getTime() + 30 * 60 * 1000); // 30 minutes
 
       await PasswordResetToken.create({
         userId: user._id,

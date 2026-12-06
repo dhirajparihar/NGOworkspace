@@ -14,6 +14,9 @@ export function normalizeWebUrl(raw: string): string | null {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null;
     }
+    if (parsed.username || parsed.password || trimmed.length > 2048) {
+      return null;
+    }
     return parsed.toString();
   } catch {
     return null;

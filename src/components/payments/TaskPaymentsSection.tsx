@@ -177,7 +177,7 @@ export function TaskPaymentsSection({
                 className="flex flex-wrap items-center gap-gutter-xs pt-1"
                 onClick={(e) => e.stopPropagation()}
               >
-                {p.status !== 'WAIVED' && (
+                {p.status !== 'WAIVED' && p.status !== 'PAID' && p.balanceAmount > 0 && (
                   <Button size="sm" variant="secondary" onClick={() => setInstallmentTarget(p)}>
                     <IndianRupee className="w-3 h-3" />
                     <span>+ Pay</span>

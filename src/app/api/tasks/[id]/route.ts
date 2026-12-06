@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Types } from 'mongoose';
-import { connectDB } from '@/lib/db';
+import { connectDB, withTransaction } from '@/lib/db';
 import { Client, DocumentFile, Task, TaskActivity } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { updateTaskSchema } from '@/lib/validation/task';
@@ -136,65 +136,82 @@ export async function PATCH(
       });
     }
 
-    const task = await Task.findById(id);
-    if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
-
-    if (parsed.data.title !== undefined) task.title = parsed.data.title;
-    if (parsed.data.description !== undefined) task.description = parsed.data.description;
-    if (parsed.data.clientId) {
-      const targetClient = await Client.findById(parsed.data.clientId).lean();
-      if (!targetClient) {
-        throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
+    if (parsed.data.dueDate !== undefined) {
+      const parsedDueDate = new Date(parsed.data.dueDate);
+      if (Number.isNaN(parsedDueDate.getTime())) {
+        throw new ApiError(400, 'INVALID_DATE', 'Invalid due date.');
       }
-      if (targetClient.clientType === 'LEAD') {
-        throw new ApiError(
-          400,
-          'CLIENT_IS_LEAD',
-          'Tasks can only be assigned to Clients, not Leads.'
-        );
+    }
+
+    const updatedTask = await withTransaction(async (session) => {
+      const task = await Task.findById(id).session(session);
+      if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
+
+      if (parsed.data.title !== undefined) task.title = parsed.data.title;
+      if (parsed.data.description !== undefined) task.description = parsed.data.description;
+      if (parsed.data.clientId) {
+        const targetClient = await Client.findById(parsed.data.clientId).session(session).lean();
+        if (!targetClient) {
+          throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
+        }
+        if (targetClient.clientType === 'LEAD') {
+          throw new ApiError(
+            400,
+            'CLIENT_IS_LEAD',
+            'Tasks can only be assigned to Clients, not Leads.'
+          );
+        }
+        task.clientId = new Types.ObjectId(parsed.data.clientId);
       }
-      task.clientId = new Types.ObjectId(parsed.data.clientId);
-    }
-    if (parsed.data.serviceCategoryId)
-      task.serviceCategoryId = new Types.ObjectId(parsed.data.serviceCategoryId);
-    if (parsed.data.priority) task.priority = parsed.data.priority;
-    if (parsed.data.dueDate) task.dueDate = new Date(parsed.data.dueDate);
-    if (parsed.data.checklistSteps) {
-      const existingMap = new Map(task.checklist.map((c) => [String(c._id), c]));
-      task.checklist = parsed.data.checklistSteps.map((step, idx) => {
-        const prev = step.id ? existingMap.get(step.id) : undefined;
-        return {
-          _id: prev ? prev._id : new Types.ObjectId(),
-          label: step.label,
-          sortOrder: idx + 1,
-          isVerified: step.isVerified ?? prev?.isVerified ?? false,
-          verifiedById: prev?.verifiedById ?? null,
-          verifiedByName: prev?.verifiedByName ?? null,
-          verifiedAt: prev?.verifiedAt ?? null,
-        };
-      });
-    }
+      if (parsed.data.serviceCategoryId) {
+        task.serviceCategoryId = new Types.ObjectId(parsed.data.serviceCategoryId);
+      }
+      if (parsed.data.priority) task.priority = parsed.data.priority;
+      if (parsed.data.dueDate !== undefined) task.dueDate = new Date(parsed.data.dueDate);
+      if (parsed.data.checklistSteps) {
+        const existingMap = new Map(task.checklist.map((c) => [String(c._id), c]));
+        task.checklist = parsed.data.checklistSteps.map((step, idx) => {
+          const prev = step.id ? existingMap.get(step.id) : undefined;
+          return {
+            _id: prev ? prev._id : new Types.ObjectId(),
+            label: step.label,
+            sortOrder: idx + 1,
+            // Verification state can only change via toggleChecklistStep (never bypassed in PATCH)
+            isVerified: prev?.isVerified ?? false,
+            verifiedById: prev?.verifiedById ?? null,
+            verifiedByName: prev?.verifiedByName ?? null,
+            verifiedAt: prev?.verifiedAt ?? null,
+          };
+        });
+        if (task.checklist.length > 0) {
+          const verifiedCount = task.checklist.filter((c) => c.isVerified).length;
+          task.progressPercent = Math.round((verifiedCount / task.checklist.length) * 100);
+        }
+      }
 
-    task.lastUpdatedById = new Types.ObjectId(user.id);
-    task.lastUpdatedAt = new Date();
-    task.version += 1;
-    await task.save();
+      task.lastUpdatedById = new Types.ObjectId(user.id);
+      task.lastUpdatedAt = new Date();
+      task.version += 1;
+      await task.save({ session: session ?? undefined });
 
-    if (parsed.data.status) {
-      const statusUpdated = await changeTaskStatus(user, id, parsed.data.status);
-      task.status = statusUpdated.status;
-      task.progressPercent = statusUpdated.progressPercent;
-    }
+      if (parsed.data.status) {
+        const statusUpdated = await changeTaskStatus(user, id, parsed.data.status, session);
+        task.status = statusUpdated.status;
+        task.progressPercent = statusUpdated.progressPercent;
+      }
+
+      return task;
+    });
 
     return NextResponse.json({
       task: {
-        id: String(task._id),
-        code: task.code,
-        title: task.title,
-        status: task.status,
-        priority: task.priority,
-        progressPercent: task.progressPercent,
-        dueDate: task.dueDate,
+        id: String(updatedTask._id),
+        code: updatedTask.code,
+        title: updatedTask.title,
+        status: updatedTask.status,
+        priority: updatedTask.priority,
+        progressPercent: updatedTask.progressPercent,
+        dueDate: updatedTask.dueDate,
       },
     });
   } catch (err) {

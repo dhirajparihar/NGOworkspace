@@ -2,29 +2,49 @@ import { z } from 'zod';
 import { PAYMENT_MODES, PAYMENT_STATUSES } from '@/models/constants';
 
 export const initialInstallmentSchema = z.object({
-  amount: z.number().finite().positive('Installment amount must be greater than zero.'),
+  amount: z.number().finite().min(1, 'Installment amount must be at least ₹1.'),
   mode: z.enum(PAYMENT_MODES),
   reference: z.string().trim().max(120).optional().default(''),
-  paidAt: z.string().min(1, 'Payment date is required.'),
+  paidAt: z
+    .string()
+    .min(1, 'Payment date is required.')
+    .refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid payment date.'),
   note: z.string().trim().max(300).optional().default(''),
 });
 
-export const createPaymentSchema = z.object({
-  clientId: z.string().min(1, 'Please select a client.'),
-  taskId: z.string().nullable().optional().default(null),
-  title: z.string().trim().min(2, 'Charge title is required.').max(160),
-  billedAmount: z.number().finite().min(0, 'Billed amount cannot be negative.'),
-  dueDate: z.string().nullable().optional().default(null),
-  notes: z.string().trim().max(500).optional().default(''),
-  initialInstallment: initialInstallmentSchema.optional(),
-});
+export const createPaymentSchema = z
+  .object({
+    clientId: z.string().min(1, 'Please select a client.'),
+    taskId: z.string().nullable().optional().default(null),
+    title: z.string().trim().min(2, 'Charge title is required.').max(160),
+    billedAmount: z.number().finite().min(0, 'Billed amount cannot be negative.'),
+    dueDate: z
+      .string()
+      .nullable()
+      .optional()
+      .default(null)
+      .refine((val) => !val || !Number.isNaN(Date.parse(val)), 'Invalid due date.'),
+    notes: z.string().trim().max(500).optional().default(''),
+    initialInstallment: initialInstallmentSchema.optional(),
+  })
+  .refine(
+    (d) => !d.initialInstallment || d.initialInstallment.amount <= d.billedAmount,
+    {
+      message: 'Initial payment cannot exceed billed amount.',
+      path: ['initialInstallment', 'amount'],
+    }
+  );
 
 export const addInstallmentSchema = initialInstallmentSchema;
 
 export const updatePaymentSchema = z.object({
   title: z.string().trim().min(2, 'Charge title is required.').max(160).optional(),
   billedAmount: z.number().finite().min(0, 'Billed amount cannot be negative.').optional(),
-  dueDate: z.string().nullable().optional(),
+  dueDate: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((val) => !val || !Number.isNaN(Date.parse(val)), 'Invalid due date.'),
   notes: z.string().trim().max(500).optional(),
   status: z.enum(PAYMENT_STATUSES).optional(),
 });

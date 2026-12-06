@@ -29,7 +29,10 @@ export async function POST(req: NextRequest) {
           await releaseTaskWithHandover(
             user,
             taskId,
-            handoverNote || 'Released to Open Pool via bulk admin action.'
+            handoverNote ||
+              (user.role === 'ADMIN'
+                ? 'Released to Open Pool via bulk admin action.'
+                : 'Released to Open Pool via bulk action.')
           );
         }
         results.push({ id: taskId, ok: true });

@@ -963,7 +963,7 @@ export function PaymentDetailDrawer({
 
             {/* Metadata & Actions */}
             <div className="flex flex-wrap items-center gap-gutter-sm">
-              {payment.status !== 'WAIVED' && (
+              {payment.status !== 'WAIVED' && payment.status !== 'PAID' && payment.balanceAmount > 0 && (
                 <Button size="sm" onClick={() => onAddInstallment(payment)}>
                   <IndianRupee className="w-3.5 h-3.5" />
                   <span>Record Payment</span>
@@ -1058,16 +1058,18 @@ export function PaymentDetailDrawer({
                           Logged by {inst.recordedByName}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteInstallment(inst.id)}
-                        disabled={deletingTxId === inst.id}
-                        title="Delete installment"
-                        aria-label="Delete installment"
-                        className="p-1.5 rounded text-on-surface-variant hover:text-error hover:bg-error-container/40 disabled:opacity-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {payment.status !== 'WAIVED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteInstallment(inst.id)}
+                          disabled={deletingTxId === inst.id}
+                          title="Delete installment"
+                          aria-label="Delete installment"
+                          className="p-1.5 rounded text-on-surface-variant hover:text-error hover:bg-error-container/40 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

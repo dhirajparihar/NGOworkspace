@@ -209,6 +209,13 @@ export async function createPaymentRecord(
         : [];
 
     const paidAmount = installments.reduce((sum, item) => sum + item.amount, 0);
+    if (paidAmount > input.billedAmount) {
+      throw new ApiError(
+        400,
+        'OVERPAYMENT',
+        'Initial payment cannot exceed the billed fee amount.'
+      );
+    }
     const status = computePaymentStatus(input.billedAmount, paidAmount);
 
     const [created] = await PaymentRecord.create(
@@ -269,7 +276,26 @@ export async function addInstallmentRecord(
       );
     }
 
-    payment.installments.push({
+    if (payment.status === 'PAID') {
+      throw new ApiError(
+        400,
+        'ALREADY_PAID',
+        'This charge is already settled in full.'
+      );
+    }
+
+    const newPaidAmount = payment.paidAmount + input.amount;
+    if (newPaidAmount > payment.billedAmount) {
+      const remaining = Math.max(0, payment.billedAmount - payment.paidAmount);
+      throw new ApiError(
+        400,
+        'OVERPAYMENT',
+        `Payment exceeds remaining balance (₹${remaining}).`
+      );
+    }
+
+    const nextStatus = computePaymentStatus(payment.billedAmount, newPaidAmount);
+    const newInstallment = {
       _id: new Types.ObjectId(),
       amount: input.amount,
       mode: input.mode,
@@ -278,14 +304,34 @@ export async function addInstallmentRecord(
       note: input.note || '',
       recordedById: new Types.ObjectId(actor.id),
       recordedByName: actor.name,
-    });
+    };
 
-    const newPaidAmount = payment.installments.reduce((sum, item) => sum + item.amount, 0);
-    payment.paidAmount = newPaidAmount;
-    payment.status = computePaymentStatus(payment.billedAmount, newPaidAmount);
-    payment.lastUpdatedById = new Types.ObjectId(actor.id);
+    const updated = await PaymentRecord.findOneAndUpdate(
+      {
+        _id: paymentId,
+        status: { $nin: ['PAID', 'WAIVED'] },
+        paidAmount: payment.paidAmount,
+        billedAmount: payment.billedAmount,
+      },
+      {
+        $push: { installments: newInstallment },
+        $set: {
+          paidAmount: newPaidAmount,
+          status: nextStatus,
+          lastUpdatedById: new Types.ObjectId(actor.id),
+        },
+        $inc: { __v: 1 },
+      },
+      { new: true, session: session ?? undefined }
+    );
 
-    await payment.save({ session: session ?? undefined });
+    if (!updated) {
+      throw new ApiError(
+        409,
+        'PAYMENT_CONFLICT',
+        'Payment record was updated concurrently. Please refresh and try again.'
+      );
+    }
   });
 
   return getPaymentById(paymentId);
@@ -313,6 +359,17 @@ export async function updatePaymentRecord(
     const payment = await PaymentRecord.findById(paymentId).session(session);
     if (!payment) {
       throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
+    }
+
+    if (
+      input.billedAmount !== undefined &&
+      input.billedAmount < payment.paidAmount
+    ) {
+      throw new ApiError(
+        400,
+        'BILLED_BELOW_PAID',
+        'Billed amount cannot be less than the amount already collected.'
+      );
     }
 
     if (input.title !== undefined) payment.title = input.title;
@@ -353,24 +410,51 @@ export async function deleteInstallmentRecord(
       throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
     }
 
-    const beforeLen = payment.installments.length;
-    payment.installments = payment.installments.filter(
-      (item) => String(item._id) !== installmentId
+    if (payment.status === 'WAIVED') {
+      throw new ApiError(
+        400,
+        'PAYMENT_WAIVED',
+        'Un-waive this charge before modifying its installments.'
+      );
+    }
+
+    const removedItem = payment.installments.find(
+      (item) => String(item._id) === installmentId
     );
-    if (payment.installments.length === beforeLen) {
+    if (!removedItem) {
       throw new ApiError(404, 'INSTALLMENT_NOT_FOUND', 'Installment entry was not found.');
     }
 
-    const newPaidAmount = payment.installments.reduce((sum, item) => sum + item.amount, 0);
-    payment.paidAmount = newPaidAmount;
-    payment.status = computePaymentStatus(
-      payment.billedAmount,
-      newPaidAmount,
-      payment.status === 'WAIVED' ? 'WAIVED' : undefined
-    );
-    payment.lastUpdatedById = new Types.ObjectId(actor.id);
+    const remainingPaid = payment.installments
+      .filter((item) => String(item._id) !== installmentId)
+      .reduce((sum, item) => sum + item.amount, 0);
+    const nextStatus = computePaymentStatus(payment.billedAmount, remainingPaid);
 
-    await payment.save({ session: session ?? undefined });
+    const updated = await PaymentRecord.findOneAndUpdate(
+      {
+        _id: paymentId,
+        status: { $ne: 'WAIVED' },
+        paidAmount: payment.paidAmount,
+      },
+      {
+        $pull: { installments: { _id: new Types.ObjectId(installmentId) } },
+        $set: {
+          paidAmount: remainingPaid,
+          status: nextStatus,
+          lastUpdatedById: new Types.ObjectId(actor.id),
+        },
+        $inc: { __v: 1 },
+      },
+      { new: true, session: session ?? undefined }
+    );
+
+    if (!updated) {
+      throw new ApiError(
+        409,
+        'PAYMENT_CONFLICT',
+        'Payment record was modified concurrently. Please refresh and try again.'
+      );
+    }
   });
 
   return getPaymentById(paymentId);

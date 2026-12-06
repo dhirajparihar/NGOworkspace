@@ -1,21 +1,51 @@
 import crypto from 'crypto';
 
-const ENC_PREFIX = 'enc:v1:';
+const ENC_PREFIX_V1 = 'enc:v1:';
+const ENC_PREFIX_V2 = 'enc:v2:';
 
-function getEncryptionKey(): Buffer {
-  const secret =
-    process.env.CLIENT_CRED_ENCRYPTION_KEY ||
-    process.env.SESSION_SECRET ||
-    'dev-ngo-workspace-cred-key-do-not-use-in-prod';
-  return crypto.createHash('sha256').update(secret, 'utf8').digest();
+function getEncryptionSecret(): string {
+  const dedicated = process.env.CLIENT_CRED_ENCRYPTION_KEY?.trim();
+  if (dedicated && dedicated.length >= 16) {
+    return dedicated;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'CLIENT_CRED_ENCRYPTION_KEY must be configured with at least 16 characters in production.'
+    );
+  }
+  return dedicated || process.env.SESSION_SECRET || 'dev-ngo-workspace-cred-key-do-not-use-in-prod';
+}
+
+function getV2EncryptionKey(): Buffer {
+  const derived = crypto.hkdfSync(
+    'sha256',
+    getEncryptionSecret(),
+    'ngo-workspace:client-creds-salt',
+    'ngo-workspace:client-creds:v2',
+    32
+  );
+  return Buffer.from(derived);
+}
+
+function getV1LegacyKeys(): Buffer[] {
+  const candidates = [
+    process.env.CLIENT_CRED_ENCRYPTION_KEY?.trim(),
+    process.env.SESSION_SECRET?.trim(),
+    process.env.NODE_ENV !== 'production' ? 'dev-ngo-workspace-cred-key-do-not-use-in-prod' : null,
+  ].filter((v): v is string => Boolean(v));
+
+  return candidates.map((secret) => crypto.createHash('sha256').update(secret, 'utf8').digest());
 }
 
 export function isEncryptedSecret(value: string | null | undefined): boolean {
-  return typeof value === 'string' && value.startsWith(ENC_PREFIX);
+  return (
+    typeof value === 'string' &&
+    (value.startsWith(ENC_PREFIX_V2) || value.startsWith(ENC_PREFIX_V1))
+  );
 }
 
 /**
- * Encrypts a third-party client credential password using AES-256-GCM.
+ * Encrypts a third-party client credential password using AES-256-GCM (HKDF v2 key).
  * Returns empty string for empty input and avoids double-encrypting prefixed values.
  */
 export function encryptSecret(plaintext: string | null | undefined): string {
@@ -23,35 +53,54 @@ export function encryptSecret(plaintext: string | null | undefined): string {
   if (isEncryptedSecret(plaintext)) return plaintext;
 
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getV2EncryptionKey(), iv);
   const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const authTag = cipher.getAuthTag();
 
-  return `${ENC_PREFIX}${iv.toString('base64')}:${authTag.toString('base64')}:${encrypted.toString('base64')}`;
+  return `${ENC_PREFIX_V2}${iv.toString('base64')}:${authTag.toString('base64')}:${encrypted.toString('base64')}`;
+}
+
+function decryptWithKey(iv: Buffer, authTag: Buffer, ciphertext: Buffer, key: Buffer): string {
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
 }
 
 /**
- * Decrypts a stored AES-256-GCM client credential password.
- * Gracefully passes through legacy unencrypted values and returns '' on malformed/mismatched ciphertexts.
+ * Decrypts a stored AES-256-GCM client credential password (supports v2 HKDF and legacy v1).
+ * Gracefully passes through legacy unencrypted values and returns '' on malformed ciphertexts.
  */
 export function decryptSecret(stored: string | null | undefined): string {
   if (!stored) return '';
   if (!isEncryptedSecret(stored)) return stored;
 
   try {
-    const rest = stored.slice(ENC_PREFIX.length);
-    const parts = rest.split(':');
+    const prefix = stored.startsWith(ENC_PREFIX_V2) ? ENC_PREFIX_V2 : ENC_PREFIX_V1;
+    const parts = stored.slice(prefix.length).split(':');
     if (parts.length !== 3) return '';
     const [ivB64, tagB64, dataB64] = parts;
     const iv = Buffer.from(ivB64, 'base64');
     const authTag = Buffer.from(tagB64, 'base64');
     const ciphertext = Buffer.from(dataB64, 'base64');
+    if (iv.length !== 12 || authTag.length !== 16) {
+      return '';
+    }
 
-    const decipher = crypto.createDecipheriv('aes-256-gcm', getEncryptionKey(), iv);
-    decipher.setAuthTag(authTag);
-    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-    return decrypted.toString('utf8');
-  } catch {
+    if (prefix === ENC_PREFIX_V2) {
+      return decryptWithKey(iv, authTag, ciphertext, getV2EncryptionKey());
+    }
+
+    for (const legacyKey of getV1LegacyKeys()) {
+      try {
+        return decryptWithKey(iv, authTag, ciphertext, legacyKey);
+      } catch {
+        // try next legacy key candidate
+      }
+    }
+    console.warn('[credentials-crypto] Failed to decrypt legacy v1 secret.');
+    return '';
+  } catch (err) {
+    console.warn('[credentials-crypto] Failed to decrypt secret.', err instanceof Error ? err.message : '');
     return '';
   }
 }

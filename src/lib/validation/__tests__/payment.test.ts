@@ -42,6 +42,25 @@ describe('payment validation & formatting helpers', () => {
       billedAmount: -100,
     });
     expect(invalidAmount.success).toBe(false);
+
+    const overpaymentInit = createPaymentSchema.safeParse({
+      clientId: 'client-1',
+      title: 'Overpay Init',
+      billedAmount: 1000,
+      initialInstallment: {
+        amount: 1500,
+        mode: 'UPI',
+        paidAt: '2026-12-05',
+      },
+    });
+    expect(overpaymentInit.success).toBe(false);
+
+    const subRupeeInstallment = addInstallmentSchema.safeParse({
+      amount: 0.5,
+      mode: 'UPI',
+      paidAt: '2026-12-05',
+    });
+    expect(subRupeeInstallment.success).toBe(false);
   });
 
   it('validates addInstallmentSchema and updatePaymentSchema', () => {

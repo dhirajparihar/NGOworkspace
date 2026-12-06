@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ACCOUNT_STATUSES, USER_ROLES } from '@/models/constants';
+import { USER_ROLES } from '@/models/constants';
 import { strongPasswordSchema } from './auth';
 
 export const createEmployeeSchema = z.object({
@@ -12,11 +12,11 @@ export const createEmployeeSchema = z.object({
 });
 
 export const updateEmployeeSchema = z.object({
-  name: z.string().trim().min(2).optional(),
-  phone: z.string().trim().optional(),
-  title: z.string().trim().optional(),
+  name: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().max(40).optional(),
+  title: z.string().trim().max(120).optional(),
   role: z.enum(USER_ROLES).optional(),
-  status: z.enum(ACCOUNT_STATUSES).optional(),
+  status: z.enum(['ACTIVE']).optional(),
 });
 
 export const deactivateEmployeeSchema = z.object({
