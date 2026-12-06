@@ -7,11 +7,11 @@ import {
   CheckCircle2,
   Download,
   IndianRupee,
-  MessageCircle,
   Plus,
   Search,
   Wallet,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
   computePaymentKpis,
   filterAndSortPayments,
@@ -426,9 +426,9 @@ export function AdminPaymentsView({
                             }}
                             title="Send Payment Reminder on WhatsApp"
                             aria-label="Send Payment Reminder on WhatsApp"
-                            className="p-1.5 rounded border border-success/40 bg-surface text-success hover:bg-success-container/30"
+                            className="p-1.5 rounded border border-[#25D366]/40 bg-surface text-[#16A34A] dark:text-[#25D366] hover:bg-[#25D366]/10"
                           >
-                            <MessageCircle className="w-3.5 h-3.5" />
+                            <WhatsAppIcon className="w-4 h-4" />
                           </button>
                         )}
                       </div>

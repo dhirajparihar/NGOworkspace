@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { IndianRupee, MessageCircle, Plus } from 'lucide-react';
+import { IndianRupee, Plus } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
   cn,
@@ -186,13 +187,13 @@ export function TaskPaymentsSection({
                   <Button
                     size="sm"
                     variant="secondary"
-                    className="text-success border-success/40 hover:bg-success-container/30"
+                    className="text-[#16A34A] dark:text-[#25D366] border-[#25D366]/40 hover:bg-[#25D366]/10"
                     onClick={(e) => {
                       e.stopPropagation();
                       openWhatsAppReminder(p, showToast);
                     }}
                   >
-                    <MessageCircle className="w-3 h-3" />
+                    <WhatsAppIcon className="w-3.5 h-3.5" />
                     <span>WhatsApp</span>
                   </Button>
                 )}

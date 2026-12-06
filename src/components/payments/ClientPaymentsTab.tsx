@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { MessageCircle, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
   computePaymentKpis,
   PaymentRecordDTO,
@@ -206,9 +207,9 @@ export function ClientPaymentsTab({
                           }}
                           title="Send Payment Reminder on WhatsApp"
                           aria-label="Send Payment Reminder on WhatsApp"
-                          className="p-1.5 rounded border border-success/40 bg-surface text-success hover:bg-success-container/30"
+                          className="p-1.5 rounded border border-[#25D366]/40 bg-surface text-[#16A34A] dark:text-[#25D366] hover:bg-[#25D366]/10"
                         >
-                          <MessageCircle className="w-3.5 h-3.5" />
+                          <WhatsAppIcon className="w-4 h-4" />
                         </button>
                       )}
                     </div>

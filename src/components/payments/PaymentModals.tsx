@@ -7,11 +7,11 @@ import {
   CheckCircle2,
   Edit3,
   IndianRupee,
-  MessageCircle,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
   PAYMENT_MODE_LABELS,
   PAYMENT_MODES,
@@ -973,10 +973,10 @@ export function PaymentDetailDrawer({
                 <Button
                   size="sm"
                   variant="secondary"
-                  className="text-success border-success/40 hover:bg-success-container/30"
+                  className="text-[#16A34A] dark:text-[#25D366] border-[#25D366]/40 hover:bg-[#25D366]/10"
                   onClick={() => openWhatsAppReminder(payment, showToast)}
                 >
-                  <MessageCircle className="w-3.5 h-3.5" />
+                  <WhatsAppIcon className="w-3.5 h-3.5" />
                   <span>Send on WhatsApp</span>
                 </Button>
               )}
