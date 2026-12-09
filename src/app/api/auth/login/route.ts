@@ -98,7 +98,8 @@ export async function POST(req: NextRequest) {
     const { rawToken, expiresAt } = await createUserSession(user._id, {
       rememberMe: parsed.data.rememberMe,
     });
-    await setSessionCookie(rawToken, expiresAt);
+    // Use a browser session cookie unless "Remember me" is checked so active users stay signed in via sliding DB timeout
+    await setSessionCookie(rawToken, parsed.data.rememberMe ? expiresAt : undefined);
 
     user.lastActivityAt = new Date();
     await user.save();

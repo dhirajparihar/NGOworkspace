@@ -77,14 +77,14 @@ export async function createUserSession(
   return { rawToken, expiresAt, sessionId: String(session._id) };
 }
 
-export async function setSessionCookie(rawToken: string, expiresAt: Date): Promise<void> {
+export async function setSessionCookie(rawToken: string, expiresAt?: Date): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    expires: expiresAt,
+    ...(expiresAt ? { expires: expiresAt } : {}),
   });
 }
 
@@ -145,10 +145,15 @@ export async function lookupSession(): Promise<SessionLookupResult> {
     return { status: 'unauthenticated', reason: 'deactivated' };
   }
 
-  // Throttle session & user activity writes to once per 60 seconds
+  // Throttle session & user activity writes to once per 60 seconds and slide non-rememberMe expiry
   if (now.getTime() - new Date(session.lastSeenAt).getTime() > 60_000) {
+    const inactivityMs = (settings?.sessionTimeoutMinutes ?? 60) * 60 * 1000;
+    const sessionUpdate: { lastSeenAt: Date; expiresAt?: Date } = { lastSeenAt: now };
+    if (!session.rememberMe) {
+      sessionUpdate.expiresAt = new Date(now.getTime() + inactivityMs);
+    }
     await Promise.all([
-      UserSession.updateOne({ _id: session._id }, { $set: { lastSeenAt: now } }),
+      UserSession.updateOne({ _id: session._id }, { $set: sessionUpdate }),
       User.updateOne({ _id: populatedUser._id }, { $set: { lastActivityAt: now } }),
     ]);
   }
