@@ -3,7 +3,7 @@ import { handleApiError, requireApiAuth } from '@/lib/auth/api-guard';
 import { safeTokenEquals } from '@/lib/auth/tokens';
 import { spawnDueRecurringTasks } from '@/lib/services/recurring-service';
 
-export async function POST(req: NextRequest) {
+async function executeRecurringCron(req: NextRequest) {
   try {
     const authHeader = req.headers.get('authorization');
     const cronSecret = process.env.CRON_SECRET;
@@ -19,4 +19,12 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return handleApiError(err);
   }
+}
+
+export async function GET(req: NextRequest) {
+  return executeRecurringCron(req);
+}
+
+export async function POST(req: NextRequest) {
+  return executeRecurringCron(req);
 }

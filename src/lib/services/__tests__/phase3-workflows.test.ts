@@ -16,6 +16,7 @@ import { hashPassword } from '@/lib/auth/password';
 import { createDocumentLinkSchema } from '@/lib/validation/document';
 import {
   computePeriodKey,
+  listRecurringRules,
   spawnDueRecurringTasks,
 } from '@/lib/services/recurring-service';
 import { markTaskNotificationsRead } from '@/lib/services/notification-service';
@@ -142,6 +143,15 @@ describe('Phase 3 Document Links & Recurring Compliance Engine', () => {
     // Second run on same date should spawn 0 tasks because nextSpawnAt advanced to Q1 2027
     const secondRun = await spawnDueRecurringTasks(new Date('2026-12-03T00:00:00.000Z'));
     expect(secondRun.spawnedCount).toBe(0);
+
+    const listedRules = await listRecurringRules();
+    expect(listedRules).toHaveLength(1);
+    expect(listedRules[0]).toMatchObject({
+      name: 'FCRA Quarterly Return',
+      clientId: String(client._id),
+      serviceCategoryId: String(service._id),
+      checklistTemplate: ['Verify foreign receipts'],
+    });
   });
 
   it('auto-marks only matching task notifications read and scopes older completed tasks', async () => {

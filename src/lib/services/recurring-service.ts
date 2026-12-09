@@ -11,6 +11,57 @@ import {
 import { createTaskRecord } from './task-service';
 import { AuthUserDTO } from '@/lib/auth/session';
 
+export interface SerializedRecurringRuleDTO {
+  id: string;
+  name: string;
+  clientId: string | null;
+  clientName: string;
+  serviceCategoryId: string;
+  serviceName: string;
+  cadence: RecurrenceCadence;
+  leadTimeDays: number;
+  defaultOwnerId: string | null;
+  defaultOwnerName: string;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  checklistTemplate: string[];
+  nextSpawnAt: string;
+  isActive: boolean;
+}
+
+export async function listRecurringRules(): Promise<SerializedRecurringRuleDTO[]> {
+  await connectDB();
+
+  const rules = await RecurringComplianceRule.find()
+    .populate('clientId', 'name')
+    .populate('serviceCategoryId', 'name')
+    .populate('defaultOwnerId', 'name')
+    .sort({ nextSpawnAt: 1 })
+    .lean();
+
+  return rules.map((r) => {
+    const clientPop = r.clientId as unknown as { _id?: Types.ObjectId; name?: string } | null;
+    const svcPop = r.serviceCategoryId as unknown as { _id?: Types.ObjectId; name?: string } | null;
+    const ownerPop = r.defaultOwnerId as unknown as { _id?: Types.ObjectId; name?: string } | null;
+
+    return {
+      id: String(r._id),
+      name: r.name,
+      clientId: clientPop?._id ? String(clientPop._id) : null,
+      clientName: clientPop?.name || 'All Active Clients',
+      serviceCategoryId: svcPop?._id ? String(svcPop._id) : String(r.serviceCategoryId),
+      serviceName: svcPop?.name || 'General',
+      cadence: r.cadence,
+      leadTimeDays: r.leadTimeDays,
+      defaultOwnerId: ownerPop?._id ? String(ownerPop._id) : null,
+      defaultOwnerName: ownerPop?.name || 'Open Pool',
+      priority: r.priority,
+      checklistTemplate: Array.isArray(r.checklistTemplate) ? r.checklistTemplate : [],
+      nextSpawnAt: r.nextSpawnAt.toISOString(),
+      isActive: r.isActive,
+    };
+  });
+}
+
 export function computePeriodKey(date: Date, cadence: RecurrenceCadence): string {
   const y = date.getUTCFullYear();
   const m = date.getUTCMonth() + 1;
