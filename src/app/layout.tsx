@@ -16,9 +16,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'NGO Workspace — Consultancy Task & Compliance Manager',
+  title: 'NJmanager — NGO Consultancy Task, Billing & Compliance',
   description:
-    'Operational task, compliance, and handover management platform for NGO consultancies.',
+    'Operational task, quotation, billing, and compliance management platform for NGOJankari.',
 };
 
 export default function RootLayout({

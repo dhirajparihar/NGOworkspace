@@ -57,7 +57,7 @@ function ForgotPasswordContent() {
                   <Layers className="w-[18px] h-[18px]" aria-hidden="true" />
                 </div>
                 <span className="font-headline text-headline-md text-on-surface">
-                  NGO Workspace
+                  NJmanager
                 </span>
               </div>
 
@@ -155,7 +155,7 @@ function ForgotPasswordContent() {
 
           <footer className="text-center">
             <p className="font-body text-body-sm text-outline">
-              © {new Date().getFullYear()} NGO Workspace. Internal Consultancy Platform.
+              © {new Date().getFullYear()} NJmanager. Internal Consultancy Platform.
             </p>
           </footer>
         </div>

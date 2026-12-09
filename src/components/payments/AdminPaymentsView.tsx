@@ -30,6 +30,8 @@ import {
   triggerCsvDownload,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { NumericBadge } from '@/components/ui/Badge';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import {
@@ -206,31 +208,35 @@ export function AdminPaymentsView({
   ];
 
   return (
-    <div className="p-gutter-lg sm:p-gutter-xl max-w-page mx-auto w-full flex flex-col gap-gutter-lg lg:h-full lg:overflow-hidden">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md shrink-0">
-        <div className="flex items-baseline gap-gutter-sm">
-          <h1 className="font-headline text-headline-lg text-on-surface">Invoices &amp; Payments</h1>
-          <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-            {pagination.totalItems} matching · {kpis.totalCount} total{loadingList ? ' · Loading...' : ''}
+    <div className="flex-1 min-w-0 flex flex-col lg:h-full lg:overflow-hidden bg-background">
+      <PageHeader
+        title="Invoices & Payments"
+        badge={<NumericBadge count={pagination.totalItems} />}
+        subtitle={
+          <span className="tabular-nums">
+            {kpis.totalCount} total{loadingList ? ' · Updating...' : ''}
           </span>
-        </div>
-        <div className="flex items-center gap-gutter-sm">
-          <Button
-            variant="secondary"
-            size="md"
-            loading={exporting}
-            onClick={handleExportCsv}
-          >
-            <Download className="w-4 h-4" />
-            <span>Export CSV</span>
-          </Button>
-          <Button size="md" onClick={() => setCreateOpen(true)}>
-            <Plus className="w-4 h-4" />
-            <span>Record Charge / Payment</span>
-          </Button>
-        </div>
-      </div>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="md"
+              loading={exporting}
+              onClick={handleExportCsv}
+            >
+              <Download className="w-4 h-4" />
+              <span>Export CSV</span>
+            </Button>
+            <Button size="md" onClick={() => setCreateOpen(true)}>
+              <Plus className="w-4 h-4" />
+              <span>Record Charge / Payment</span>
+            </Button>
+          </>
+        }
+      />
+
+      <div className="p-gutter-lg sm:p-gutter-xl max-w-page mx-auto w-full flex-1 min-h-0 flex flex-col gap-gutter-lg lg:overflow-hidden">
 
       {/* Admin Agency Revenue KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md shrink-0">
@@ -376,15 +382,20 @@ export function AdminPaymentsView({
         {/* Table */}
         <div className="flex-1 overflow-auto">
           {payments.length === 0 ? (
-            <div className="p-gutter-2xl text-center space-y-gutter-sm">
-              <p className="font-headline text-headline-sm text-on-surface">
-                No payment records match your filters
-              </p>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Create a charge record or clear filters to see agency payment ledger entries.
-              </p>
+            <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
+              <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
+                <IndianRupee className="w-5 h-5" />
+              </div>
+              <div className="space-y-gutter-xs">
+                <p className="font-headline text-headline-sm text-on-surface">
+                  No payment records match your filters
+                </p>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  Create a charge record or clear filters to see agency payment ledger entries.
+                </p>
+              </div>
               {kpis.totalCount === 0 && (
-                <div className="pt-gutter-sm">
+                <div className="pt-gutter-xs">
                   <Button size="sm" onClick={() => setCreateOpen(true)}>
                     <Plus className="w-4 h-4" />
                     <span>Record First Charge</span>
@@ -533,6 +544,7 @@ export function AdminPaymentsView({
           itemLabel="invoices"
           onPageChange={setPage}
         />
+      </div>
       </div>
 
       {/* Modals & Drawer */}

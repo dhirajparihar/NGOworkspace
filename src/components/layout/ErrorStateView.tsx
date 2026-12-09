@@ -31,7 +31,7 @@ export function ErrorStateView({
           <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary">
             <Layers className="w-3.5 h-3.5" aria-hidden="true" />
           </div>
-          <span className="font-headline text-headline-sm text-on-surface">NGO Workspace</span>
+          <span className="font-headline text-headline-sm text-on-surface">NJmanager</span>
         </div>
         <Link href="/" className="font-label text-label-md text-primary hover:underline">
           Return to Workspace

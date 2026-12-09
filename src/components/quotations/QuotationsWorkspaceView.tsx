@@ -23,6 +23,8 @@ import { BillingProfileDTO } from '@/lib/billing/billing-types';
 import { downloadQuotationPdf } from '@/lib/pdf/billing-pdf';
 import { cn, formatDate, formatInr, handleRowKeyDown } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { NumericBadge } from '@/components/ui/Badge';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { QuotationStatusBadge } from './QuotationStatusBadge';
 import {
@@ -171,25 +173,23 @@ export function QuotationsWorkspaceView({
   ];
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col bg-surface">
-      <header className="px-gutter-lg lg:px-gutter-xl py-gutter-lg border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-on-surface">Quotations</h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Build NGO consultancy proposals, share A4 PDFs, and convert approved quotes into Tasks &amp; Invoices.
-          </p>
-        </div>
-
-        <Button
-          onClick={() => {
-            setEditingTarget(null);
-            setBuilderOpen(true);
-          }}
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Quotation</span>
-        </Button>
-      </header>
+    <div className="flex-1 min-w-0 flex flex-col bg-background">
+      <PageHeader
+        title="Quotations"
+        badge={<NumericBadge count={pagination.totalItems} />}
+        subtitle="NGO proposals, A4 PDFs, and 1-click conversion into Tasks & Invoices."
+        actions={
+          <Button
+            onClick={() => {
+              setEditingTarget(null);
+              setBuilderOpen(true);
+            }}
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Quotation</span>
+          </Button>
+        }
+      />
 
       <div className="flex-1 min-w-0 p-gutter-lg lg:p-gutter-xl space-y-gutter-lg overflow-y-auto">
         {/* 4 Summary KPI Cards */}
@@ -200,7 +200,7 @@ export function QuotationsWorkspaceView({
               setScope('sent');
               setPage(1);
             }}
-            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary/40 transition-colors"
+            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface hover:border-primary/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
               <span className="font-label text-label-md">Open Pipeline (Draft / Sent)</span>
@@ -220,7 +220,7 @@ export function QuotationsWorkspaceView({
               setScope('accepted');
               setPage(1);
             }}
-            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-success/40 transition-colors"
+            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface hover:border-success/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
               <span className="font-label text-label-md">Accepted (Ready to Convert)</span>
@@ -240,7 +240,7 @@ export function QuotationsWorkspaceView({
               setScope('converted');
               setPage(1);
             }}
-            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary/40 transition-colors"
+            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface hover:border-primary/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
               <span className="font-label text-label-md">Converted Value</span>
@@ -260,7 +260,7 @@ export function QuotationsWorkspaceView({
               setScope('all');
               setPage(1);
             }}
-            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary/40 transition-colors"
+            className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface hover:border-primary/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
               <span className="font-label text-label-md">Total Quotes</span>
@@ -359,17 +359,34 @@ export function QuotationsWorkspaceView({
         {/* Quotations Table */}
         <section className="border border-outline-variant rounded-lg overflow-hidden bg-surface">
           {quotations.length === 0 ? (
-            <div className="p-gutter-xl text-center space-y-gutter-xs">
-              <p className="font-headline text-headline-sm text-on-surface">
-                {kpis.totalCount === 0
-                  ? 'No NGO quotations yet'
-                  : 'No quotations match current filters'}
-              </p>
-              <p className="font-body text-body-md text-on-surface-variant">
-                {kpis.totalCount === 0
-                  ? 'Create a fee proposal for an NGO Lead or Client and download as standard A4 PDF.'
-                  : 'Try clearing the search box or switching status filter.'}
-              </p>
+            <div className="p-section text-center space-y-gutter-md max-w-md mx-auto">
+              <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center mx-auto">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div className="space-y-gutter-xs">
+                <p className="font-headline text-headline-sm text-on-surface">
+                  {kpis.totalCount === 0
+                    ? 'No NGO quotations yet'
+                    : 'No quotations match current filters'}
+                </p>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  {kpis.totalCount === 0
+                    ? 'Create a fee proposal for an NGO Lead or Client and download as standard A4 PDF.'
+                    : 'Try clearing the search box or switching status filter.'}
+                </p>
+              </div>
+              {kpis.totalCount === 0 && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingTarget(null);
+                    setBuilderOpen(true);
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>New Quotation</span>
+                </Button>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">

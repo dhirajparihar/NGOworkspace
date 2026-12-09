@@ -38,6 +38,11 @@ interface NavItem {
   matchPrefix?: boolean;
 }
 
+interface NavGroup {
+  section: string;
+  items: NavItem[];
+}
+
 export function AppShell({
   user,
   taskBadgeCount = 0,
@@ -88,125 +93,159 @@ export function AppShell({
 
   const isAdmin = user.role === 'ADMIN';
 
-  const navItems: NavItem[] = isAdmin
+  const navGroups: NavGroup[] = isAdmin
     ? [
-        { label: 'Dashboard', href: '/admin', icon: <LayoutDashboard className="w-[18px] h-[18px]" /> },
         {
-          label: 'Tasks',
-          href: '/admin/tasks',
-          icon: <CheckSquare className="w-[18px] h-[18px]" />,
-          badge: taskBadgeCount,
-          matchPrefix: true,
+          section: 'Operations',
+          items: [
+            {
+              label: 'Dashboard',
+              href: '/admin',
+              icon: <LayoutDashboard className="w-[18px] h-[18px]" />,
+            },
+            {
+              label: 'Tasks',
+              href: '/admin/tasks',
+              icon: <CheckSquare className="w-[18px] h-[18px]" />,
+              badge: taskBadgeCount,
+              matchPrefix: true,
+            },
+            {
+              label: 'Clients',
+              href: '/admin/clients',
+              icon: <Building2 className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Calendar',
+              href: '/calendar',
+              icon: <CalendarDays className="w-[18px] h-[18px]" />,
+            },
+          ],
         },
         {
-          label: 'Clients',
-          href: '/admin/clients',
-          icon: <Building2 className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
+          section: 'Billing & Catalog',
+          items: [
+            {
+              label: 'Quotations',
+              href: '/admin/quotations',
+              icon: <FileText className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Invoices',
+              href: '/admin/payments',
+              icon: <IndianRupee className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Services',
+              href: '/services',
+              icon: <Tag className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+          ],
         },
         {
-          label: 'Services',
-          href: '/services',
-          icon: <Tag className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'Quotations',
-          href: '/admin/quotations',
-          icon: <FileText className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'Invoices',
-          href: '/admin/payments',
-          icon: <IndianRupee className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'Employees',
-          href: '/admin/employees',
-          icon: <Users className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'Reports',
-          href: '/admin/reports',
-          icon: <BarChart3 className="w-[18px] h-[18px]" />,
-        },
-        {
-          label: 'Calendar',
-          href: '/calendar',
-          icon: <CalendarDays className="w-[18px] h-[18px]" />,
-        },
-        {
-          label: 'Notifications',
-          href: '/notifications',
-          icon: <Bell className="w-[18px] h-[18px]" />,
-          badge: unreadNotificationCount,
-        },
-        {
-          label: 'Settings',
-          href: '/admin/settings',
-          icon: <Settings className="w-[18px] h-[18px]" />,
+          section: 'Agency',
+          items: [
+            {
+              label: 'Employees',
+              href: '/admin/employees',
+              icon: <Users className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Reports',
+              href: '/admin/reports',
+              icon: <BarChart3 className="w-[18px] h-[18px]" />,
+            },
+            {
+              label: 'Notifications',
+              href: '/notifications',
+              icon: <Bell className="w-[18px] h-[18px]" />,
+              badge: unreadNotificationCount,
+            },
+            {
+              label: 'Settings',
+              href: '/admin/settings',
+              icon: <Settings className="w-[18px] h-[18px]" />,
+            },
+          ],
         },
       ]
     : [
         {
-          label: 'Dashboard',
-          href: '/workspace',
-          icon: <LayoutDashboard className="w-[18px] h-[18px]" />,
+          section: 'Operations',
+          items: [
+            {
+              label: 'Dashboard',
+              href: '/workspace',
+              icon: <LayoutDashboard className="w-[18px] h-[18px]" />,
+            },
+            {
+              label: 'Tasks',
+              href: '/workspace/tasks',
+              icon: <CheckSquare className="w-[18px] h-[18px]" />,
+              badge: taskBadgeCount,
+              matchPrefix: true,
+            },
+            {
+              label: 'Clients',
+              href: '/workspace/clients',
+              icon: <Building2 className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Calendar',
+              href: '/calendar',
+              icon: <CalendarDays className="w-[18px] h-[18px]" />,
+            },
+          ],
         },
         {
-          label: 'Tasks',
-          href: '/workspace/tasks',
-          icon: <CheckSquare className="w-[18px] h-[18px]" />,
-          badge: taskBadgeCount,
-          matchPrefix: true,
+          section: 'Billing & Catalog',
+          items: [
+            {
+              label: 'Quotations',
+              href: '/workspace/quotations',
+              icon: <FileText className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Invoices',
+              href: '/workspace/payments',
+              icon: <IndianRupee className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Services',
+              href: '/services',
+              icon: <Tag className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+          ],
         },
         {
-          label: 'Clients',
-          href: '/workspace/clients',
-          icon: <Building2 className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'Services',
-          href: '/services',
-          icon: <Tag className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'Quotations',
-          href: '/workspace/quotations',
-          icon: <FileText className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'Invoices',
-          href: '/workspace/payments',
-          icon: <IndianRupee className="w-[18px] h-[18px]" />,
-          matchPrefix: true,
-        },
-        {
-          label: 'My Work History',
-          href: '/workspace/history',
-          icon: <History className="w-[18px] h-[18px]" />,
-        },
-        {
-          label: 'Calendar',
-          href: '/calendar',
-          icon: <CalendarDays className="w-[18px] h-[18px]" />,
-        },
-        {
-          label: 'Notifications',
-          href: '/notifications',
-          icon: <Bell className="w-[18px] h-[18px]" />,
-          badge: unreadNotificationCount,
-        },
-        {
-          label: 'Profile',
-          href: '/workspace/profile',
-          icon: <UserIcon className="w-[18px] h-[18px]" />,
+          section: 'Personal',
+          items: [
+            {
+              label: 'My Work History',
+              href: '/workspace/history',
+              icon: <History className="w-[18px] h-[18px]" />,
+            },
+            {
+              label: 'Notifications',
+              href: '/notifications',
+              icon: <Bell className="w-[18px] h-[18px]" />,
+              badge: unreadNotificationCount,
+            },
+            {
+              label: 'Profile',
+              href: '/workspace/profile',
+              icon: <UserIcon className="w-[18px] h-[18px]" />,
+            },
+          ],
         },
       ];
 
@@ -233,15 +272,15 @@ export function AppShell({
 
   const renderSidebarContent = (showMobileClose: boolean) => (
     <div className="flex flex-col h-full justify-between bg-surface-container-low">
-      <div>
+      <div className="flex-1 min-h-0 flex flex-col">
         {/* Brand Header */}
-        <div className="h-[52px] px-gutter-lg flex items-center justify-between gap-gutter-xs border-b border-outline-variant">
+        <div className="h-[52px] px-gutter-lg flex items-center justify-between gap-gutter-xs border-b border-outline-variant shrink-0">
           <Link href={isAdmin ? '/admin' : '/workspace'} className="flex items-center gap-gutter-sm min-w-0">
             <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary shrink-0">
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
             <span className="font-headline text-headline-sm text-on-surface whitespace-nowrap truncate">
-              NGO Workspace
+              NJmanager
             </span>
           </Link>
           <div className="flex items-center gap-gutter-xs shrink-0">
@@ -262,7 +301,7 @@ export function AppShell({
         </div>
 
         {/* Quick Command Trigger */}
-        <div className="px-gutter-md pt-gutter-md">
+        <div className="px-gutter-md pt-gutter-md shrink-0">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -276,35 +315,44 @@ export function AppShell({
           </button>
         </div>
 
-        {/* Navigation */}
-        <nav className="p-gutter-md space-y-gutter-xs" aria-label="Workspace sections">
-          {navItems.map((item) => {
-            const active = item.matchPrefix
-              ? pathname === item.href || pathname.startsWith(`${item.href}/`)
-              : pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex items-center justify-between px-gutter-sm py-1.5 rounded transition-colors duration-state-change ease-state-change',
-                  active
-                    ? 'bg-primary-container/60 text-primary'
-                    : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
-                )}
-              >
-                <span className="flex items-center gap-gutter-sm min-w-0">
-                  {item.icon}
-                  <span className="font-label text-label-lg truncate">{item.label}</span>
-                </span>
-                {typeof item.badge === 'number' && item.badge > 0 && (
-                  <NumericBadge count={item.badge} />
-                )}
-              </Link>
-            );
-          })}
+        {/* Grouped Navigation */}
+        <nav className="flex-1 overflow-y-auto p-gutter-md space-y-gutter-md" aria-label="Workspace sections">
+          {navGroups.map((group) => (
+            <div key={group.section} className="space-y-gutter-xs">
+              <p className="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-outline">
+                {group.section}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = item.matchPrefix
+                    ? pathname === item.href || pathname.startsWith(`${item.href}/`)
+                    : pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center justify-between px-gutter-sm py-1.5 rounded transition-colors duration-state-change ease-state-change',
+                        active
+                          ? 'bg-primary-container/60 text-primary font-medium'
+                          : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                      )}
+                    >
+                      <span className="flex items-center gap-gutter-sm min-w-0">
+                        {item.icon}
+                        <span className="font-label text-label-lg truncate">{item.label}</span>
+                      </span>
+                      {typeof item.badge === 'number' && item.badge > 0 && (
+                        <NumericBadge count={item.badge} />
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
       </div>
 
@@ -343,9 +391,9 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-surface">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-background">
       {/* Mobile / Tablet Header */}
-      <header className="lg:hidden flex items-center justify-between px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface-container-low shrink-0">
+      <header className="lg:hidden flex items-center justify-between px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface shrink-0">
         <div className="flex items-center gap-gutter-sm">
           <button
             type="button"
@@ -359,7 +407,7 @@ export function AppShell({
             <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary">
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
-            <span className="font-headline text-headline-sm text-on-surface">NGO Workspace</span>
+            <span className="font-headline text-headline-sm text-on-surface">NJmanager</span>
           </div>
         </div>
         <span className="px-gutter-sm py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">
