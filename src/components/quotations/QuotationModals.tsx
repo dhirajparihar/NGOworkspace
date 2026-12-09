@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -37,7 +37,9 @@ import { downloadQuotationPdf, previewQuotationPdf } from '@/lib/pdf/billing-pdf
 import { formatDate, formatInr } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
+import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
 import { QuotationStatusBadge } from './QuotationStatusBadge';
 
 export interface QuotationClientOption {
@@ -143,6 +145,19 @@ export function openQuotationWhatsApp(
   }
 }
 
+interface QuotationDraftPayload {
+  clientId: string;
+  title: string;
+  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+  issueDate: string;
+  validUntil: string;
+  lineItems: LineItemDraft[];
+  discount: string;
+  requiredDocs: string[];
+  notes: string;
+  termsAndConditions: string;
+}
+
 export function QuotationBuilderModal({
   open,
   onOpenChange,
@@ -182,9 +197,43 @@ export function QuotationBuilderModal({
   const [selectedServiceToAdd, setSelectedServiceToAdd] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const draftKey = `ngo_draft:quotation:create:${lockedClientId || 'global'}`;
+  const draftReadyRef = useRef(false);
+  const [restoredFromDraft, setRestoredFromDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
+  const resetToEmptyDefaults = useCallback(() => {
+    setClientId(lockedClientId || clients[0]?.id || '');
+    setTitle('');
+    setStatus('DRAFT');
+    setIssueDate(getTodayIstInput());
+    setValidUntil(getFutureIstInput(15));
+    setLineItems([
+      {
+        key: `row-${Date.now()}`,
+        serviceCategoryId: null,
+        title: '',
+        description: '',
+        feeType: 'PROFESSIONAL',
+        qty: 1,
+        rate: 0,
+      },
+    ]);
+    setDiscount('0');
+    setRequiredDocs([]);
+    setNotes(billingProfile.defaultQuoteNotes || '');
+    setTermsAndConditions(billingProfile.defaultQuoteTerms || '');
+  }, [lockedClientId, clients, billingProfile]);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      draftReadyRef.current = false;
+      return;
+    }
     if (editingQuotation) {
+      draftReadyRef.current = false;
+      setRestoredFromDraft(false);
+      setDraftSavedAt(null);
       setClientId(editingQuotation.clientId);
       setTitle(editingQuotation.title);
       setStatus(
@@ -208,30 +257,89 @@ export function QuotationBuilderModal({
       setNotes(editingQuotation.notes || '');
       setTermsAndConditions(editingQuotation.termsAndConditions || '');
     } else {
-      setClientId(lockedClientId || clients[0]?.id || '');
-      setTitle('');
-      setStatus('DRAFT');
-      setIssueDate(getTodayIstInput());
-      setValidUntil(getFutureIstInput(15));
-      setLineItems([
-        {
-          key: `row-${Date.now()}`,
-          serviceCategoryId: null,
-          title: '',
-          description: '',
-          feeType: 'PROFESSIONAL',
-          qty: 1,
-          rate: 0,
-        },
-      ]);
-      setDiscount('0');
-      setRequiredDocs([]);
-      setNotes(billingProfile.defaultQuoteNotes || '');
-      setTermsAndConditions(billingProfile.defaultQuoteTerms || '');
+      const saved = readDraft<QuotationDraftPayload>(draftKey);
+      if (saved) {
+        setClientId(lockedClientId || saved.data.clientId || clients[0]?.id || '');
+        setTitle(saved.data.title || '');
+        setStatus(saved.data.status || 'DRAFT');
+        setIssueDate(saved.data.issueDate || getTodayIstInput());
+        setValidUntil(saved.data.validUntil ?? getFutureIstInput(15));
+        setLineItems(
+          Array.isArray(saved.data.lineItems) && saved.data.lineItems.length > 0
+            ? saved.data.lineItems
+            : [
+                {
+                  key: `row-${Date.now()}`,
+                  serviceCategoryId: null,
+                  title: '',
+                  description: '',
+                  feeType: 'PROFESSIONAL',
+                  qty: 1,
+                  rate: 0,
+                },
+              ]
+        );
+        setDiscount(saved.data.discount ?? '0');
+        setRequiredDocs(saved.data.requiredDocs || []);
+        setNotes(saved.data.notes ?? (billingProfile.defaultQuoteNotes || ''));
+        setTermsAndConditions(
+          saved.data.termsAndConditions ?? (billingProfile.defaultQuoteTerms || '')
+        );
+        setRestoredFromDraft(true);
+        setDraftSavedAt(saved.savedAt);
+      } else {
+        resetToEmptyDefaults();
+        setRestoredFromDraft(false);
+        setDraftSavedAt(null);
+      }
+      draftReadyRef.current = true;
     }
     setSelectedServiceToAdd('');
     setNewDocInput('');
-  }, [open, editingQuotation, lockedClientId, clients, billingProfile]);
+  }, [open, editingQuotation, lockedClientId, clients, billingProfile, draftKey, resetToEmptyDefaults]);
+
+  useEffect(() => {
+    if (!open || editingQuotation || !draftReadyRef.current) return;
+    const hasMeaningfulInput =
+      title.trim().length > 0 ||
+      lineItems.some((li) => li.title.trim().length > 0 || li.rate > 0 || li.description.trim().length > 0) ||
+      requiredDocs.length > 0 ||
+      (discount !== '0' && discount !== '');
+
+    if (!hasMeaningfulInput) return;
+
+    const timer = setTimeout(() => {
+      const savedAt = writeDraft<QuotationDraftPayload>(draftKey, {
+        clientId,
+        title,
+        status,
+        issueDate,
+        validUntil,
+        lineItems,
+        discount,
+        requiredDocs,
+        notes,
+        termsAndConditions,
+      });
+      if (savedAt) setDraftSavedAt(savedAt);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [
+    open,
+    editingQuotation,
+    draftKey,
+    clientId,
+    title,
+    status,
+    issueDate,
+    validUntil,
+    lineItems,
+    discount,
+    requiredDocs,
+    notes,
+    termsAndConditions,
+  ]);
 
   const parsedDiscount = Math.max(0, Number(discount) || 0);
   const totals = useMemo(
@@ -355,6 +463,9 @@ export function QuotationBuilderModal({
         body: JSON.stringify(payload),
       });
       const data = await readApiResponse(res, 'Failed to save quotation.');
+      if (!editingQuotation) {
+        clearDraft(draftKey);
+      }
       showToast(
         editingQuotation
           ? `Quotation ${data.quotation.code} updated.`
@@ -378,6 +489,18 @@ export function QuotationBuilderModal({
       maxWidthClass="max-w-4xl max-h-[90vh] overflow-y-auto"
     >
       <form onSubmit={handleSubmit} className="space-y-gutter-md">
+        {!editingQuotation && (
+          <DraftBanner
+            restoredFromDraft={restoredFromDraft}
+            savedAt={draftSavedAt}
+            onDiscard={() => {
+              clearDraft(draftKey);
+              resetToEmptyDefaults();
+              setRestoredFromDraft(false);
+              setDraftSavedAt(null);
+            }}
+          />
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
           <div>
             <label className="block font-label text-label-md text-on-surface-variant mb-1">

@@ -214,6 +214,29 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     expect(overdueOnly.payments).toHaveLength(1);
     expect(overdueOnly.payments[0].code).toBe('INV-102');
 
+    // 6b. Server-side pagination + sorting + global KPI preservation
+    const page1 = await listAllPayments({ sort: 'balance_desc', page: 1, limit: 2 });
+    expect(page1.payments).toHaveLength(2);
+    expect(page1.payments[0].code).toBe('INV-102'); // balance 12000 first
+    expect(page1.payments[1].code).toBe('INV-101'); // balance 10000 second
+    expect(page1.pagination).toEqual({
+      page: 1,
+      limit: 2,
+      totalItems: 3,
+      totalPages: 2,
+    });
+    expect(page1.kpis.totalCount).toBe(3);
+
+    const page2 = await listAllPayments({ sort: 'balance_desc', page: 2, limit: 2 });
+    expect(page2.payments).toHaveLength(1);
+    expect(page2.payments[0].status).toBe('WAIVED');
+    expect(page2.kpis.totalBilled).toBe(27000);
+
+    const clientSearch = await listAllPayments({ q: 'Jal Dhara', page: 1, limit: 1 });
+    expect(clientSearch.payments).toHaveLength(1);
+    expect(clientSearch.pagination.totalItems).toBe(2);
+    expect(clientSearch.pagination.totalPages).toBe(2);
+
     // 7. Verify Task & Client visibility is unrestricted for both roles
     const task1Payments = await getTaskPayments(String(task1._id));
     expect(task1Payments.payments).toHaveLength(1);

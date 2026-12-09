@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRightLeft,
@@ -12,9 +12,8 @@ import {
   Search,
 } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { PaginationControls, PaginationMeta } from '@/components/ui/PaginationControls';
 import {
-  computeQuotationKpis,
-  filterAndSortQuotations,
   QuotationDTO,
   QuotationScopeFilter,
   QuotationSortOption,
@@ -39,6 +38,7 @@ import {
 export function QuotationsWorkspaceView({
   initialQuotations,
   initialKpis,
+  initialPagination,
   clients,
   services,
   employees,
@@ -47,6 +47,7 @@ export function QuotationsWorkspaceView({
 }: {
   initialQuotations: QuotationDTO[];
   initialKpis: QuotationSummaryKPI;
+  initialPagination?: PaginationMeta;
   clients: QuotationClientOption[];
   services: QuotationServiceOption[];
   employees: QuotationEmployeeOption[];
@@ -55,35 +56,87 @@ export function QuotationsWorkspaceView({
 }) {
   const { showToast } = useToast();
   const [quotations, setQuotations] = useState<QuotationDTO[]>(initialQuotations);
+  const [kpis, setKpis] = useState<QuotationSummaryKPI>(initialKpis);
+  const [pagination, setPagination] = useState<PaginationMeta>(
+    initialPagination ?? {
+      page: 1,
+      limit: 25,
+      totalItems: initialKpis.totalCount,
+      totalPages: Math.max(1, Math.ceil(initialKpis.totalCount / 25)),
+    }
+  );
   useEffect(() => {
     setQuotations(initialQuotations);
   }, [initialQuotations]);
+  useEffect(() => {
+    setKpis(initialKpis);
+  }, [initialKpis]);
+  useEffect(() => {
+    if (initialPagination) setPagination(initialPagination);
+  }, [initialPagination]);
 
   const [scope, setScope] = useState<QuotationScopeFilter>('all');
   const [clientFilter, setClientFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortBy, setSortBy] = useState<QuotationSortOption>('created_desc');
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(false);
 
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<QuotationDTO | null>(null);
   const [convertTarget, setConvertTarget] = useState<QuotationDTO | null>(null);
   const [drawerQuotationId, setDrawerQuotationId] = useState<string | null>(null);
 
-  const kpis = useMemo(() => {
-    if (quotations === initialQuotations) return initialKpis;
-    return computeQuotationKpis(quotations);
-  }, [quotations, initialQuotations, initialKpis]);
+  const didMountRef = useRef(false);
 
-  const filteredQuotations = useMemo(
-    () =>
-      filterAndSortQuotations(quotations, {
-        scope,
-        clientId: clientFilter,
-        q: searchQuery,
-        sort: sortBy,
-      }),
-    [quotations, scope, clientFilter, searchQuery, sortBy]
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery((prev) => {
+        if (prev !== searchQuery) setPage(1);
+        return searchQuery;
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const fetchQuotationsPage = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoadingList(true);
+      try {
+        const sp = new URLSearchParams({
+          scope,
+          client: clientFilter,
+          q: debouncedQuery,
+          sort: sortBy,
+          page: String(page),
+          limit: '25',
+        });
+        const res = await fetch(`/api/quotations?${sp.toString()}`, { signal });
+        if (!res.ok) throw new Error('Failed to load quotations.');
+        const data = await res.json();
+        setQuotations(data.quotations || []);
+        if (data.kpis) setKpis(data.kpis);
+        if (data.pagination) setPagination(data.pagination);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        showToast(err instanceof Error ? err.message : 'Unable to refresh quotations.', 'error');
+      } finally {
+        setLoadingList(false);
+      }
+    },
+    [scope, clientFilter, debouncedQuery, sortBy, page, showToast]
   );
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    const controller = new AbortController();
+    fetchQuotationsPage(controller.signal);
+    return () => controller.abort();
+  }, [fetchQuotationsPage]);
 
   const drawerQuotation = useMemo(
     () => quotations.find((q) => q.id === drawerQuotationId) || null,
@@ -98,6 +151,7 @@ export function QuotationsWorkspaceView({
       }
       return [updated, ...prev];
     });
+    fetchQuotationsPage();
   };
 
   const handleDeleted = (quotationId: string) => {
@@ -105,6 +159,7 @@ export function QuotationsWorkspaceView({
     if (drawerQuotationId === quotationId) {
       setDrawerQuotationId(null);
     }
+    fetchQuotationsPage();
   };
 
   const scopeTabs: { key: QuotationScopeFilter; label: string; count: number }[] = [
@@ -141,7 +196,10 @@ export function QuotationsWorkspaceView({
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
           <button
             type="button"
-            onClick={() => setScope('sent')}
+            onClick={() => {
+              setScope('sent');
+              setPage(1);
+            }}
             className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
@@ -158,7 +216,10 @@ export function QuotationsWorkspaceView({
 
           <button
             type="button"
-            onClick={() => setScope('accepted')}
+            onClick={() => {
+              setScope('accepted');
+              setPage(1);
+            }}
             className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-success/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
@@ -175,7 +236,10 @@ export function QuotationsWorkspaceView({
 
           <button
             type="button"
-            onClick={() => setScope('converted')}
+            onClick={() => {
+              setScope('converted');
+              setPage(1);
+            }}
             className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
@@ -192,7 +256,10 @@ export function QuotationsWorkspaceView({
 
           <button
             type="button"
-            onClick={() => setScope('all')}
+            onClick={() => {
+              setScope('all');
+              setPage(1);
+            }}
             className="text-left p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary/40 transition-colors"
           >
             <div className="flex items-center justify-between text-on-surface-variant mb-1">
@@ -217,7 +284,10 @@ export function QuotationsWorkspaceView({
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setScope(tab.key)}
+                  onClick={() => {
+                    setScope(tab.key);
+                    setPage(1);
+                  }}
                   className={cn(
                     'inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded font-label text-label-md transition-colors',
                     active
@@ -255,7 +325,10 @@ export function QuotationsWorkspaceView({
 
             <select
               value={clientFilter}
-              onChange={(e) => setClientFilter(e.target.value)}
+              onChange={(e) => {
+                setClientFilter(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by client"
               className="px-gutter-sm py-1.5 rounded border border-outline bg-surface text-body-md text-on-surface"
             >
@@ -269,7 +342,10 @@ export function QuotationsWorkspaceView({
 
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as QuotationSortOption)}
+              onChange={(e) => {
+                setSortBy(e.target.value as QuotationSortOption);
+                setPage(1);
+              }}
               aria-label="Sort quotations"
               className="px-gutter-sm py-1.5 rounded border border-outline bg-surface text-body-md text-on-surface"
             >
@@ -282,15 +358,15 @@ export function QuotationsWorkspaceView({
 
         {/* Quotations Table */}
         <section className="border border-outline-variant rounded-lg overflow-hidden bg-surface">
-          {filteredQuotations.length === 0 ? (
+          {quotations.length === 0 ? (
             <div className="p-gutter-xl text-center space-y-gutter-xs">
               <p className="font-headline text-headline-sm text-on-surface">
-                {quotations.length === 0
+                {kpis.totalCount === 0
                   ? 'No NGO quotations yet'
                   : 'No quotations match current filters'}
               </p>
               <p className="font-body text-body-md text-on-surface-variant">
-                {quotations.length === 0
+                {kpis.totalCount === 0
                   ? 'Create a fee proposal for an NGO Lead or Client and download as standard A4 PDF.'
                   : 'Try clearing the search box or switching status filter.'}
               </p>
@@ -310,7 +386,7 @@ export function QuotationsWorkspaceView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
-                  {filteredQuotations.map((q) => (
+                  {quotations.map((q) => (
                     <tr
                       key={q.id}
                       tabIndex={0}
@@ -394,6 +470,12 @@ export function QuotationsWorkspaceView({
               </table>
             </div>
           )}
+          <PaginationControls
+            pagination={pagination}
+            loading={loadingList}
+            itemLabel="quotations"
+            onPageChange={setPage}
+          />
         </section>
       </div>
 

@@ -206,6 +206,11 @@ export function ServicesWorkspaceView({
   const [draft, setDraft] = useState<ServiceDraft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<ServiceItemDTO | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const canDragReorder =
+    sortBy === 'order' && statusFilter === 'all' && search.trim() === '' && !saving;
 
   const summary = useMemo(() => {
     const total = services.length;
@@ -425,6 +430,51 @@ export function ServicesWorkspaceView({
     }
   }
 
+  async function handleDropReorder(targetId: string) {
+    const sourceId = draggedId;
+    setDraggedId(null);
+    setDragOverId(null);
+
+    if (!sourceId || sourceId === targetId || !canDragReorder) return;
+
+    const sorted = [...services].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+    );
+    const fromIdx = sorted.findIndex((s) => s.id === sourceId);
+    const toIdx = sorted.findIndex((s) => s.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const previousServices = services;
+    const reordered = [...sorted];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    const optimistic = reordered.map((item, position) => ({
+      ...item,
+      sortOrder: position + 1,
+    }));
+
+    setServices(optimistic);
+    setSaving(true);
+    try {
+      await fetchJson(
+        '/api/services/reorder',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderedIds: optimistic.map((s) => s.id) }),
+        },
+        'Failed to save service order.'
+      );
+      showToast('Service order updated.');
+      router.refresh();
+    } catch (err) {
+      setServices(previousServices);
+      showToast(err instanceof Error ? err.message : 'Failed to save service order.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <div className="flex flex-col lg:shrink-0 lg:h-screen lg:max-h-screen lg:overflow-hidden">
@@ -488,6 +538,11 @@ export function ServicesWorkspaceView({
             <option value="duration">Sort: Duration (Shortest)</option>
             <option value="tasks">Sort: Active Tasks</option>
           </select>
+          <span className="font-body text-body-sm text-outline hidden md:inline">
+            {canDragReorder
+              ? 'Drag rows to reorder'
+              : 'Clear filters & use Custom Order to drag'}
+          </span>
         </div>
       </div>
 
@@ -556,10 +611,41 @@ export function ServicesWorkspaceView({
               <tbody className="divide-y divide-outline-variant">
                 {filtered.map((svc) => {
                   const isSelected = selectedService?.id === svc.id;
+                  const isDragging = draggedId === svc.id;
+                  const isDragTarget = dragOverId === svc.id && draggedId !== svc.id;
                   return (
                     <tr
                       key={svc.id}
                       tabIndex={0}
+                      draggable={canDragReorder}
+                      onDragStart={(e) => {
+                        if (!canDragReorder) return;
+                        setDraggedId(svc.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', svc.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (!canDragReorder || !draggedId || draggedId === svc.id) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverId !== svc.id) {
+                          setDragOverId(svc.id);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverId === svc.id) {
+                          setDragOverId(null);
+                        }
+                      }}
+                      onDrop={(e) => {
+                        if (!canDragReorder) return;
+                        e.preventDefault();
+                        handleDropReorder(svc.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedId(null);
+                        setDragOverId(null);
+                      }}
                       onClick={() => {
                         setSelectedId(svc.id);
                         setMobileInspectorOpen(true);
@@ -572,12 +658,28 @@ export function ServicesWorkspaceView({
                       }
                       className={cn(
                         'cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:bg-surface-container-low',
-                        isSelected ? 'bg-primary-container/35' : 'hover:bg-surface-container-low'
+                        isSelected ? 'bg-primary-container/35' : 'hover:bg-surface-container-low',
+                        isDragging && 'opacity-50 bg-surface-container',
+                        isDragTarget && 'border-t-2 border-t-primary bg-primary-container/15'
                       )}
                     >
                       <td className="px-gutter-md py-2.5 max-w-[260px]">
                         <div className="flex items-center gap-gutter-sm min-w-0">
-                          <GripVertical className="w-4 h-4 text-outline shrink-0" aria-hidden="true" />
+                          <span
+                            title={
+                              canDragReorder
+                                ? 'Drag to reorder'
+                                : 'Switch to Custom Order and clear filters to drag'
+                            }
+                            className={cn(
+                              'shrink-0 inline-flex items-center',
+                              canDragReorder
+                                ? 'cursor-grab active:cursor-grabbing text-on-surface-variant'
+                                : 'text-outline/50'
+                            )}
+                          >
+                            <GripVertical className="w-4 h-4" aria-hidden="true" />
+                          </span>
                           <div className="min-w-0">
                             <span className="font-label text-label-lg text-on-surface block truncate">
                               {svc.name}

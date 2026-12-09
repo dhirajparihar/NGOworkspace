@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { createQuotationSchema } from '@/lib/validation/quotation';
 import { createQuotationRecord, listAllQuotations } from '@/lib/services/quotation-service';
+import { parsePaginationInput } from '@/lib/utils';
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,8 +15,9 @@ export async function GET(req: NextRequest) {
     const clientId = sp.get('client') || 'all';
     const q = sp.get('q') || '';
     const sort = sp.get('sort') || 'created_desc';
+    const { page, limit } = parsePaginationInput(sp.get('page'), sp.get('limit'), 25, 100);
 
-    const data = await listAllQuotations({ scope, clientId, q, sort });
+    const data = await listAllQuotations({ scope, clientId, q, sort, page, limit });
     return NextResponse.json(data);
   } catch (err) {
     return handleApiError(err);

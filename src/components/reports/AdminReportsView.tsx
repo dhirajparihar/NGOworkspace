@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/FormControls';
-import { cn } from '@/lib/utils';
+import { cn, formatInr } from '@/lib/utils';
+import type { BillingAnalyticsDTO } from '@/lib/services/reports-billing-service';
 
 export interface ReportsDataDTO {
   period: string;
@@ -47,10 +48,12 @@ export interface ReportsDataDTO {
     active: number;
     onTimeRate: number;
   }>;
+  billing: BillingAnalyticsDTO;
 }
 
 export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
   const router = useRouter();
+  const [viewMode, setViewMode] = useState<'all' | 'billing' | 'operations'>('all');
 
   function updateFilters(nextPeriod: string, nextService: string) {
     const params = new URLSearchParams();
@@ -63,12 +66,19 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
     1,
     ...data.weeklyTrend.flatMap((w) => [w.created, w.completed])
   );
+  const maxMoneyBar = Math.max(
+    1,
+    ...data.billing.monthlyTrend.flatMap((m) => [m.billed, m.collected])
+  );
+
+  const showBilling = viewMode === 'all' || viewMode === 'billing';
+  const showOperations = viewMode === 'all' || viewMode === 'operations';
 
   return (
     <>
       <PageHeader
         title="Reports & Analytics"
-        subtitle="Task completion trends, service workload, contributions, and pending work."
+        subtitle="Revenue collections, quotation pipeline, service workload, and team performance."
         actions={
           <>
             <Select
@@ -103,7 +113,357 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
       />
 
       <main className="flex-1 min-w-0 p-gutter-lg lg:p-gutter-xl space-y-gutter-lg overflow-y-auto">
-        {/* 1. Operational KPIs */}
+        {/* Focus Switcher */}
+        <div className="flex flex-wrap items-center gap-gutter-xs">
+          {[
+            { key: 'all' as const, label: 'All Metrics' },
+            { key: 'billing' as const, label: 'Revenue & Billing' },
+            { key: 'operations' as const, label: 'Tasks & Team' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setViewMode(tab.key)}
+              className={cn(
+                'px-gutter-md py-1.5 rounded-full font-label text-label-md transition-colors',
+                viewMode === tab.key
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-surface border border-outline-variant text-on-surface-variant hover:text-on-surface'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* REVENUE & BILLING ANALYTICS */}
+        {showBilling && (
+          <div className="space-y-gutter-lg">
+            <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-xs">
+              <h2 className="font-headline text-headline-sm text-on-surface">
+                Revenue, Collections &amp; Quotation Pipeline
+              </h2>
+              <div className="flex items-center gap-gutter-md font-label text-label-md">
+                <Link href="/admin/quotations" className="text-primary hover:underline">
+                  Quotations
+                </Link>
+                <Link href="/admin/payments" className="text-primary hover:underline">
+                  Invoices Ledger
+                </Link>
+              </div>
+            </div>
+
+            {/* Financial KPIs */}
+            <section className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
+                <span className="font-label text-label-md text-on-surface-variant">
+                  Invoiced (In Period)
+                </span>
+                <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
+                  <p className="font-headline text-headline-lg text-on-surface tabular-nums">
+                    {formatInr(data.billing.kpis.invoicedInPeriod)}
+                  </p>
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {data.billing.kpis.invoicesCountInPeriod} inv
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
+                <span className="font-label text-label-md text-on-surface-variant">
+                  Collected (In Period)
+                </span>
+                <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
+                  <p className="font-headline text-headline-lg text-success tabular-nums">
+                    {formatInr(data.billing.kpis.collectedInPeriod)}
+                  </p>
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {data.billing.kpis.receiptsCountInPeriod} rcpt
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
+                <span className="font-label text-label-md text-on-surface-variant">
+                  Outstanding Balance
+                </span>
+                <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
+                  <p className="font-headline text-headline-lg text-warning tabular-nums">
+                    {formatInr(data.billing.kpis.outstandingTotal)}
+                  </p>
+                  <span className="font-label text-label-sm text-error tabular-nums">
+                    {formatInr(data.billing.kpis.overdueAmount)} overdue
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
+                <span className="font-label text-label-md text-on-surface-variant">
+                  Quote Conversion
+                </span>
+                <div className="mt-gutter-xs flex items-baseline justify-between gap-gutter-sm">
+                  <p className="font-headline text-headline-lg text-primary tabular-nums">
+                    {data.billing.kpis.quoteConversionRatePct}%
+                  </p>
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    Open: {formatInr(data.billing.kpis.openPipelineValue)}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* 6-Month Cashflow + Quotation Pipeline */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-lg">
+              <section className="xl:col-span-2 rounded-lg border border-outline-variant bg-surface overflow-hidden flex flex-col">
+                <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div>
+                    <h3 className="font-headline text-headline-sm text-on-surface">
+                      Monthly Billed vs. Collected
+                    </h3>
+                    <p className="font-body text-body-sm text-on-surface-variant">
+                      Last 6 months cashflow (INR)
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-gutter-md">
+                    <span className="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-primary/30 border border-primary/40" />
+                      Billed
+                    </span>
+                    <span className="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-success" />
+                      Collected
+                    </span>
+                  </div>
+                </header>
+
+                <div className="p-gutter-lg flex-1 flex flex-col justify-end">
+                  <div className="grid grid-cols-6 gap-gutter-sm items-end h-44 pt-gutter-md border-b border-outline-variant pb-gutter-sm">
+                    {data.billing.monthlyTrend.map((m) => {
+                      const billedH =
+                        m.billed > 0 ? Math.max(6, Math.round((m.billed / maxMoneyBar) * 100)) : 2;
+                      const collectedH =
+                        m.collected > 0
+                          ? Math.max(6, Math.round((m.collected / maxMoneyBar) * 100))
+                          : 2;
+                      return (
+                        <div
+                          key={m.key}
+                          className="flex flex-col items-center gap-1 h-full justify-end"
+                        >
+                          <div className="flex items-end gap-1.5 h-32 w-full justify-center">
+                            <div
+                              className="w-3 sm:w-4 bg-primary/30 border border-primary/40 rounded-t-sm"
+                              style={{ height: `${billedH}%` }}
+                              title={`${m.label} Billed: ${formatInr(m.billed)}`}
+                            />
+                            <div
+                              className="w-3 sm:w-4 bg-success rounded-t-sm"
+                              style={{ height: `${collectedH}%` }}
+                              title={`${m.label} Collected: ${formatInr(m.collected)}`}
+                            />
+                          </div>
+                          <span className="font-mono text-mono-sm text-on-surface-variant">
+                            {m.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
+                <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <h3 className="font-headline text-headline-sm text-on-surface">
+                    Quotation Funnel
+                  </h3>
+                  <Link
+                    href="/admin/quotations"
+                    className="font-label text-label-md text-primary hover:underline"
+                  >
+                    Open Quotes
+                  </Link>
+                </header>
+                <div className="divide-y divide-outline-variant">
+                  {data.billing.quotationFunnel.map((row) => (
+                    <Link
+                      key={row.status}
+                      href={row.href}
+                      className="flex items-center justify-between px-gutter-lg py-gutter-sm hover:bg-surface-container-low transition-colors"
+                    >
+                      <div>
+                        <span className="block font-label text-label-md text-on-surface">
+                          {row.label}
+                        </span>
+                        <span className="font-body text-body-sm text-outline tabular-nums">
+                          {row.count} quote{row.count === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <span
+                        className={cn(
+                          'font-headline text-headline-sm tabular-nums',
+                          row.toneClass
+                        )}
+                      >
+                        {formatInr(row.value)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            {/* Collections by Mode + Overdue Aging + Service Revenue */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-lg">
+              <section className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
+                <header className="px-gutter-lg py-gutter-md border-b border-outline-variant">
+                  <h3 className="font-headline text-headline-sm text-on-surface">
+                    Collections by Payment Mode
+                  </h3>
+                </header>
+                <div className="p-gutter-lg space-y-gutter-md">
+                  {data.billing.collectionsByMode.length === 0 ? (
+                    <p className="font-body text-body-md text-on-surface-variant text-center py-gutter-md">
+                      No payment receipts recorded in selected period.
+                    </p>
+                  ) : (
+                    data.billing.collectionsByMode.map((m) => (
+                      <div key={m.mode} className="space-y-1">
+                        <div className="flex items-center justify-between font-label text-label-md">
+                          <span className="text-on-surface">
+                            {m.label}{' '}
+                            <span className="text-outline font-body">({m.count})</span>
+                          </span>
+                          <span className="text-on-surface tabular-nums">
+                            {formatInr(m.amount)} ({m.sharePct}%)
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-surface-container overflow-hidden">
+                          <div
+                            className="h-full bg-success rounded-full"
+                            style={{ width: `${Math.max(4, m.sharePct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+
+                  <div className="pt-gutter-md border-t border-outline-variant space-y-gutter-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label text-label-md text-on-surface">
+                        Overdue Invoice Aging
+                      </span>
+                      <Link
+                        href="/admin/payments"
+                        className="font-label text-label-sm text-primary hover:underline"
+                      >
+                        Review Due
+                      </Link>
+                    </div>
+                    {data.billing.overdueAging.map((b) => (
+                      <div
+                        key={b.bucket}
+                        className="flex items-center justify-between text-body-sm py-0.5"
+                      >
+                        <span className="text-on-surface-variant">
+                          {b.label} ({b.count})
+                        </span>
+                        <span
+                          className={cn(
+                            'font-label tabular-nums',
+                            b.amount > 0 ? 'text-error' : 'text-outline'
+                          )}
+                        >
+                          {formatInr(b.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              <section className="xl:col-span-2 rounded-lg border border-outline-variant bg-surface overflow-hidden">
+                <header className="px-gutter-lg py-gutter-md border-b border-outline-variant">
+                  <h3 className="font-headline text-headline-sm text-on-surface">
+                    Revenue by NGO Service Category
+                  </h3>
+                </header>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead className="bg-surface-container-low border-b border-outline-variant">
+                      <tr>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
+                          Service
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                          Invoices
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                          Total Billed
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                          Collected
+                        </th>
+                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant text-right">
+                          Pending
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {data.billing.serviceRevenue.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="px-gutter-md py-gutter-lg text-center font-body text-body-md text-on-surface-variant"
+                          >
+                            No non-waived invoices match current filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        data.billing.serviceRevenue.map((row) => (
+                          <tr key={row.name} className="hover:bg-surface-container-low">
+                            <td className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface">
+                              {row.name}
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-body text-body-md">
+                              {row.invoiceCount}
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-label text-label-md text-on-surface">
+                              {formatInr(row.billed)}
+                            </td>
+                            <td className="px-gutter-md py-gutter-sm text-right tabular-nums font-label text-label-md text-success">
+                              {formatInr(row.collected)}
+                            </td>
+                            <td
+                              className={cn(
+                                'px-gutter-md py-gutter-sm text-right tabular-nums font-label text-label-md',
+                                row.pending > 0 ? 'text-warning' : 'text-on-surface-variant'
+                              )}
+                            >
+                              {formatInr(row.pending)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* OPERATIONS & DELIVERY ANALYTICS */}
+        {showOperations && (
+          <div className="space-y-gutter-lg">
+            {viewMode === 'all' && (
+              <div className="border-b border-outline-variant pb-gutter-xs pt-gutter-sm">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Task Delivery &amp; Team Operations
+                </h2>
+              </div>
+            )}
+            {/* 1. Operational KPIs */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
           <div className="rounded-lg border border-outline-variant bg-surface p-gutter-md">
             <span className="font-label text-label-md text-on-surface-variant">
@@ -368,6 +728,8 @@ export function AdminReportsView({ data }: { data: ReportsDataDTO }) {
             </div>
           </section>
         </div>
+          </div>
+        )}
       </main>
     </>
   );

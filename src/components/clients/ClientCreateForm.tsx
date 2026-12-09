@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { Input, Select, Textarea } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
+import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
 import {
   AccountStatus,
   CLIENT_TYPES,
@@ -77,6 +79,84 @@ export function ClientCreateForm({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const draftKey = `ngo_draft:client:create:${defaultClientType}`;
+  const draftReadyRef = useRef(false);
+  const [restoredFromDraft, setRestoredFromDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    const saved = readDraft<{
+      name: string;
+      clientType: ClientType;
+      orgType: OrgType;
+      registrationNumber: string;
+      organizationRegDate: string;
+      leadFollowUpDate: string;
+      contactPerson: string;
+      phone: string;
+      email: string;
+      city: string;
+      notes: string;
+    }>(draftKey);
+    if (saved) {
+      setForm((prev) => ({
+        ...prev,
+        ...saved.data,
+      }));
+      setShowMore(true);
+      setRestoredFromDraft(true);
+      setDraftSavedAt(saved.savedAt);
+    }
+    draftReadyRef.current = true;
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (!draftReadyRef.current) return;
+    const hasInput =
+      form.name.trim() !== '' ||
+      form.contactPerson.trim() !== '' ||
+      form.phone.trim() !== '' ||
+      form.email.trim() !== '' ||
+      form.city.trim() !== '' ||
+      form.registrationNumber.trim() !== '' ||
+      form.notes.trim() !== '';
+
+    if (!hasInput) return;
+
+    const timer = setTimeout(() => {
+      // Security: exclude portal credentials/passwords from browser localStorage drafts
+      const savedAt = writeDraft(draftKey, {
+        name: form.name,
+        clientType: form.clientType,
+        orgType: form.orgType,
+        registrationNumber: form.registrationNumber,
+        organizationRegDate: form.organizationRegDate,
+        leadFollowUpDate: form.leadFollowUpDate,
+        contactPerson: form.contactPerson,
+        phone: form.phone,
+        email: form.email,
+        city: form.city,
+        notes: form.notes,
+      });
+      if (savedAt) setDraftSavedAt(savedAt);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [
+    draftKey,
+    form.name,
+    form.clientType,
+    form.orgType,
+    form.registrationNumber,
+    form.organizationRegDate,
+    form.leadFollowUpDate,
+    form.contactPerson,
+    form.phone,
+    form.email,
+    form.city,
+    form.notes,
+  ]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
@@ -122,6 +202,9 @@ export function ClientCreateForm({
       }
 
       const created: CreatedClientDTO = data.client;
+      clearDraft(draftKey);
+      setRestoredFromDraft(false);
+      setDraftSavedAt(null);
       setForm(buildEmptyForm(defaultClientType));
       showToast(`Added ${created.name} (${CLIENT_TYPE_LABELS[created.clientType]})`);
       onCreated(created);
@@ -135,6 +218,17 @@ export function ClientCreateForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-gutter-md">
+      <DraftBanner
+        restoredFromDraft={restoredFromDraft}
+        savedAt={draftSavedAt}
+        securityNote="Portal passwords are excluded for security"
+        onDiscard={() => {
+          clearDraft(draftKey);
+          setForm(buildEmptyForm(defaultClientType));
+          setRestoredFromDraft(false);
+          setDraftSavedAt(null);
+        }}
+      />
       {errorMsg && (
         <div
           role="alert"

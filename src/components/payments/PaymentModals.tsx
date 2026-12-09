@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -35,7 +35,9 @@ import {
 } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
+import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 
 export interface PaymentClientOption {
@@ -189,8 +191,12 @@ export function CreatePaymentModal({
   const [submitting, setSubmitting] = useState(false);
   const firstClientId = clients[0]?.id ?? '';
 
-  useEffect(() => {
-    if (!open) return;
+  const draftKey = `ngo_draft:payment:create:${lockedTaskId || lockedClientId || 'global'}`;
+  const draftReadyRef = useRef(false);
+  const [restoredFromDraft, setRestoredFromDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
+  const resetDefaults = useCallback(() => {
     setClientId(lockedClientId || firstClientId);
     setTaskId(lockedTaskId || '');
     setTitle(defaultTitle);
@@ -203,14 +209,109 @@ export function CreatePaymentModal({
     setInitialReference('');
     setInitialPaidAt(getTodayIstInput());
     setInitialNote('');
+  }, [lockedClientId, lockedTaskId, defaultTitle, defaultBilledAmount, defaultDueDate, firstClientId]);
+
+  useEffect(() => {
+    if (!open) {
+      draftReadyRef.current = false;
+      return;
+    }
+
+    const saved = readDraft<{
+      clientId: string;
+      taskId: string;
+      title: string;
+      billedAmount: string;
+      dueDate: string;
+      notes: string;
+      recordInitial: boolean;
+      initialAmount: string;
+      initialMode: PaymentMode;
+      initialReference: string;
+      initialPaidAt: string;
+      initialNote: string;
+    }>(draftKey);
+
+    if (saved) {
+      setClientId(lockedClientId || saved.data.clientId || firstClientId);
+      setTaskId(lockedTaskId || saved.data.taskId || '');
+      setTitle(saved.data.title ?? defaultTitle);
+      setBilledAmount(saved.data.billedAmount ?? defaultBilledAmount);
+      setDueDate(saved.data.dueDate ?? defaultDueDate);
+      setNotes(saved.data.notes ?? '');
+      setRecordInitial(Boolean(saved.data.recordInitial));
+      setInitialAmount(saved.data.initialAmount ?? defaultBilledAmount);
+      setInitialMode(saved.data.initialMode || 'UPI');
+      setInitialReference(saved.data.initialReference ?? '');
+      setInitialPaidAt(saved.data.initialPaidAt || getTodayIstInput());
+      setInitialNote(saved.data.initialNote ?? '');
+      setRestoredFromDraft(true);
+      setDraftSavedAt(saved.savedAt);
+    } else {
+      resetDefaults();
+      setRestoredFromDraft(false);
+      setDraftSavedAt(null);
+    }
+    draftReadyRef.current = true;
   }, [
     open,
+    draftKey,
     lockedClientId,
     lockedTaskId,
     defaultTitle,
     defaultBilledAmount,
     defaultDueDate,
     firstClientId,
+    resetDefaults,
+  ]);
+
+  useEffect(() => {
+    if (!open || !draftReadyRef.current) return;
+    const hasChanges =
+      (title.trim() !== '' && title !== defaultTitle) ||
+      (billedAmount !== '' && billedAmount !== defaultBilledAmount) ||
+      notes.trim() !== '' ||
+      recordInitial ||
+      initialReference.trim() !== '';
+
+    if (!hasChanges) return;
+
+    const timer = setTimeout(() => {
+      const savedAt = writeDraft(draftKey, {
+        clientId,
+        taskId,
+        title,
+        billedAmount,
+        dueDate,
+        notes,
+        recordInitial,
+        initialAmount,
+        initialMode,
+        initialReference,
+        initialPaidAt,
+        initialNote,
+      });
+      if (savedAt) setDraftSavedAt(savedAt);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [
+    open,
+    draftKey,
+    clientId,
+    taskId,
+    title,
+    defaultTitle,
+    billedAmount,
+    defaultBilledAmount,
+    dueDate,
+    notes,
+    recordInitial,
+    initialAmount,
+    initialMode,
+    initialReference,
+    initialPaidAt,
+    initialNote,
   ]);
 
   const availableTasks = useMemo(() => {
@@ -295,6 +396,7 @@ export function CreatePaymentModal({
         }),
       });
       const data = await readPaymentResponse(res, 'Failed to record fee.');
+      clearDraft(draftKey);
       showToast(`Created ${data.payment.code} for ${data.payment.title}.`);
       onCreated(data.payment);
       onOpenChange(false);
@@ -314,6 +416,16 @@ export function CreatePaymentModal({
       maxWidthClass="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="space-y-gutter-md max-h-[75vh] overflow-y-auto pr-1">
+        <DraftBanner
+          restoredFromDraft={restoredFromDraft}
+          savedAt={draftSavedAt}
+          onDiscard={() => {
+            clearDraft(draftKey);
+            resetDefaults();
+            setRestoredFromDraft(false);
+            setDraftSavedAt(null);
+          }}
+        />
         {lockedClientId ? (
           <div className="p-gutter-sm rounded bg-surface-container-low border border-outline-variant flex items-center justify-between text-body-sm">
             <span className="text-on-surface-variant">Client</span>

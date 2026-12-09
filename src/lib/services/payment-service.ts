@@ -15,6 +15,8 @@ import {
 import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
 import { getBillingProfile } from '@/lib/billing/billing-profile';
+import { escapeRegex } from '@/lib/utils';
+import type { PaginationMeta } from '@/components/ui/PaginationControls';
 import {
   computePaymentKpis,
   computePaymentStatus,
@@ -520,21 +522,247 @@ export async function deletePaymentRecord(_actor: AuthUserDTO, paymentId: string
   }
 }
 
+const IST_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export async function listAllPayments(params: PaymentFilterParams = {}): Promise<{
   payments: PaymentRecordDTO[];
   kpis: PaymentSummaryKPI;
+  pagination: PaginationMeta;
 }> {
   await connectDB();
-  const docs = await PaymentRecord.find({})
-    .populate('clientId', CLIENT_POPULATE_FIELDS)
-    .populate('taskId', 'code title')
-    .sort({ createdAt: -1 })
-    .lean();
 
-  const allDtos = docs.map(mapPaymentDocToDTO);
-  const kpis = computePaymentKpis(allDtos);
-  const payments = filterAndSortPayments(allDtos, params);
-  return { payments, kpis };
+  const todayIstKey = IST_KEY_FMT.format(new Date());
+  const scope = (params.scope || 'all').toLowerCase();
+  const clientId = params.clientId || 'all';
+  const linked = params.linked || 'all';
+  const queryText = (params.q || '').trim();
+  const sort = params.sort || 'created_desc';
+
+  const hasPagination = typeof params.limit === 'number' && params.limit > 0;
+  const page = hasPagination && params.page && params.page >= 1 ? Math.floor(params.page) : 1;
+  const limit = hasPagination ? Math.min(100, Math.floor(params.limit!)) : 0;
+
+  // Compute global KPIs directly in MongoDB
+  const [kpiAgg] = await PaymentRecord.aggregate([
+    {
+      $project: {
+        status: 1,
+        billedAmount: { $ifNull: ['$billedAmount', 0] },
+        paidAmount: { $ifNull: ['$paidAmount', 0] },
+        dueIstKey: {
+          $cond: [
+            { $ne: ['$dueDate', null] },
+            { $dateToString: { date: '$dueDate', format: '%Y-%m-%d', timezone: 'Asia/Kolkata' } },
+            null,
+          ],
+        },
+      },
+    },
+    {
+      $addFields: {
+        balance: {
+          $cond: [
+            { $eq: ['$status', 'WAIVED'] },
+            0,
+            { $max: [0, { $subtract: ['$billedAmount', '$paidAmount'] }] },
+          ],
+        },
+        isOverdue: {
+          $and: [
+            { $in: ['$status', ['UNPAID', 'PARTIAL']] },
+            { $ne: ['$dueIstKey', null] },
+            { $lt: ['$dueIstKey', todayIstKey] },
+          ],
+        },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalBilled: {
+          $sum: {
+            $cond: [
+              { $ne: ['$status', 'WAIVED'] },
+              '$billedAmount',
+              { $cond: [{ $gt: ['$paidAmount', 0] }, '$paidAmount', 0] },
+            ],
+          },
+        },
+        totalCollected: { $sum: '$paidAmount' },
+        totalPending: { $sum: '$balance' },
+        overdueAmount: { $sum: { $cond: ['$isOverdue', '$balance', 0] } },
+        overdueCount: { $sum: { $cond: ['$isOverdue', 1, 0] } },
+        unpaidCount: { $sum: { $cond: [{ $eq: ['$status', 'UNPAID'] }, 1, 0] } },
+        partialCount: { $sum: { $cond: [{ $eq: ['$status', 'PARTIAL'] }, 1, 0] } },
+        paidCount: { $sum: { $cond: [{ $eq: ['$status', 'PAID'] }, 1, 0] } },
+        waivedCount: { $sum: { $cond: [{ $eq: ['$status', 'WAIVED'] }, 1, 0] } },
+        totalCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const kpis: PaymentSummaryKPI = {
+    totalBilled: kpiAgg?.totalBilled ?? 0,
+    totalCollected: kpiAgg?.totalCollected ?? 0,
+    totalPending: kpiAgg?.totalPending ?? 0,
+    overdueAmount: kpiAgg?.overdueAmount ?? 0,
+    overdueCount: kpiAgg?.overdueCount ?? 0,
+    unpaidCount: kpiAgg?.unpaidCount ?? 0,
+    partialCount: kpiAgg?.partialCount ?? 0,
+    paidCount: kpiAgg?.paidCount ?? 0,
+    waivedCount: kpiAgg?.waivedCount ?? 0,
+    totalCount: kpiAgg?.totalCount ?? 0,
+  };
+
+  if (clientId !== 'all' && !Types.ObjectId.isValid(clientId)) {
+    return {
+      payments: [],
+      kpis,
+      pagination: { page: 1, limit: limit || 25, totalItems: 0, totalPages: 1 },
+    };
+  }
+
+  const andConditions: Record<string, unknown>[] = [];
+
+  if (scope === 'unpaid') andConditions.push({ status: 'UNPAID' });
+  else if (scope === 'partial') andConditions.push({ status: 'PARTIAL' });
+  else if (scope === 'paid') andConditions.push({ status: 'PAID' });
+  else if (scope === 'waived') andConditions.push({ status: 'WAIVED' });
+  else if (scope === 'overdue') {
+    andConditions.push({
+      status: { $in: ['UNPAID', 'PARTIAL'] },
+      dueDate: { $ne: null },
+      $expr: {
+        $lt: [
+          { $dateToString: { date: '$dueDate', format: '%Y-%m-%d', timezone: 'Asia/Kolkata' } },
+          todayIstKey,
+        ],
+      },
+    });
+  }
+
+  if (clientId !== 'all') {
+    andConditions.push({ clientId: new Types.ObjectId(clientId) });
+  }
+  if (linked === 'task') {
+    andConditions.push({ taskId: { $ne: null } });
+  } else if (linked === 'general') {
+    andConditions.push({ taskId: null });
+  }
+
+  if (queryText) {
+    const rx = new RegExp(escapeRegex(queryText), 'i');
+    const [matchedClients, matchedTasks] = await Promise.all([
+      Client.find({ name: rx }).select('_id').lean(),
+      Task.find({ $or: [{ code: rx }, { title: rx }] }).select('_id').lean(),
+    ]);
+    const orClauses: Record<string, unknown>[] = [
+      { code: rx },
+      { title: rx },
+      { notes: rx },
+      { 'installments.reference': rx },
+      { 'installments.receiptNo': rx },
+    ];
+    if (matchedClients.length > 0) {
+      orClauses.push({ clientId: { $in: matchedClients.map((c) => c._id) } });
+    }
+    if (matchedTasks.length > 0) {
+      orClauses.push({ taskId: { $in: matchedTasks.map((t) => t._id) } });
+    }
+    andConditions.push({ $or: orClauses });
+  }
+
+  const matchStage = andConditions.length > 0 ? { $and: andConditions } : {};
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pipeline: any[] = [{ $match: matchStage }];
+
+  if (sort === 'due_asc') {
+    pipeline.push({
+      $addFields: {
+        hasDueDate: { $cond: [{ $ne: ['$dueDate', null] }, 0, 1] },
+      },
+    });
+    pipeline.push({ $sort: { hasDueDate: 1, dueDate: 1, createdAt: -1 } });
+  } else if (sort === 'balance_desc') {
+    pipeline.push({
+      $addFields: {
+        effectiveBalance: {
+          $cond: [
+            { $eq: ['$status', 'WAIVED'] },
+            0,
+            { $max: [0, { $subtract: ['$billedAmount', '$paidAmount'] }] },
+          ],
+        },
+      },
+    });
+    pipeline.push({ $sort: { effectiveBalance: -1, billedAmount: -1, createdAt: -1 } });
+  } else if (sort === 'billed_desc') {
+    pipeline.push({
+      $addFields: {
+        effectiveBalance: {
+          $cond: [
+            { $eq: ['$status', 'WAIVED'] },
+            0,
+            { $max: [0, { $subtract: ['$billedAmount', '$paidAmount'] }] },
+          ],
+        },
+      },
+    });
+    pipeline.push({ $sort: { billedAmount: -1, effectiveBalance: -1, createdAt: -1 } });
+  } else {
+    pipeline.push({ $sort: { createdAt: -1 } });
+  }
+
+  const pagePipeline = hasPagination
+    ? [{ $skip: (page - 1) * limit }, { $limit: limit }, { $project: { _id: 1 } }]
+    : [{ $project: { _id: 1 } }];
+
+  const [facetResult] = await PaymentRecord.aggregate([
+    ...pipeline,
+    {
+      $facet: {
+        total: [{ $count: 'count' }],
+        ids: pagePipeline,
+      },
+    },
+  ]);
+
+  const totalItems: number = facetResult?.total?.[0]?.count ?? 0;
+  const orderedIds: Types.ObjectId[] = (facetResult?.ids || []).map(
+    (d: { _id: Types.ObjectId }) => d._id
+  );
+
+  let payments: PaymentRecordDTO[] = [];
+  if (orderedIds.length > 0) {
+    const docs = await PaymentRecord.find({ _id: { $in: orderedIds } })
+      .populate('clientId', CLIENT_POPULATE_FIELDS)
+      .populate('taskId', 'code title')
+      .lean();
+    const docMap = new Map(docs.map((d) => [String(d._id), mapPaymentDocToDTO(d)]));
+    payments = orderedIds
+      .map((id) => docMap.get(String(id)))
+      .filter((d): d is PaymentRecordDTO => Boolean(d));
+  }
+
+  const effectiveLimit = hasPagination ? limit : Math.max(1, totalItems || 25);
+  const totalPages = hasPagination ? Math.max(1, Math.ceil(totalItems / limit)) : 1;
+
+  return {
+    payments,
+    kpis,
+    pagination: {
+      page: hasPagination ? Math.min(page, totalPages) : 1,
+      limit: effectiveLimit,
+      totalItems,
+      totalPages,
+    },
+  };
 }
 
 export async function getTaskPayments(taskId: string): Promise<{
@@ -587,10 +815,12 @@ export async function getClientPayments(clientId: string): Promise<{
   };
 }
 
-export async function getAdminPaymentsWorkspaceData() {
+export async function getAdminPaymentsWorkspaceData(
+  params: PaymentFilterParams = { page: 1, limit: 25 }
+) {
   await connectDB();
-  const [{ payments, kpis }, clientDocs, taskDocs, billingProfile] = await Promise.all([
-    listAllPayments(),
+  const [{ payments, kpis, pagination }, clientDocs, taskDocs, billingProfile] = await Promise.all([
+    listAllPayments({ page: params.page ?? 1, limit: params.limit ?? 25, ...params }),
     Client.find({ status: 'ACTIVE' }).select('name clientType').sort({ name: 1 }).lean(),
     Task.find({ status: { $ne: 'ARCHIVED' } })
       .populate('serviceCategoryId', 'name price')
@@ -622,5 +852,5 @@ export async function getAdminPaymentsWorkspaceData() {
     };
   });
 
-  return { payments, kpis, clients, tasks, billingProfile };
+  return { payments, kpis, pagination, clients, tasks, billingProfile };
 }

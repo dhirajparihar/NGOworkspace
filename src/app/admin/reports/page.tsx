@@ -5,6 +5,7 @@ import { connectDB } from '@/lib/db';
 import { ServiceCategory, Task, TaskActivity, User } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { AdminReportsView } from '@/components/reports/AdminReportsView';
+import { getBillingAnalytics } from '@/lib/services/reports-billing-service';
 
 function getIstParts(date: Date): { year: number; month: number; istDateKey: string } {
   const istDateKey = new Intl.DateTimeFormat('en-CA', {
@@ -60,7 +61,7 @@ export default async function AdminReportsPage({
     return { idx, label: `W${idx + 1}`, start, end };
   });
 
-  const [counts, services, users, taskAggArr, handoverAgg] = await Promise.all([
+  const [counts, services, users, taskAggArr, handoverAgg, billingAnalytics] = await Promise.all([
     getShellCounts(user),
     ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1 }).select('_id name').lean(),
     User.find({ status: 'ACTIVE' }).select('_id name role').sort({ name: 1 }).lean(),
@@ -245,6 +246,7 @@ export default async function AdminReportsPage({
       },
       { $group: { _id: '$actorId', count: { $sum: 1 } } },
     ]),
+    getBillingAnalytics({ since, now, serviceId: serviceFilter }),
   ]);
 
   const facet = taskAggArr[0] || {};
@@ -391,6 +393,7 @@ export default async function AdminReportsPage({
           ],
           serviceWorkload,
           employeeContributions,
+          billing: billingAnalytics,
         }}
       />
     </AppShell>

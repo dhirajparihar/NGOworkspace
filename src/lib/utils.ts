@@ -211,3 +211,25 @@ export function formatRelativeTime(date: Date | string | null | undefined): stri
   if (days < 7) return `${days}d ago`;
   return formatDate(d);
 }
+
+export function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function parsePaginationInput(
+  pageRaw: string | number | null | undefined,
+  limitRaw: string | number | null | undefined,
+  defaultLimit = 25,
+  maxLimit = 100
+): { page: number; limit: number } {
+  const parsedPage = Number(pageRaw);
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+
+  const parsedLimit = Number(limitRaw);
+  const limit =
+    Number.isFinite(parsedLimit) && parsedLimit >= 1
+      ? Math.min(maxLimit, Math.floor(parsedLimit))
+      : defaultLimit;
+
+  return { page, limit };
+}

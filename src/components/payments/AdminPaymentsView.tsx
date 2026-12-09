@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -13,11 +13,10 @@ import {
   Wallet,
 } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { PaginationControls, PaginationMeta } from '@/components/ui/PaginationControls';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
 import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf';
 import {
-  computePaymentKpis,
-  filterAndSortPayments,
   PaymentRecordDTO,
   PaymentScopeFilter,
   PaymentSortOption,
@@ -46,6 +45,7 @@ import {
 export function AdminPaymentsView({
   initialPayments,
   initialKpis,
+  initialPagination,
   clients,
   tasks,
   billingProfile = DEFAULT_BILLING_PROFILE,
@@ -53,6 +53,7 @@ export function AdminPaymentsView({
 }: {
   initialPayments: PaymentRecordDTO[];
   initialKpis: PaymentSummaryKPI;
+  initialPagination?: PaginationMeta;
   clients: PaymentClientOption[];
   tasks: PaymentTaskOption[];
   billingProfile?: BillingProfileDTO;
@@ -60,14 +61,33 @@ export function AdminPaymentsView({
 }) {
   const { showToast } = useToast();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
+  const [kpis, setKpis] = useState<PaymentSummaryKPI>(initialKpis);
+  const [pagination, setPagination] = useState<PaginationMeta>(
+    initialPagination ?? {
+      page: 1,
+      limit: 25,
+      totalItems: initialKpis.totalCount,
+      totalPages: Math.max(1, Math.ceil(initialKpis.totalCount / 25)),
+    }
+  );
   useEffect(() => {
     setPayments(initialPayments);
   }, [initialPayments]);
+  useEffect(() => {
+    setKpis(initialKpis);
+  }, [initialKpis]);
+  useEffect(() => {
+    if (initialPagination) setPagination(initialPagination);
+  }, [initialPagination]);
+
   const [scope, setScope] = useState<PaymentScopeFilter>('all');
   const [clientFilter, setClientFilter] = useState('all');
   const [linkedFilter, setLinkedFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortBy, setSortBy] = useState<PaymentSortOption>('created_desc');
+  const [page, setPage] = useState(1);
+  const [loadingList, setLoadingList] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [installmentTarget, setInstallmentTarget] = useState<PaymentRecordDTO | null>(null);
@@ -75,22 +95,56 @@ export function AdminPaymentsView({
   const [drawerPaymentId, setDrawerPaymentId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const kpis = useMemo(() => {
-    if (payments === initialPayments) return initialKpis;
-    return computePaymentKpis(payments);
-  }, [payments, initialPayments, initialKpis]);
+  const didMountRef = useRef(false);
 
-  const filteredPayments = useMemo(
-    () =>
-      filterAndSortPayments(payments, {
-        scope,
-        clientId: clientFilter,
-        linked: linkedFilter,
-        q: searchQuery,
-        sort: sortBy,
-      }),
-    [payments, scope, clientFilter, linkedFilter, searchQuery, sortBy]
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery((prev) => {
+        if (prev !== searchQuery) setPage(1);
+        return searchQuery;
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const fetchPaymentsPage = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoadingList(true);
+      try {
+        const sp = new URLSearchParams({
+          scope,
+          client: clientFilter,
+          linked: linkedFilter,
+          q: debouncedQuery,
+          sort: sortBy,
+          page: String(page),
+          limit: '25',
+        });
+        const res = await fetch(`/api/payments?${sp.toString()}`, { signal });
+        if (!res.ok) throw new Error('Failed to load invoices.');
+        const data = await res.json();
+        setPayments(data.payments || []);
+        if (data.kpis) setKpis(data.kpis);
+        if (data.pagination) setPagination(data.pagination);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        showToast(err instanceof Error ? err.message : 'Unable to refresh invoices.', 'error');
+      } finally {
+        setLoadingList(false);
+      }
+    },
+    [scope, clientFilter, linkedFilter, debouncedQuery, sortBy, page, showToast]
   );
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    const controller = new AbortController();
+    fetchPaymentsPage(controller.signal);
+    return () => controller.abort();
+  }, [fetchPaymentsPage]);
 
   const drawerPayment = useMemo(
     () => payments.find((p) => p.id === drawerPaymentId) || null,
@@ -105,6 +159,7 @@ export function AdminPaymentsView({
       }
       return [updated, ...prev];
     });
+    fetchPaymentsPage();
   };
 
   const handleDeleted = (paymentId: string) => {
@@ -112,6 +167,7 @@ export function AdminPaymentsView({
     if (drawerPaymentId === paymentId) {
       setDrawerPaymentId(null);
     }
+    fetchPaymentsPage();
   };
 
   const handleExportCsv = async () => {
@@ -132,7 +188,7 @@ export function AdminPaymentsView({
         new Date()
       );
       triggerCsvDownload(csvText, `ngo-payments-${dateStr}.csv`);
-      showToast(`Exported ${filteredPayments.length} payment record(s).`);
+      showToast(`Exported ${pagination.totalItems} payment record(s).`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Export failed.', 'error');
     } finally {
@@ -156,7 +212,7 @@ export function AdminPaymentsView({
         <div className="flex items-baseline gap-gutter-sm">
           <h1 className="font-headline text-headline-lg text-on-surface">Invoices &amp; Payments</h1>
           <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-            {filteredPayments.length} of {kpis.totalCount} records
+            {pagination.totalItems} matching · {kpis.totalCount} total{loadingList ? ' · Loading...' : ''}
           </span>
         </div>
         <div className="flex items-center gap-gutter-sm">
@@ -234,7 +290,10 @@ export function AdminPaymentsView({
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setScope(tab.key)}
+                onClick={() => {
+                  setScope(tab.key);
+                  setPage(1);
+                }}
                 className={cn(
                   'inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full font-label text-label-md whitespace-nowrap transition-colors',
                   active
@@ -269,7 +328,10 @@ export function AdminPaymentsView({
 
           <select
             value={clientFilter}
-            onChange={(e) => setClientFilter(e.target.value)}
+            onChange={(e) => {
+              setClientFilter(e.target.value);
+              setPage(1);
+            }}
             aria-label="Filter by client"
             className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
           >
@@ -283,7 +345,10 @@ export function AdminPaymentsView({
 
           <select
             value={linkedFilter}
-            onChange={(e) => setLinkedFilter(e.target.value)}
+            onChange={(e) => {
+              setLinkedFilter(e.target.value);
+              setPage(1);
+            }}
             aria-label="Filter by charge origin"
             className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
           >
@@ -294,7 +359,10 @@ export function AdminPaymentsView({
 
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as PaymentSortOption)}
+            onChange={(e) => {
+              setSortBy(e.target.value as PaymentSortOption);
+              setPage(1);
+            }}
             aria-label="Sort payments"
             className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
           >
@@ -307,7 +375,7 @@ export function AdminPaymentsView({
 
         {/* Table */}
         <div className="flex-1 overflow-auto">
-          {filteredPayments.length === 0 ? (
+          {payments.length === 0 ? (
             <div className="p-gutter-2xl text-center space-y-gutter-sm">
               <p className="font-headline text-headline-sm text-on-surface">
                 No payment records match your filters
@@ -315,7 +383,7 @@ export function AdminPaymentsView({
               <p className="font-body text-body-md text-on-surface-variant">
                 Create a charge record or clear filters to see agency payment ledger entries.
               </p>
-              {payments.length === 0 && (
+              {kpis.totalCount === 0 && (
                 <div className="pt-gutter-sm">
                   <Button size="sm" onClick={() => setCreateOpen(true)}>
                     <Plus className="w-4 h-4" />
@@ -340,7 +408,7 @@ export function AdminPaymentsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
-                {filteredPayments.map((p) => (
+                {payments.map((p) => (
                   <tr
                     key={p.id}
                     tabIndex={0}
@@ -459,6 +527,12 @@ export function AdminPaymentsView({
             </table>
           )}
         </div>
+        <PaginationControls
+          pagination={pagination}
+          loading={loadingList}
+          itemLabel="invoices"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Modals & Drawer */}

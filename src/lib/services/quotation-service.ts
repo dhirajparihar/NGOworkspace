@@ -19,9 +19,7 @@ import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
 import { computePaymentStatus } from '@/lib/payments/payment-helpers';
 import {
-  computeQuotationKpis,
   computeQuotationTotals,
-  filterAndSortQuotations,
   isQuotationExpired,
   QuotationDTO,
   QuotationFilterParams,
@@ -29,7 +27,8 @@ import {
   QuotationSummaryKPI,
 } from '@/lib/billing/quotation-helpers';
 import { getBillingProfile, BillingProfileDTO } from '@/lib/billing/billing-profile';
-import { calculateDueDateFromDuration } from '@/lib/utils';
+import { calculateDueDateFromDuration, escapeRegex } from '@/lib/utils';
+import type { PaginationMeta } from '@/components/ui/PaginationControls';
 import { createTaskRecord } from './task-service';
 
 export type { QuotationDTO, QuotationFilterParams, QuotationLineItemDTO, QuotationSummaryKPI };
@@ -187,25 +186,257 @@ export async function getQuotationById(quotationId: string): Promise<QuotationDT
   return mapQuotationDocToDTO(doc);
 }
 
+const IST_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export async function listAllQuotations(params: QuotationFilterParams = {}): Promise<{
   quotations: QuotationDTO[];
   kpis: QuotationSummaryKPI;
+  pagination: PaginationMeta;
 }> {
   await connectDB();
-  const docs = await Quotation.find({})
-    .populate(
-      'clientId',
-      'name clientType orgType registrationNumber contactPerson phone email city'
-    )
-    .populate('convertedPaymentId', 'code')
-    .populate('lineItems.serviceCategoryId', 'name')
-    .sort({ createdAt: -1 })
-    .lean();
 
-  const allDtos = docs.map(mapQuotationDocToDTO);
-  const kpis = computeQuotationKpis(allDtos);
-  const quotations = filterAndSortQuotations(allDtos, params);
-  return { quotations, kpis };
+  const todayIstKey = IST_KEY_FMT.format(new Date());
+  const scope = (params.scope || 'all').toLowerCase();
+  const clientId = params.clientId || 'all';
+  const queryText = (params.q || '').trim();
+  const sort = params.sort || 'created_desc';
+
+  const hasPagination = typeof params.limit === 'number' && params.limit > 0;
+  const page = hasPagination && params.page && params.page >= 1 ? Math.floor(params.page) : 1;
+  const limit = hasPagination ? Math.min(100, Math.floor(params.limit!)) : 0;
+
+  // Global KPIs directly via MongoDB aggregation
+  const [kpiAgg] = await Quotation.aggregate([
+    {
+      $project: {
+        status: 1,
+        totalAmount: { $ifNull: ['$totalAmount', 0] },
+        validIstKey: {
+          $cond: [
+            { $ne: ['$validUntil', null] },
+            { $dateToString: { date: '$validUntil', format: '%Y-%m-%d', timezone: 'Asia/Kolkata' } },
+            null,
+          ],
+        },
+      },
+    },
+    {
+      $addFields: {
+        isExpired: {
+          $or: [
+            { $eq: ['$status', 'EXPIRED'] },
+            {
+              $and: [
+                { $in: ['$status', ['DRAFT', 'SENT']] },
+                { $ne: ['$validIstKey', null] },
+                { $lt: ['$validIstKey', todayIstKey] },
+              ],
+            },
+          ],
+        },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalCount: { $sum: 1 },
+        draftCount: { $sum: { $cond: [{ $eq: ['$status', 'DRAFT'] }, 1, 0] } },
+        sentCount: {
+          $sum: {
+            $cond: [{ $and: [{ $eq: ['$status', 'SENT'] }, { $not: '$isExpired' }] }, 1, 0],
+          },
+        },
+        acceptedCount: { $sum: { $cond: [{ $eq: ['$status', 'ACCEPTED'] }, 1, 0] } },
+        convertedCount: { $sum: { $cond: [{ $eq: ['$status', 'CONVERTED'] }, 1, 0] } },
+        declinedOrExpiredCount: {
+          $sum: {
+            $cond: [
+              {
+                $or: [
+                  { $eq: ['$status', 'DECLINED'] },
+                  { $eq: ['$status', 'EXPIRED'] },
+                  { $and: [{ $eq: ['$status', 'SENT'] }, '$isExpired'] },
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+        pipelineValue: {
+          $sum: {
+            $cond: [
+              {
+                $or: [
+                  { $eq: ['$status', 'DRAFT'] },
+                  { $and: [{ $eq: ['$status', 'SENT'] }, { $not: '$isExpired' }] },
+                ],
+              },
+              '$totalAmount',
+              0,
+            ],
+          },
+        },
+        acceptedValue: {
+          $sum: { $cond: [{ $eq: ['$status', 'ACCEPTED'] }, '$totalAmount', 0] },
+        },
+        convertedValue: {
+          $sum: { $cond: [{ $eq: ['$status', 'CONVERTED'] }, '$totalAmount', 0] },
+        },
+      },
+    },
+  ]);
+
+  const kpis: QuotationSummaryKPI = {
+    totalCount: kpiAgg?.totalCount ?? 0,
+    draftCount: kpiAgg?.draftCount ?? 0,
+    sentCount: kpiAgg?.sentCount ?? 0,
+    acceptedCount: kpiAgg?.acceptedCount ?? 0,
+    convertedCount: kpiAgg?.convertedCount ?? 0,
+    declinedOrExpiredCount: kpiAgg?.declinedOrExpiredCount ?? 0,
+    pipelineValue: kpiAgg?.pipelineValue ?? 0,
+    acceptedValue: kpiAgg?.acceptedValue ?? 0,
+    convertedValue: kpiAgg?.convertedValue ?? 0,
+  };
+
+  if (clientId !== 'all' && !Types.ObjectId.isValid(clientId)) {
+    return {
+      quotations: [],
+      kpis,
+      pagination: { page: 1, limit: limit || 25, totalItems: 0, totalPages: 1 },
+    };
+  }
+
+  const andConditions: Record<string, unknown>[] = [];
+  const validExpiredExpr = {
+    $and: [
+      { $ne: ['$validUntil', null] },
+      {
+        $lt: [
+          { $dateToString: { date: '$validUntil', format: '%Y-%m-%d', timezone: 'Asia/Kolkata' } },
+          todayIstKey,
+        ],
+      },
+    ],
+  };
+
+  if (scope === 'draft') andConditions.push({ status: 'DRAFT' });
+  else if (scope === 'sent') {
+    andConditions.push({
+      status: 'SENT',
+      $expr: { $not: validExpiredExpr },
+    });
+  } else if (scope === 'accepted') andConditions.push({ status: 'ACCEPTED' });
+  else if (scope === 'converted') andConditions.push({ status: 'CONVERTED' });
+  else if (scope === 'declined') andConditions.push({ status: 'DECLINED' });
+  else if (scope === 'expired') {
+    andConditions.push({
+      $or: [
+        { status: 'EXPIRED' },
+        { status: { $in: ['DRAFT', 'SENT'] }, $expr: validExpiredExpr },
+      ],
+    });
+  }
+
+  if (clientId !== 'all') {
+    andConditions.push({ clientId: new Types.ObjectId(clientId) });
+  }
+
+  if (queryText) {
+    const rx = new RegExp(escapeRegex(queryText), 'i');
+    const [matchedClients, matchedInvoices] = await Promise.all([
+      Client.find({
+        $or: [{ name: rx }, { contactPerson: rx }, { city: rx }],
+      })
+        .select('_id')
+        .lean(),
+      PaymentRecord.find({ code: rx }).select('_id').lean(),
+    ]);
+
+    const orClauses: Record<string, unknown>[] = [
+      { code: rx },
+      { title: rx },
+      { 'lineItems.title': rx },
+    ];
+    if (matchedClients.length > 0) {
+      orClauses.push({ clientId: { $in: matchedClients.map((c) => c._id) } });
+    }
+    if (matchedInvoices.length > 0) {
+      orClauses.push({ convertedPaymentId: { $in: matchedInvoices.map((inv) => inv._id) } });
+    }
+    andConditions.push({ $or: orClauses });
+  }
+
+  const matchStage = andConditions.length > 0 ? { $and: andConditions } : {};
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pipeline: any[] = [{ $match: matchStage }];
+  if (sort === 'total_desc') {
+    pipeline.push({ $sort: { totalAmount: -1, createdAt: -1 } });
+  } else if (sort === 'valid_asc') {
+    pipeline.push({
+      $addFields: {
+        hasValidUntil: { $cond: [{ $ne: ['$validUntil', null] }, 0, 1] },
+      },
+    });
+    pipeline.push({ $sort: { hasValidUntil: 1, validUntil: 1, createdAt: -1 } });
+  } else {
+    pipeline.push({ $sort: { createdAt: -1 } });
+  }
+
+  const pagePipeline = hasPagination
+    ? [{ $skip: (page - 1) * limit }, { $limit: limit }, { $project: { _id: 1 } }]
+    : [{ $project: { _id: 1 } }];
+
+  const [facetResult] = await Quotation.aggregate([
+    ...pipeline,
+    {
+      $facet: {
+        total: [{ $count: 'count' }],
+        ids: pagePipeline,
+      },
+    },
+  ]);
+
+  const totalItems: number = facetResult?.total?.[0]?.count ?? 0;
+  const orderedIds: Types.ObjectId[] = (facetResult?.ids || []).map(
+    (d: { _id: Types.ObjectId }) => d._id
+  );
+
+  let quotations: QuotationDTO[] = [];
+  if (orderedIds.length > 0) {
+    const docs = await Quotation.find({ _id: { $in: orderedIds } })
+      .populate(
+        'clientId',
+        'name clientType orgType registrationNumber contactPerson phone email city'
+      )
+      .populate('convertedPaymentId', 'code')
+      .populate('lineItems.serviceCategoryId', 'name')
+      .lean();
+    const docMap = new Map(docs.map((d) => [String(d._id), mapQuotationDocToDTO(d)]));
+    quotations = orderedIds
+      .map((id) => docMap.get(String(id)))
+      .filter((d): d is QuotationDTO => Boolean(d));
+  }
+
+  const effectiveLimit = hasPagination ? limit : Math.max(1, totalItems || 25);
+  const totalPages = hasPagination ? Math.max(1, Math.ceil(totalItems / limit)) : 1;
+
+  return {
+    quotations,
+    kpis,
+    pagination: {
+      page: hasPagination ? Math.min(page, totalPages) : 1,
+      limit: effectiveLimit,
+      totalItems,
+      totalPages,
+    },
+  };
 }
 
 export async function getClientQuotations(clientId: string): Promise<QuotationDTO[]> {
@@ -679,9 +910,12 @@ export async function convertQuotationRecord(
   };
 }
 
-export async function getQuotationsWorkspaceData(): Promise<{
+export async function getQuotationsWorkspaceData(
+  params: QuotationFilterParams = { page: 1, limit: 25 }
+): Promise<{
   quotations: QuotationDTO[];
   kpis: QuotationSummaryKPI;
+  pagination: PaginationMeta;
   clients: Array<{
     id: string;
     name: string;
@@ -706,9 +940,9 @@ export async function getQuotationsWorkspaceData(): Promise<{
 }> {
   await connectDB();
 
-  const [{ quotations, kpis }, clientDocs, serviceDocs, employeeDocs, billingProfile] =
+  const [{ quotations, kpis, pagination }, clientDocs, serviceDocs, employeeDocs, billingProfile] =
     await Promise.all([
-      listAllQuotations(),
+      listAllQuotations({ page: params.page ?? 1, limit: params.limit ?? 25, ...params }),
       Client.find({ status: 'ACTIVE' })
         .select('name clientType orgType registrationNumber contactPerson phone email city')
         .sort({ name: 1 })
@@ -724,6 +958,7 @@ export async function getQuotationsWorkspaceData(): Promise<{
   return {
     quotations,
     kpis,
+    pagination,
     clients: clientDocs.map((c) => ({
       id: String(c._id),
       name: c.name,

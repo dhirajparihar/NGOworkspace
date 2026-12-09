@@ -33,3 +33,10 @@ export const updateServiceSchema = z.object({
   isActive: z.boolean().optional(),
   direction: z.enum(['UP', 'DOWN']).optional(),
 });
+
+export const reorderServicesSchema = z.object({
+  orderedIds: z
+    .array(z.string().trim().min(1))
+    .min(1, 'Provide at least one service ID.')
+    .refine((ids) => new Set(ids).size === ids.length, 'Duplicate service IDs in order.'),
+});

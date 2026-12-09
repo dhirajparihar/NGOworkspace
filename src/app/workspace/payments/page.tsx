@@ -17,6 +17,7 @@ export default async function WorkspacePaymentsPage() {
       <AdminPaymentsView
         initialPayments={workspaceData.payments}
         initialKpis={workspaceData.kpis}
+        initialPagination={workspaceData.pagination}
         clients={workspaceData.clients}
         tasks={workspaceData.tasks}
         billingProfile={workspaceData.billingProfile}

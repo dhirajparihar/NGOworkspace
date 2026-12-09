@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Clock, FileText, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
+import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
 import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import {
@@ -84,6 +86,101 @@ export function TaskForm({
   const [stepsCustomized, setStepsCustomized] = useState(initialData.checklistSteps.length > 0);
   const [saving, setSaving] = useState(false);
 
+  const draftKey = 'ngo_draft:task:create';
+  const draftReadyRef = useRef(false);
+  const [restoredFromDraft, setRestoredFromDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
+  const resetCreateDefaults = useCallback(() => {
+    const defSvcId = initialData.serviceCategoryId || services[0]?.id || '';
+    const defSvc = services.find((s) => s.id === defSvcId);
+    setTitle(initialData.title);
+    setDescription(initialData.description);
+    setClientId(initialData.clientId || clients[0]?.id || '');
+    setServiceCategoryId(defSvcId);
+    setInitialOwnerId(initialData.initialOwnerId || '');
+    setPriority(initialData.priority);
+    setDueDate(initialData.dueDate);
+    setDueDateCustomized(false);
+    setSteps(
+      (defSvc?.defaultChecklistSteps || []).map((label) => ({ label, isVerified: false }))
+    );
+    setStepsCustomized(false);
+  }, [initialData, clients, services]);
+
+  useEffect(() => {
+    if (mode !== 'create') return;
+    const saved = readDraft<{
+      title: string;
+      description: string;
+      clientId: string;
+      serviceCategoryId: string;
+      initialOwnerId: string;
+      priority: TaskPriority;
+      dueDate: string;
+      steps: Array<{ label: string }>;
+    }>(draftKey);
+    if (saved) {
+      setTitle(saved.data.title || '');
+      setDescription(saved.data.description || '');
+      if (saved.data.clientId) setClientId(saved.data.clientId);
+      if (saved.data.serviceCategoryId) setServiceCategoryId(saved.data.serviceCategoryId);
+      setInitialOwnerId(saved.data.initialOwnerId || '');
+      if (saved.data.priority) setPriority(saved.data.priority);
+      if (saved.data.dueDate) {
+        setDueDate(saved.data.dueDate);
+        setDueDateCustomized(true);
+      }
+      if (Array.isArray(saved.data.steps) && saved.data.steps.length > 0) {
+        setSteps(saved.data.steps.map((s) => ({ label: s.label, isVerified: false })));
+        setStepsCustomized(true);
+      }
+      setRestoredFromDraft(true);
+      setDraftSavedAt(saved.savedAt);
+    }
+    draftReadyRef.current = true;
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'create' || !draftReadyRef.current) return;
+    const hasInput =
+      title.trim().length > 0 ||
+      description.trim().length > 0 ||
+      stepsCustomized ||
+      dueDateCustomized ||
+      initialOwnerId !== '';
+
+    if (!hasInput) return;
+
+    const timer = setTimeout(() => {
+      const savedAt = writeDraft(draftKey, {
+        title,
+        description,
+        clientId,
+        serviceCategoryId,
+        initialOwnerId,
+        priority,
+        dueDate,
+        steps: steps.map((s) => ({ label: s.label })),
+      });
+      if (savedAt) setDraftSavedAt(savedAt);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [
+    mode,
+    title,
+    description,
+    clientId,
+    serviceCategoryId,
+    initialOwnerId,
+    priority,
+    dueDate,
+    steps,
+    stepsCustomized,
+    dueDateCustomized,
+  ]);
+
   const selectedService = services.find((s) => s.id === serviceCategoryId) || null;
 
   function handleServiceChange(nextServiceId: string) {
@@ -159,6 +256,7 @@ export function TaskForm({
           showToast(data.error?.message || 'Unable to create task.', 'error');
           return;
         }
+        clearDraft(draftKey);
         showToast(`Created ${data.task.code}`);
         router.push(`/tasks/${data.task.id}`);
         router.refresh();
@@ -219,6 +317,18 @@ export function TaskForm({
         >
           <div className="lg:col-span-2 space-y-gutter-lg">
             <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-lg">
+              {mode === 'create' && (
+                <DraftBanner
+                  restoredFromDraft={restoredFromDraft}
+                  savedAt={draftSavedAt}
+                  onDiscard={() => {
+                    clearDraft(draftKey);
+                    resetCreateDefaults();
+                    setRestoredFromDraft(false);
+                    setDraftSavedAt(null);
+                  }}
+                />
+              )}
               <h2 className="font-headline text-headline-sm text-on-surface">Deliverable Details</h2>
 
               <div className="space-y-gutter-xs">

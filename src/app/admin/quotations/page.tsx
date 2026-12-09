@@ -17,6 +17,7 @@ export default async function AdminQuotationsPage() {
       <QuotationsWorkspaceView
         initialQuotations={workspaceData.quotations}
         initialKpis={workspaceData.kpis}
+        initialPagination={workspaceData.pagination}
         clients={workspaceData.clients}
         services={workspaceData.services}
         employees={workspaceData.employees}

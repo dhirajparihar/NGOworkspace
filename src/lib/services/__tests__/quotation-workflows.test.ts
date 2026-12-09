@@ -178,5 +178,34 @@ describe('NGO Quotation Lifecycle & Atomic Conversion', () => {
     expect(list.quotations).toHaveLength(1);
     expect(list.kpis.convertedValue).toBe(14000);
     expect(await PaymentRecord.countDocuments()).toBe(1);
+
+    // 6. Server-side pagination + search + sorting
+    const qt3 = await createQuotationRecord(employee, {
+      clientId: String(lead._id),
+      title: 'FCRA Advisory Quote',
+      status: 'SENT',
+      lineItems: [{ title: 'FCRA Consulting', feeType: 'PROFESSIONAL', qty: 1, rate: 25000 }],
+    });
+    const qt4 = await createQuotationRecord(employee, {
+      clientId: String(lead._id),
+      title: 'CSR-1 Filing Quote',
+      status: 'DRAFT',
+      lineItems: [{ title: 'CSR-1 Registration', feeType: 'PROFESSIONAL', qty: 1, rate: 4500 }],
+    });
+
+    const p1 = await listAllQuotations({ sort: 'total_desc', page: 1, limit: 2 });
+    expect(p1.quotations).toHaveLength(2);
+    expect(p1.quotations[0].code).toBe(qt3.code); // 25000 first
+    expect(p1.quotations[1].code).toBe(qt1.code); // 14000 second
+    expect(p1.pagination).toEqual({ page: 1, limit: 2, totalItems: 3, totalPages: 2 });
+    expect(p1.kpis.totalCount).toBe(3);
+
+    const p2 = await listAllQuotations({ sort: 'total_desc', page: 2, limit: 2 });
+    expect(p2.quotations).toHaveLength(1);
+    expect(p2.quotations[0].code).toBe(qt4.code);
+
+    const qSearch = await listAllQuotations({ q: 'CSR-1', page: 1, limit: 10 });
+    expect(qSearch.quotations).toHaveLength(1);
+    expect(qSearch.quotations[0].code).toBe(qt4.code);
   });
 });

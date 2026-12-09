@@ -4,7 +4,7 @@ import {
   formatInr,
   formatRequiredDocsMessage,
 } from '@/lib/utils';
-import { createServiceSchema, updateServiceSchema } from '../service';
+import { createServiceSchema, reorderServicesSchema, updateServiceSchema } from '../service';
 
 describe('Service validation & INR formatting', () => {
   it('accepts full service payload with INR price, duration, required docs, and checklist', () => {
@@ -75,5 +75,11 @@ describe('Service validation & INR formatting', () => {
     expect(calculateDueDateFromDuration(21, 7, lateUtcMorningIst)).toBe('2026-12-27');
     expect(calculateDueDateFromDuration(null, 7, lateUtcMorningIst)).toBe('2026-12-13');
     expect(calculateDueDateFromDuration(0, 7, lateUtcMorningIst)).toBe('2026-12-13');
+  });
+
+  it('validates drag-and-drop service reorder payloads and rejects empty or duplicate IDs', () => {
+    expect(reorderServicesSchema.safeParse({ orderedIds: ['a', 'b', 'c'] }).success).toBe(true);
+    expect(reorderServicesSchema.safeParse({ orderedIds: [] }).success).toBe(false);
+    expect(reorderServicesSchema.safeParse({ orderedIds: ['a', 'a'] }).success).toBe(false);
   });
 });

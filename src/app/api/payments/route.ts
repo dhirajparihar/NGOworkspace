@@ -4,6 +4,7 @@ import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { createPaymentSchema } from '@/lib/validation/payment';
 import { createPaymentRecord, listAllPayments } from '@/lib/services/payment-service';
 import { formatPaymentsCsv } from '@/lib/utils/payment-csv';
+import { parsePaginationInput } from '@/lib/utils';
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,15 +19,14 @@ export async function GET(req: NextRequest) {
     const q = sp.get('q') || '';
     const sort = sp.get('sort') || 'created_desc';
 
-    const { payments, kpis } = await listAllPayments({
-      scope,
-      clientId,
-      linked,
-      q,
-      sort,
-    });
-
     if (format === 'csv') {
+      const { payments } = await listAllPayments({
+        scope,
+        clientId,
+        linked,
+        q,
+        sort,
+      });
       const csv = formatPaymentsCsv(payments);
       const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
         new Date()
@@ -40,7 +40,18 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ payments, kpis });
+    const { page, limit } = parsePaginationInput(sp.get('page'), sp.get('limit'), 25, 100);
+    const { payments, kpis, pagination } = await listAllPayments({
+      scope,
+      clientId,
+      linked,
+      q,
+      sort,
+      page,
+      limit,
+    });
+
+    return NextResponse.json({ payments, kpis, pagination });
   } catch (err) {
     return handleApiError(err);
   }

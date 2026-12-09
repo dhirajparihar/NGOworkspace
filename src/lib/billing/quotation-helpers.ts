@@ -80,6 +80,8 @@ export interface QuotationFilterParams {
   clientId?: string;
   q?: string;
   sort?: string;
+  page?: number;
+  limit?: number;
 }
 
 const IST_DATE_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
