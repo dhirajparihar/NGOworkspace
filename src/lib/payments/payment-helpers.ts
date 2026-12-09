@@ -1,7 +1,24 @@
-import type { ClientType, PaymentMode, PaymentStatus } from '@/models/constants';
+import type {
+  ClientType,
+  OrgType,
+  PaymentMode,
+  PaymentStatus,
+  QuotationFeeType,
+} from '@/models/constants';
+
+export interface PaymentLineItemDTO {
+  id?: string;
+  title: string;
+  description: string;
+  feeType: QuotationFeeType;
+  qty: number;
+  rate: number;
+  amount: number;
+}
 
 export interface PaymentInstallmentDTO {
   id: string;
+  receiptNo: string;
   amount: number;
   mode: PaymentMode;
   reference: string;
@@ -18,10 +35,18 @@ export interface PaymentRecordDTO {
   clientName: string;
   clientPhone: string;
   clientType: ClientType;
+  clientOrgType?: OrgType;
+  clientRegistrationNumber?: string;
+  clientContactPerson?: string;
+  clientEmail?: string;
+  clientCity?: string;
   taskId: string | null;
   taskCode: string | null;
   taskTitle: string | null;
+  quotationId?: string | null;
   title: string;
+  lineItems?: PaymentLineItemDTO[];
+  discount?: number;
   billedAmount: number;
   paidAmount: number;
   balanceAmount: number;
@@ -167,7 +192,7 @@ export function filterAndSortPayments(
         r.taskCode || '',
         r.taskTitle || '',
         r.notes || '',
-        ...r.installments.map((inst) => inst.reference || ''),
+        ...r.installments.map((inst) => `${inst.reference || ''} ${inst.receiptNo || ''}`),
       ]
         .join(' ')
         .toLowerCase();

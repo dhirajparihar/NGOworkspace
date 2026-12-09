@@ -124,12 +124,13 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
       },
     });
 
-    expect(pay1.code).toBe('PAY-101');
+    expect(pay1.code).toBe('INV-101');
     expect(pay1.clientPhone).toBe('9876543210');
     expect(pay1.status).toBe('PARTIAL');
     expect(pay1.paidAmount).toBe(5000);
     expect(pay1.balanceAmount).toBe(10000);
     expect(pay1.installments).toHaveLength(1);
+    expect(pay1.installments[0].receiptNo).toBe('RCP-101');
 
     // 2. Employee CAN create a general retainer charge without a linked task
     const pay2 = await createPaymentRecord(employee, {
@@ -138,7 +139,7 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
       billedAmount: 12000,
       dueDate: '2020-01-01',
     });
-    expect(pay2.code).toBe('PAY-102');
+    expect(pay2.code).toBe('INV-102');
     expect(pay2.status).toBe('UNPAID');
     expect(pay2.isOverdue).toBe(true);
 
@@ -203,11 +204,15 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
 
     const utrMatch = await listAllPayments({ q: 'UPI/10001' });
     expect(utrMatch.payments).toHaveLength(1);
-    expect(utrMatch.payments[0].code).toBe('PAY-101');
+    expect(utrMatch.payments[0].code).toBe('INV-101');
+
+    const rcpMatch = await listAllPayments({ q: 'RCP-101' });
+    expect(rcpMatch.payments).toHaveLength(1);
+    expect(rcpMatch.payments[0].code).toBe('INV-101');
 
     const overdueOnly = await listAllPayments({ scope: 'overdue' });
     expect(overdueOnly.payments).toHaveLength(1);
-    expect(overdueOnly.payments[0].code).toBe('PAY-102');
+    expect(overdueOnly.payments[0].code).toBe('INV-102');
 
     // 7. Verify Task & Client visibility is unrestricted for both roles
     const task1Payments = await getTaskPayments(String(task1._id));

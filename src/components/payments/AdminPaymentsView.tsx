@@ -6,12 +6,15 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
+  FileDown,
   IndianRupee,
   Plus,
   Search,
   Wallet,
 } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
+import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf';
 import {
   computePaymentKpis,
   filterAndSortPayments,
@@ -45,12 +48,14 @@ export function AdminPaymentsView({
   initialKpis,
   clients,
   tasks,
+  billingProfile = DEFAULT_BILLING_PROFILE,
   isAdmin = true,
 }: {
   initialPayments: PaymentRecordDTO[];
   initialKpis: PaymentSummaryKPI;
   clients: PaymentClientOption[];
   tasks: PaymentTaskOption[];
+  billingProfile?: BillingProfileDTO;
   isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
@@ -149,7 +154,7 @@ export function AdminPaymentsView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-gutter-md shrink-0">
         <div className="flex items-baseline gap-gutter-sm">
-          <h1 className="font-headline text-headline-lg text-on-surface">Payments</h1>
+          <h1 className="font-headline text-headline-lg text-on-surface">Invoices &amp; Payments</h1>
           <span className="font-body text-body-md text-on-surface-variant tabular-nums">
             {filteredPayments.length} of {kpis.totalCount} records
           </span>
@@ -257,7 +262,7 @@ export function AdminPaymentsView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search PAY-ID, client, service, task, or UTR..."
+              placeholder="Search INV-ID, RCP-ID, client, service, task, or UTR..."
               className="w-full pl-9 pr-3 py-1.5 rounded border border-outline-variant bg-surface text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
@@ -323,7 +328,7 @@ export function AdminPaymentsView({
             <table className="w-full text-left border-collapse min-w-[920px]">
               <thead className="sticky top-0 z-10 bg-surface-container-low border-b border-outline-variant">
                 <tr className="font-label text-label-sm text-outline uppercase">
-                  <th className="py-2.5 px-gutter-md">Payment & Charge</th>
+                  <th className="py-2.5 px-gutter-md">Invoice &amp; Charge</th>
                   <th className="py-2.5 px-gutter-md">Client</th>
                   <th className="py-2.5 px-gutter-md">Linked Task</th>
                   <th className="py-2.5 px-gutter-md text-right">Billed</th>
@@ -411,6 +416,18 @@ export function AdminPaymentsView({
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="inline-flex items-center gap-gutter-xs">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            downloadInvoicePdf(p, billingProfile);
+                          }}
+                          title={`Download Invoice PDF ${p.code}`}
+                          aria-label={`Download Invoice PDF ${p.code}`}
+                          className="p-1.5 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-primary hover:border-primary/40"
+                        >
+                          <FileDown className="w-4 h-4" />
+                        </button>
                         {p.status !== 'WAIVED' && p.status !== 'PAID' && p.balanceAmount > 0 && (
                           <Button
                             size="sm"
@@ -425,7 +442,7 @@ export function AdminPaymentsView({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              openWhatsAppReminder(p, showToast);
+                              openWhatsAppReminder(p, showToast, billingProfile);
                             }}
                             title="Send Payment Reminder on WhatsApp"
                             aria-label="Send Payment Reminder on WhatsApp"
@@ -478,6 +495,7 @@ export function AdminPaymentsView({
           if (!isOpen) setDrawerPaymentId(null);
         }}
         isAdmin={isAdmin}
+        billingProfile={billingProfile}
         onAddInstallment={(p) => setInstallmentTarget(p)}
         onEdit={(p) => setEditTarget(p)}
         onUpdated={upsertPayment}

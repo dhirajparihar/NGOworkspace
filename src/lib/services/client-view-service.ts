@@ -1,8 +1,11 @@
 import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { Client, DocumentFile, Task, TaskActivity } from '@/models';
+import { Client, DocumentFile, ServiceCategory, Task, TaskActivity, User } from '@/models';
 import { decryptClientCredentials } from '@/lib/auth/credentials-crypto';
 import { getClientPayments, PaymentRecordDTO } from '@/lib/services/payment-service';
+import { getClientQuotations, QuotationDTO } from '@/lib/services/quotation-service';
+import { getBillingProfile } from '@/lib/billing/billing-profile';
+import { BillingProfileDTO } from '@/lib/billing/billing-types';
 import type { ClientRowDTO } from '@/components/clients/AdminClientsView';
 import type {
   ClientActivityDTO,
@@ -10,6 +13,10 @@ import type {
   ClientDocDTO,
   ClientTaskDTO,
 } from '@/components/clients/ClientDetailsView';
+import type {
+  QuotationEmployeeOption,
+  QuotationServiceOption,
+} from '@/components/quotations/QuotationModals';
 
 export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
   await connectDB();
@@ -70,6 +77,10 @@ export async function getClientDetailPageData(
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
   payments: PaymentRecordDTO[];
+  quotations: QuotationDTO[];
+  services: QuotationServiceOption[];
+  employees: QuotationEmployeeOption[];
+  billingProfile: BillingProfileDTO;
 } | null> {
   void _options;
   if (!Types.ObjectId.isValid(id)) return null;
@@ -78,15 +89,23 @@ export async function getClientDetailPageData(
   const client = await Client.findById(id).lean();
   if (!client) return null;
 
-  const [tasks, documents, paymentsData] = await Promise.all([
-    Task.find({ clientId: client._id, status: { $ne: 'ARCHIVED' } })
-      .populate('serviceCategoryId', 'name price')
-      .populate('currentOwnerId', 'name')
-      .sort({ dueDate: 1 })
-      .lean(),
-    DocumentFile.find({ clientId: client._id }).sort({ createdAt: -1 }).limit(100).lean(),
-    getClientPayments(id),
-  ]);
+  const [tasks, documents, paymentsData, quotations, serviceDocs, employeeDocs, billingProfile] =
+    await Promise.all([
+      Task.find({ clientId: client._id, status: { $ne: 'ARCHIVED' } })
+        .populate('serviceCategoryId', 'name price')
+        .populate('currentOwnerId', 'name')
+        .sort({ dueDate: 1 })
+        .lean(),
+      DocumentFile.find({ clientId: client._id }).sort({ createdAt: -1 }).limit(100).lean(),
+      getClientPayments(id),
+      getClientQuotations(id),
+      ServiceCategory.find({ isActive: true })
+        .select('name price durationDays requiredDocuments')
+        .sort({ sortOrder: 1, name: 1 })
+        .lean(),
+      User.find({ status: 'ACTIVE' }).select('name').sort({ name: 1 }).lean(),
+      getBillingProfile(),
+    ]);
 
   const taskCodeMap = new Map(tasks.map((t) => [String(t._id), t.code]));
   const activities =
@@ -157,5 +176,18 @@ export async function getClientDetailPageData(
       createdAt: a.createdAt.toISOString(),
     })),
     payments: paymentsData.payments,
+    quotations,
+    services: serviceDocs.map((s) => ({
+      id: String(s._id),
+      name: s.name,
+      price: typeof s.price === 'number' ? s.price : null,
+      durationDays: typeof s.durationDays === 'number' ? s.durationDays : null,
+      requiredDocuments: Array.isArray(s.requiredDocuments) ? s.requiredDocuments : [],
+    })),
+    employees: employeeDocs.map((u) => ({
+      id: String(u._id),
+      name: u.name,
+    })),
+    billingProfile,
   };
 }

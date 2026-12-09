@@ -33,5 +33,25 @@ export async function getNextPaymentCode(session?: ClientSession | null): Promis
     { upsert: true, new: true, session: session ?? undefined }
   );
   const num = String(100 + updated.seq).padStart(3, '0');
-  return `PAY-${num}`;
+  return `INV-${num}`;
+}
+
+export async function getNextQuotationCode(session?: ClientSession | null): Promise<string> {
+  const updated = await Counter.findOneAndUpdate(
+    { _id: 'quotation_code' },
+    { $inc: { seq: 1 } },
+    { upsert: true, new: true, session: session ?? undefined }
+  );
+  const num = String(100 + updated.seq).padStart(3, '0');
+  return `QT-${num}`;
+}
+
+export async function getNextReceiptCode(session?: ClientSession | null): Promise<string> {
+  const updated = await Counter.findOneAndUpdate(
+    { _id: 'receipt_code' },
+    { $inc: { seq: 1 } },
+    { upsert: true, new: true, session: session ?? undefined }
+  );
+  const num = String(100 + updated.seq).padStart(3, '0');
+  return `RCP-${num}`;
 }

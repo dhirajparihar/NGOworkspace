@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CheckSquare,
+  FileText,
   History,
   Shield,
   Sliders,
@@ -32,6 +33,14 @@ export interface WorkspaceSettingsDTO {
   requireAdminApprovalForCompletion: boolean;
   deadlineReminderHours: 24 | 48 | 72;
   sessionTimeoutMinutes: 30 | 60 | 240 | 480;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  ifscCode: string;
+  upiId: string;
+  defaultQuoteNotes: string;
+  defaultQuoteTerms: string;
+  defaultInvoiceTerms: string;
 }
 
 export interface ActiveSessionDTO {
@@ -57,7 +66,7 @@ export function AdminSettingsView({
   const { showToast } = useToast();
 
   const [section, setSection] = useState<
-    'general' | 'preferences' | 'security' | 'work-history'
+    'general' | 'billing' | 'preferences' | 'security' | 'work-history'
   >('general');
   const [settings, setSettings] = useState<WorkspaceSettingsDTO>(initialSettings);
   const [sessions, setSessions] = useState<ActiveSessionDTO[]>(initialSessions);
@@ -136,6 +145,11 @@ export function AdminSettingsView({
 
   const navItems = [
     { key: 'general' as const, label: 'General', icon: <Sliders className="w-[18px] h-[18px]" /> },
+    {
+      key: 'billing' as const,
+      label: 'Billing & PDF',
+      icon: <FileText className="w-[18px] h-[18px]" />,
+    },
     {
       key: 'preferences' as const,
       label: 'Task Preferences',
@@ -267,6 +281,154 @@ export function AdminSettingsView({
                 <div className="pt-gutter-sm border-t border-outline-variant flex justify-end">
                   <Button type="submit" loading={busy}>
                     Save Changes
+                  </Button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {/* 2. Billing & PDF */}
+          {section === 'billing' && (
+            <section className="max-w-2xl space-y-gutter-lg">
+              <div className="border-b border-outline-variant pb-gutter-sm">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Billing, Bank &amp; PDF Defaults
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                  Printed on standard A4 Quotations, Invoices, and Payment Receipts.
+                </p>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  saveSettingsPatch(
+                    {
+                      bankName: settings.bankName,
+                      accountName: settings.accountName,
+                      accountNumber: settings.accountNumber,
+                      ifscCode: settings.ifscCode,
+                      upiId: settings.upiId,
+                      defaultQuoteNotes: settings.defaultQuoteNotes,
+                      defaultQuoteTerms: settings.defaultQuoteTerms,
+                      defaultInvoiceTerms: settings.defaultInvoiceTerms,
+                    },
+                    'Billing & PDF settings saved.'
+                  );
+                }}
+                className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      Bank Name
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.bankName}
+                      onChange={(e) => setSettings({ ...settings, bankName: e.target.value })}
+                      placeholder="e.g., HDFC Bank"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      Account Holder Name
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.accountName}
+                      onChange={(e) => setSettings({ ...settings, accountName: e.target.value })}
+                      placeholder="e.g., NGO Workspace Advisory"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      Account Number
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.accountNumber}
+                      onChange={(e) => setSettings({ ...settings, accountNumber: e.target.value })}
+                      placeholder="e.g., 50200012345678"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      IFSC Code
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.ifscCode}
+                      onChange={(e) => setSettings({ ...settings, ifscCode: e.target.value })}
+                      placeholder="e.g., HDFC0001234"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-md text-on-surface">
+                    UPI ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.upiId}
+                    onChange={(e) => setSettings({ ...settings, upiId: e.target.value })}
+                    placeholder="e.g., advisory@hdfcbank"
+                    className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-md text-on-surface">
+                    Default Quotation Notes
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={settings.defaultQuoteNotes}
+                    onChange={(e) =>
+                      setSettings({ ...settings, defaultQuoteNotes: e.target.value })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-md text-on-surface">
+                    Default Quotation Terms &amp; Conditions
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={settings.defaultQuoteTerms}
+                    onChange={(e) =>
+                      setSettings({ ...settings, defaultQuoteTerms: e.target.value })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-md text-on-surface">
+                    Default Invoice Terms &amp; Conditions
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={settings.defaultInvoiceTerms}
+                    onChange={(e) =>
+                      setSettings({ ...settings, defaultInvoiceTerms: e.target.value })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                  />
+                </div>
+
+                <div className="pt-gutter-sm border-t border-outline-variant flex justify-end">
+                  <Button type="submit" loading={busy}>
+                    Save Billing Defaults
                   </Button>
                 </div>
               </form>

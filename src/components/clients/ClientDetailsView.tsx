@@ -43,6 +43,13 @@ import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredential
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { ClientPaymentsTab } from '@/components/payments/ClientPaymentsTab';
+import { QuotationDTO } from '@/lib/billing/quotation-helpers';
+import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
+import { ClientQuotationsTab } from '@/components/quotations/ClientQuotationsTab';
+import type {
+  QuotationEmployeeOption,
+  QuotationServiceOption,
+} from '@/components/quotations/QuotationModals';
 
 export interface ClientDetailDTO {
   id: string;
@@ -94,6 +101,10 @@ export function ClientDetailsView({
   documents: initialDocuments,
   activities,
   payments = [],
+  quotations = [],
+  services = [],
+  employees = [],
+  billingProfile = DEFAULT_BILLING_PROFILE,
   isAdmin = false,
   backHref = '/admin/clients',
 }: {
@@ -102,6 +113,10 @@ export function ClientDetailsView({
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
   payments?: PaymentRecordDTO[];
+  quotations?: QuotationDTO[];
+  services?: QuotationServiceOption[];
+  employees?: QuotationEmployeeOption[];
+  billingProfile?: BillingProfileDTO;
   isAdmin?: boolean;
   backHref?: string;
 }) {
@@ -573,10 +588,16 @@ export function ClientDetailsView({
               Documents ({documents.length})
             </Tabs.Trigger>
             <Tabs.Trigger
+              value="quotations"
+              className="py-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
+            >
+              Quotations ({quotations.length})
+            </Tabs.Trigger>
+            <Tabs.Trigger
               value="payments"
               className="py-gutter-md border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-primary text-on-surface-variant hover:text-on-surface font-label text-label-lg"
             >
-              Payments ({payments.length})
+              Invoices ({payments.length})
             </Tabs.Trigger>
             <Tabs.Trigger
               value="activity"
@@ -724,11 +745,33 @@ export function ClientDetailsView({
             )}
           </Tabs.Content>
 
+          <Tabs.Content value="quotations" className="p-gutter-lg">
+            <ClientQuotationsTab
+              client={{
+                id: client.id,
+                name: client.name,
+                clientType: client.clientType,
+                orgType: client.orgType,
+                registrationNumber: client.registrationNumber,
+                contactPerson: client.contactPerson,
+                phone: client.phone,
+                email: client.email,
+                city: client.city,
+              }}
+              initialQuotations={quotations}
+              services={services}
+              employees={employees}
+              billingProfile={billingProfile}
+              isAdmin={isAdmin}
+            />
+          </Tabs.Content>
+
           <Tabs.Content value="payments" className="p-gutter-lg">
             <ClientPaymentsTab
               clientId={client.id}
               clientName={client.name}
               initialPayments={payments}
+              billingProfile={billingProfile}
               isAdmin={isAdmin}
               clientTasks={tasks.map((t) => ({
                 id: t.id,

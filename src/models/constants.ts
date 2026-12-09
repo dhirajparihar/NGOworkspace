@@ -315,3 +315,30 @@ export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
   CARD: 'Card',
   OTHER: 'Other',
 };
+
+export const QUOTATION_STATUSES = [
+  'DRAFT',
+  'SENT',
+  'ACCEPTED',
+  'DECLINED',
+  'EXPIRED',
+  'CONVERTED',
+] as const;
+export type QuotationStatus = (typeof QUOTATION_STATUSES)[number];
+
+export const QUOTATION_STATUS_LABELS: Record<QuotationStatus, string> = {
+  DRAFT: 'Draft',
+  SENT: 'Sent',
+  ACCEPTED: 'Accepted',
+  DECLINED: 'Declined',
+  EXPIRED: 'Expired',
+  CONVERTED: 'Converted',
+};
+
+export const QUOTATION_FEE_TYPES = ['PROFESSIONAL', 'STATUTORY'] as const;
+export type QuotationFeeType = (typeof QUOTATION_FEE_TYPES)[number];
+
+export const QUOTATION_FEE_TYPE_LABELS: Record<QuotationFeeType, string> = {
+  PROFESSIONAL: 'Professional Fee',
+  STATUTORY: 'Statutory / Govt Fee',
+};

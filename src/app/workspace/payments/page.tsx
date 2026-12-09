@@ -19,6 +19,7 @@ export default async function WorkspacePaymentsPage() {
         initialKpis={workspaceData.kpis}
         clients={workspaceData.clients}
         tasks={workspaceData.tasks}
+        billingProfile={workspaceData.billingProfile}
         isAdmin={user.role === 'ADMIN'}
       />
     </AppShell>

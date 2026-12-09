@@ -2,8 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { FileDown, Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
+import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf';
 import {
   computePaymentKpis,
   PaymentRecordDTO,
@@ -31,12 +33,14 @@ export function ClientPaymentsTab({
   clientName,
   initialPayments,
   clientTasks,
+  billingProfile = DEFAULT_BILLING_PROFILE,
   isAdmin = true,
 }: {
   clientId: string;
   clientName: string;
   initialPayments: PaymentRecordDTO[];
   clientTasks: PaymentTaskOption[];
+  billingProfile?: BillingProfileDTO;
   isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
@@ -192,6 +196,18 @@ export function ClientPaymentsTab({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="inline-flex items-center gap-gutter-xs">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          downloadInvoicePdf(p, billingProfile);
+                        }}
+                        title={`Download Invoice PDF ${p.code}`}
+                        aria-label={`Download Invoice PDF ${p.code}`}
+                        className="p-1.5 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-primary hover:border-primary/40"
+                      >
+                        <FileDown className="w-4 h-4" />
+                      </button>
                       {p.status !== 'WAIVED' && p.status !== 'PAID' && p.balanceAmount > 0 && (
                         <Button
                           size="sm"
@@ -206,7 +222,7 @@ export function ClientPaymentsTab({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            openWhatsAppReminder(p, showToast);
+                            openWhatsAppReminder(p, showToast, billingProfile);
                           }}
                           title="Send Payment Reminder on WhatsApp"
                           aria-label="Send Payment Reminder on WhatsApp"
@@ -258,6 +274,7 @@ export function ClientPaymentsTab({
           if (!isOpen) setDrawerPaymentId(null);
         }}
         isAdmin={isAdmin}
+        billingProfile={billingProfile}
         onAddInstallment={(p) => setInstallmentTarget(p)}
         onEdit={(p) => setEditTarget(p)}
         onUpdated={upsertPayment}

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { IndianRupee, Plus } from 'lucide-react';
+import { FileDown, IndianRupee, Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
+import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
   cn,
@@ -41,6 +43,7 @@ export function TaskPaymentsSection({
   servicePrice,
   taskDueDate,
   initialPayments = [],
+  billingProfile = DEFAULT_BILLING_PROFILE,
   isAdmin,
 }: {
   taskId: string;
@@ -51,6 +54,7 @@ export function TaskPaymentsSection({
   servicePrice?: number | null;
   taskDueDate: string;
   initialPayments?: PaymentRecordDTO[];
+  billingProfile?: BillingProfileDTO;
   isAdmin: boolean;
 }) {
   const { showToast } = useToast();
@@ -180,6 +184,14 @@ export function TaskPaymentsSection({
                 className="flex flex-wrap items-center gap-gutter-xs pt-1"
                 onClick={(e) => e.stopPropagation()}
               >
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => downloadInvoicePdf(p, billingProfile)}
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>Invoice PDF</span>
+                </Button>
                 {p.status !== 'WAIVED' && p.status !== 'PAID' && p.balanceAmount > 0 && (
                   <Button size="sm" variant="secondary" onClick={() => setInstallmentTarget(p)}>
                     <IndianRupee className="w-3 h-3" />
@@ -193,7 +205,7 @@ export function TaskPaymentsSection({
                     className="text-[#16A34A] dark:text-[#25D366] border-[#25D366]/40 hover:bg-[#25D366]/10"
                     onClick={(e) => {
                       e.stopPropagation();
-                      openWhatsAppReminder(p, showToast);
+                      openWhatsAppReminder(p, showToast, billingProfile);
                     }}
                   >
                     <WhatsAppIcon className="w-3.5 h-3.5" />
@@ -252,6 +264,7 @@ export function TaskPaymentsSection({
           if (!isOpen) setDrawerPaymentId(null);
         }}
         isAdmin={isAdmin}
+        billingProfile={billingProfile}
         onAddInstallment={(p) => setInstallmentTarget(p)}
         onEdit={(p) => setEditTarget(p)}
         onUpdated={upsertPayment}

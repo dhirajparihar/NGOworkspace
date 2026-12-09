@@ -13,16 +13,16 @@ import {
 async function seed() {
   await connectDB();
 
-  // 1. Singleton Workspace Settings
+  // 1. Singleton Workspace Settings (NGOJankari — ngojankari.in)
   await WorkspaceSettings.findOneAndUpdate(
     { key: 'default' },
     {
       $setOnInsert: {
         key: 'default',
-        consultancyName: 'NGO Workspace Advisory',
-        contactEmail: 'operations@ngoworkspace.org',
-        phone: '+91 22 4890 1200',
-        address: '402 Civic Chambers, Nariman Point, Mumbai 400021',
+        consultancyName: 'NGOJankari',
+        contactEmail: 'sangeeta@ngojankari.in',
+        phone: '+91 9826863307',
+        address: 'Indore, Madhya Pradesh, India',
         timezone: 'Asia/Kolkata',
         defaultPriority: 'MEDIUM',
         allowEmployeePickup: true,
@@ -31,15 +31,36 @@ async function seed() {
         requireAdminApprovalForCompletion: false,
         deadlineReminderHours: 24,
         sessionTimeoutMinutes: 60,
+        defaultQuoteNotes:
+          'Thank you for choosing NGOJankari (ngojankari.in) for your NGO registration and compliance needs.',
+        defaultQuoteTerms:
+          'The nature of services, deliverables, and timelines are specified in this proposal. Statutory / Government fees and challans are payable on an actual basis.',
+        defaultInvoiceTerms:
+          'Please settle balance fees on or before the due date via UPI or Bank Transfer. Mention the Invoice number in payment remarks.',
       },
     },
     { upsert: true, new: true }
   );
 
-  // 2. Task Code Counter
+  // 2. Atomic Document Counters
   await Counter.findOneAndUpdate(
     { _id: 'task_code' },
     { $setOnInsert: { _id: 'task_code', seq: 100 } },
+    { upsert: true }
+  );
+  await Counter.findOneAndUpdate(
+    { _id: 'payment_code' },
+    { $setOnInsert: { _id: 'payment_code', seq: 0 } },
+    { upsert: true }
+  );
+  await Counter.findOneAndUpdate(
+    { _id: 'quotation_code' },
+    { $setOnInsert: { _id: 'quotation_code', seq: 0 } },
+    { upsert: true }
+  );
+  await Counter.findOneAndUpdate(
+    { _id: 'receipt_code' },
+    { $setOnInsert: { _id: 'receipt_code', seq: 0 } },
     { upsert: true }
   );
 
@@ -61,9 +82,9 @@ async function seed() {
   }
 
   // 4. Seed Initial Admin Account
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'elena.rostova@ngoworkspace.org').toLowerCase();
-  const adminName = process.env.SEED_ADMIN_NAME || 'Elena Rostova';
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'ChangeMe123!';
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'sangeeta@ngojankari.in').toLowerCase();
+  const adminName = process.env.SEED_ADMIN_NAME || 'Sangeeta';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Sangeeta@123';
 
   const existingAdmin = await User.findOne({ email: adminEmail });
   if (!existingAdmin) {

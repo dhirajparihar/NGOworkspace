@@ -87,22 +87,26 @@ export function formatRequiredDocsMessage(serviceName: string, docs: string[]): 
 
 export function formatPaymentReminderMessage(params: {
   clientName: string;
+  invoiceCode?: string | null;
   title: string;
   taskCode?: string | null;
   billedAmount: number;
   paidAmount: number;
   dueDate?: Date | string | null;
+  upiId?: string | null;
 }): string {
   const balance = Math.max(0, params.billedAmount - params.paidAmount);
   const serviceLine = params.taskCode ? `${params.title} (${params.taskCode})` : params.title;
+  const invLine = params.invoiceCode ? `\nInvoice No.: ${params.invoiceCode}` : '';
   const dueLine = params.dueDate ? `\nDue Date: ${formatDate(params.dueDate)}` : '';
+  const upiLine = params.upiId?.trim() ? `\nUPI ID: ${params.upiId.trim()}` : '';
   return [
     `Hello ${params.clientName},`,
     '',
-    `This is a gentle reminder regarding the fee for ${serviceLine}:`,
+    `This is a gentle reminder regarding the fee for ${serviceLine}:${invLine}`,
     `Total Fee: ${formatInr(params.billedAmount)}`,
     `Paid So Far: ${formatInr(params.paidAmount)}`,
-    `Balance Due: ${formatInr(balance)}${dueLine}`,
+    `Balance Due: ${formatInr(balance)}${dueLine}${upiLine}`,
     '',
     'Kindly share the payment screenshot or UTR reference once paid. Thank you!',
   ].join('\n');
@@ -120,11 +124,13 @@ export function normalizeWhatsAppPhone(phone?: string | null): string | null {
 export function buildWhatsAppReminderUrl(params: {
   phone?: string | null;
   clientName: string;
+  invoiceCode?: string | null;
   title: string;
   taskCode?: string | null;
   billedAmount: number;
   paidAmount: number;
   dueDate?: Date | string | null;
+  upiId?: string | null;
 }): { url: string; hasPhone: boolean; message: string } {
   const message = formatPaymentReminderMessage(params);
   const normalizedPhone = normalizeWhatsAppPhone(params.phone);

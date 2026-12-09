@@ -27,6 +27,7 @@ import { TaskDetailsModals } from './TaskDetailsModals';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { TaskPaymentsSection } from '@/components/payments/TaskPaymentsSection';
+import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
 import {
   cn,
   formatDate,
@@ -94,6 +95,7 @@ export function TaskDetailsView({
   initialDocuments,
   initialClientDocuments = [],
   initialPayments = [],
+  billingProfile = DEFAULT_BILLING_PROFILE,
   teammates,
   currentUser,
   requireHandoverNote,
@@ -104,6 +106,7 @@ export function TaskDetailsView({
   initialDocuments: DocumentDTO[];
   initialClientDocuments?: DocumentDTO[];
   initialPayments?: PaymentRecordDTO[];
+  billingProfile?: BillingProfileDTO;
   teammates: Array<{ id: string; name: string }>;
   currentUser: { id: string; name: string; role: UserRole };
   requireHandoverNote: boolean;
@@ -861,6 +864,7 @@ export function TaskDetailsView({
                 servicePrice={task.servicePrice}
                 taskDueDate={task.dueDate}
                 initialPayments={initialPayments}
+                billingProfile={billingProfile}
                 isAdmin={isAdmin}
               />
 

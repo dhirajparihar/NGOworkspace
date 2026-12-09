@@ -9,6 +9,7 @@ import {
   Building2,
   CalendarDays,
   CheckSquare,
+  FileText,
   History,
   IndianRupee,
   Layers,
@@ -110,7 +111,13 @@ export function AppShell({
           matchPrefix: true,
         },
         {
-          label: 'Payments',
+          label: 'Quotations',
+          href: '/admin/quotations',
+          icon: <FileText className="w-[18px] h-[18px]" />,
+          matchPrefix: true,
+        },
+        {
+          label: 'Invoices',
           href: '/admin/payments',
           icon: <IndianRupee className="w-[18px] h-[18px]" />,
           matchPrefix: true,
@@ -169,7 +176,13 @@ export function AppShell({
           matchPrefix: true,
         },
         {
-          label: 'Payments',
+          label: 'Quotations',
+          href: '/workspace/quotations',
+          icon: <FileText className="w-[18px] h-[18px]" />,
+          matchPrefix: true,
+        },
+        {
+          label: 'Invoices',
           href: '/workspace/payments',
           icon: <IndianRupee className="w-[18px] h-[18px]" />,
           matchPrefix: true,

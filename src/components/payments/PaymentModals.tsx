@@ -5,9 +5,11 @@ import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   CheckCircle2,
+  Download,
   Edit3,
   IndianRupee,
   Plus,
+  Printer,
   Trash2,
   X,
 } from 'lucide-react';
@@ -17,7 +19,14 @@ import {
   PAYMENT_MODES,
   PaymentMode,
 } from '@/models/constants';
-import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
+import { PaymentInstallmentDTO, PaymentRecordDTO } from '@/lib/payments/payment-helpers';
+import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
+import { buildWhatsAppReceiptUrl } from '@/lib/billing/whatsapp-messages';
+import {
+  downloadInvoicePdf,
+  downloadReceiptPdf,
+  previewInvoicePdf,
+} from '@/lib/pdf/billing-pdf';
 import {
   buildWhatsAppReminderUrl,
   cn,
@@ -89,16 +98,45 @@ async function readPaymentResponse(res: Response, fallbackMessage: string) {
 
 export function openWhatsAppReminder(
   payment: PaymentRecordDTO,
-  showToast: (message: string, tone?: 'success' | 'error' | 'info') => void
+  showToast: (message: string, tone?: 'success' | 'error' | 'info') => void,
+  billingProfile?: BillingProfileDTO
 ): void {
   const { url, hasPhone } = buildWhatsAppReminderUrl({
     phone: payment.clientPhone,
     clientName: payment.clientName,
+    invoiceCode: payment.code,
     title: payment.title,
     taskCode: payment.taskCode,
     billedAmount: payment.billedAmount,
     paidAmount: payment.paidAmount,
     dueDate: payment.dueDate,
+    upiId: billingProfile?.upiId,
+  });
+  window.open(url, '_blank', 'noopener,noreferrer');
+  if (!hasPhone) {
+    showToast('No phone saved on client — pick recipient in WhatsApp.', 'info');
+  }
+}
+
+export function openWhatsAppReceipt(
+  payment: PaymentRecordDTO,
+  installment: PaymentInstallmentDTO,
+  billingProfile: BillingProfileDTO,
+  showToast: (message: string, tone?: 'success' | 'error' | 'info') => void
+): void {
+  const { url, hasPhone } = buildWhatsAppReceiptUrl({
+    phone: payment.clientPhone,
+    clientName: payment.clientName,
+    receiptNo: installment.receiptNo,
+    invoiceCode: payment.code,
+    title: payment.title,
+    installmentAmount: installment.amount,
+    mode: installment.mode,
+    reference: installment.reference,
+    paidAt: installment.paidAt,
+    totalBilled: payment.billedAmount,
+    totalPaid: payment.paidAmount,
+    consultancyName: billingProfile.consultancyName,
   });
   window.open(url, '_blank', 'noopener,noreferrer');
   if (!hasPhone) {
@@ -830,6 +868,7 @@ export function PaymentDetailDrawer({
   open,
   onOpenChange,
   isAdmin,
+  billingProfile = DEFAULT_BILLING_PROFILE,
   onAddInstallment,
   onEdit,
   onUpdated,
@@ -839,6 +878,7 @@ export function PaymentDetailDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   isAdmin: boolean;
+  billingProfile?: BillingProfileDTO;
   onAddInstallment: (payment: PaymentRecordDTO) => void;
   onEdit?: (payment: PaymentRecordDTO) => void;
   onUpdated: (payment: PaymentRecordDTO) => void;
@@ -963,6 +1003,22 @@ export function PaymentDetailDrawer({
 
             {/* Metadata & Actions */}
             <div className="flex flex-wrap items-center gap-gutter-sm">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => downloadInvoicePdf(payment, billingProfile)}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Invoice PDF</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => previewInvoicePdf(payment, billingProfile)}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print</span>
+              </Button>
               {payment.status !== 'WAIVED' && payment.status !== 'PAID' && payment.balanceAmount > 0 && (
                 <Button size="sm" onClick={() => onAddInstallment(payment)}>
                   <IndianRupee className="w-3.5 h-3.5" />
@@ -974,7 +1030,7 @@ export function PaymentDetailDrawer({
                   size="sm"
                   variant="secondary"
                   className="text-[#16A34A] dark:text-[#25D366] border-[#25D366]/40 hover:bg-[#25D366]/10"
-                  onClick={() => openWhatsAppReminder(payment, showToast)}
+                  onClick={() => openWhatsAppReminder(payment, showToast, billingProfile)}
                 >
                   <WhatsAppIcon className="w-3.5 h-3.5" />
                   <span>Send on WhatsApp</span>
@@ -1015,11 +1071,47 @@ export function PaymentDetailDrawer({
               )}
             </div>
 
+            {/* Itemized Breakdown (when created from Quotation) */}
+            {payment.lineItems && payment.lineItems.length > 0 && (
+              <div className="space-y-gutter-xs">
+                <h3 className="font-headline text-headline-sm text-on-surface">
+                  Invoice Particulars ({payment.lineItems.length})
+                </h3>
+                <div className="border border-outline-variant rounded-md divide-y divide-outline-variant">
+                  {payment.lineItems.map((li, i) => (
+                    <div
+                      key={li.id || i}
+                      className="px-gutter-md py-gutter-sm flex items-start justify-between gap-gutter-md bg-surface"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-label text-label-md text-on-surface">{li.title}</p>
+                        {li.description && (
+                          <p className="font-body text-body-sm text-on-surface-variant whitespace-pre-line">
+                            {li.description}
+                          </p>
+                        )}
+                      </div>
+                      <span className="font-label text-label-md text-on-surface tabular-nums shrink-0">
+                        {li.qty > 1 ? `${li.qty} x ` : ''}
+                        {formatInr(li.amount)}
+                      </span>
+                    </div>
+                  ))}
+                  {Boolean(payment.discount && payment.discount > 0) && (
+                    <div className="px-gutter-md py-gutter-xs flex items-center justify-between bg-surface-container-low font-body text-body-sm text-success">
+                      <span>Discount</span>
+                      <span className="tabular-nums">-{formatInr(payment.discount)}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Installment Timeline */}
             <div className="space-y-gutter-sm">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline text-headline-sm text-on-surface">
-                  Installment History ({payment.installments.length})
+                  Receipts &amp; Installment History ({payment.installments.length})
                 </h3>
               </div>
 
@@ -1036,6 +1128,9 @@ export function PaymentDetailDrawer({
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-gutter-sm flex-wrap">
+                          <span className="font-mono text-mono-sm text-primary font-semibold">
+                            {inst.receiptNo}
+                          </span>
                           <span className="font-headline text-headline-sm text-success tabular-nums">
                             {formatInr(inst.amount)}
                           </span>
@@ -1058,18 +1153,40 @@ export function PaymentDetailDrawer({
                           Logged by {inst.recordedByName}
                         </p>
                       </div>
-                      {payment.status !== 'WAIVED' && (
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleDeleteInstallment(inst.id)}
-                          disabled={deletingTxId === inst.id}
-                          title="Delete installment"
-                          aria-label="Delete installment"
-                          className="p-1.5 rounded text-on-surface-variant hover:text-error hover:bg-error-container/40 disabled:opacity-50"
+                          onClick={() => downloadReceiptPdf(payment, inst, billingProfile)}
+                          title={`Download Receipt ${inst.receiptNo}`}
+                          aria-label={`Download Receipt ${inst.receiptNo}`}
+                          className="p-1.5 rounded text-on-surface-variant hover:text-primary hover:bg-surface-container"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Download className="w-4 h-4" />
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openWhatsAppReceipt(payment, inst, billingProfile, showToast)
+                          }
+                          title={`Send Receipt ${inst.receiptNo} on WhatsApp`}
+                          aria-label={`Send Receipt ${inst.receiptNo} on WhatsApp`}
+                          className="p-1.5 rounded text-[#16A34A] dark:text-[#25D366] hover:bg-[#25D366]/10"
+                        >
+                          <WhatsAppIcon className="w-4 h-4" />
+                        </button>
+                        {payment.status !== 'WAIVED' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteInstallment(inst.id)}
+                            disabled={deletingTxId === inst.id}
+                            title="Delete installment"
+                            aria-label="Delete installment"
+                            className="p-1.5 rounded text-on-surface-variant hover:text-error hover:bg-error-container/40 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

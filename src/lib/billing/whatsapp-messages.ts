@@ -1,0 +1,126 @@
+import { formatDate, formatInr, normalizeWhatsAppPhone } from '@/lib/utils';
+import { PAYMENT_MODE_LABELS, PaymentMode } from '@/models/constants';
+import { QuotationLineItemDTO } from './quotation-helpers';
+
+export function formatQuotationWhatsAppMessage(params: {
+  clientName: string;
+  code: string;
+  title: string;
+  lineItems: QuotationLineItemDTO[];
+  subtotal: number;
+  discount: number;
+  totalAmount: number;
+  validUntil?: Date | string | null;
+  includedRequiredDocs?: string[];
+  consultancyName?: string;
+}): string {
+  const itemLines = params.lineItems.map((li, idx) => {
+    const qtyLabel = li.qty > 1 ? ` x${li.qty}` : '';
+    return `${idx + 1}. ${li.title}${qtyLabel} — ${formatInr(li.amount)}`;
+  });
+
+  const discountLine = params.discount > 0 ? [`Discount: -${formatInr(params.discount)}`] : [];
+  const validLine = params.validUntil ? [`Valid Until: ${formatDate(params.validUntil)}`] : [];
+  const docs = (params.includedRequiredDocs || []).filter(Boolean);
+  const docsSection =
+    docs.length > 0
+      ? ['', 'Documents Needed Upon Approval:', ...docs.slice(0, 10).map((d, i) => `• ${i + 1}. ${d}`)]
+      : [];
+
+  return [
+    `Hello ${params.clientName},`,
+    '',
+    `Please find the fee proposal *${params.code}* for *${params.title}*:`,
+    '',
+    ...itemLines,
+    '',
+    ...discountLine,
+    `Total Payable: *${formatInr(params.totalAmount)}*`,
+    ...validLine,
+    ...docsSection,
+    '',
+    `Please let us know if you would like to proceed${params.consultancyName ? ` — ${params.consultancyName}` : ''}.`,
+  ].join('\n');
+}
+
+export function buildWhatsAppQuotationUrl(params: {
+  phone?: string | null;
+  clientName: string;
+  code: string;
+  title: string;
+  lineItems: QuotationLineItemDTO[];
+  subtotal: number;
+  discount: number;
+  totalAmount: number;
+  validUntil?: Date | string | null;
+  includedRequiredDocs?: string[];
+  consultancyName?: string;
+}): { url: string; hasPhone: boolean; message: string } {
+  const message = formatQuotationWhatsAppMessage(params);
+  const normalizedPhone = normalizeWhatsAppPhone(params.phone);
+  const base = normalizedPhone ? `https://wa.me/${normalizedPhone}` : 'https://wa.me/';
+  return {
+    url: `${base}?text=${encodeURIComponent(message)}`,
+    hasPhone: Boolean(normalizedPhone),
+    message,
+  };
+}
+
+export function formatReceiptWhatsAppMessage(params: {
+  clientName: string;
+  receiptNo: string;
+  invoiceCode: string;
+  title: string;
+  installmentAmount: number;
+  mode: PaymentMode;
+  reference?: string;
+  paidAt: Date | string;
+  totalBilled: number;
+  totalPaid: number;
+  consultancyName?: string;
+}): string {
+  const balance = Math.max(0, params.totalBilled - params.totalPaid);
+  const refLine = params.reference?.trim() ? [`Ref / UTR: ${params.reference.trim()}`] : [];
+
+  return [
+    `Hello ${params.clientName},`,
+    '',
+    `Thank you! We acknowledge receipt of your payment (*${params.receiptNo}*).`,
+    '',
+    `Invoice: ${params.invoiceCode} — ${params.title}`,
+    `Amount Received: *${formatInr(params.installmentAmount)}*`,
+    `Mode: ${PAYMENT_MODE_LABELS[params.mode] || params.mode}`,
+    `Date: ${formatDate(params.paidAt)}`,
+    ...refLine,
+    '',
+    `Total Fee: ${formatInr(params.totalBilled)} | Paid: ${formatInr(params.totalPaid)} | Balance: ${
+      balance === 0 ? '₹0 (Settled in Full)' : formatInr(balance)
+    }`,
+    '',
+    `Warm regards,${params.consultancyName ? `\n${params.consultancyName}` : ''}`,
+  ].join('\n');
+}
+
+export function buildWhatsAppReceiptUrl(params: {
+  phone?: string | null;
+  clientName: string;
+  receiptNo: string;
+  invoiceCode: string;
+  title: string;
+  installmentAmount: number;
+  mode: PaymentMode;
+  reference?: string;
+  paidAt: Date | string;
+  totalBilled: number;
+  totalPaid: number;
+  consultancyName?: string;
+}): { url: string; hasPhone: boolean; message: string } {
+  const message = formatReceiptWhatsAppMessage(params);
+  const normalizedPhone = normalizeWhatsAppPhone(params.phone);
+  const base = normalizedPhone ? `https://wa.me/${normalizedPhone}` : 'https://wa.me/';
+  return {
+    url: `${base}?text=${encodeURIComponent(message)}`,
+    hasPhone: Boolean(normalizedPhone),
+    message,
+  };
+}

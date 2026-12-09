@@ -4,13 +4,17 @@ import {
   Client,
   ClientType,
   getNextPaymentCode,
+  getNextReceiptCode,
+  OrgType,
   PaymentMode,
   PaymentRecord,
   PaymentStatus,
+  QuotationFeeType,
   Task,
 } from '@/models';
 import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
+import { getBillingProfile } from '@/lib/billing/billing-profile';
 import {
   computePaymentKpis,
   computePaymentStatus,
@@ -18,6 +22,7 @@ import {
   isPaymentOverdue,
   PaymentFilterParams,
   PaymentInstallmentDTO,
+  PaymentLineItemDTO,
   PaymentRecordDTO,
   PaymentScopeFilter,
   PaymentSortOption,
@@ -56,7 +61,15 @@ interface PopulatedClientRef {
   name?: string;
   phone?: string;
   clientType?: ClientType;
+  orgType?: OrgType;
+  registrationNumber?: string;
+  contactPerson?: string;
+  email?: string;
+  city?: string;
 }
+
+const CLIENT_POPULATE_FIELDS =
+  'name clientType phone orgType registrationNumber contactPerson email city';
 
 interface PopulatedTaskRef {
   _id: Types.ObjectId;
@@ -86,8 +99,9 @@ export function mapPaymentDocToDTO(doc: any): PaymentRecordDTO {
   const installments: PaymentInstallmentDTO[] = Array.isArray(doc.installments)
     ? [...doc.installments]
         .sort((a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime())
-        .map((inst) => ({
+        .map((inst, idx, arr) => ({
           id: String(inst._id),
+          receiptNo: inst.receiptNo || `RCP-${doc.code}-${arr.length - idx}`,
           amount: Number(inst.amount),
           mode: inst.mode as PaymentMode,
           reference: inst.reference || '',
@@ -96,6 +110,28 @@ export function mapPaymentDocToDTO(doc: any): PaymentRecordDTO {
           recordedById: String(inst.recordedById),
           recordedByName: inst.recordedByName || 'Team Member',
         }))
+    : [];
+
+  const lineItems: PaymentLineItemDTO[] = Array.isArray(doc.lineItems)
+    ? doc.lineItems.map(
+        (li: {
+          _id?: unknown;
+          title?: string;
+          description?: string;
+          feeType?: QuotationFeeType;
+          qty?: number;
+          rate?: number;
+          amount?: number;
+        }) => ({
+          id: li._id ? String(li._id) : undefined,
+          title: li.title || '',
+          description: li.description || '',
+          feeType: (li.feeType as QuotationFeeType) || 'PROFESSIONAL',
+          qty: Number(li.qty ?? 1),
+          rate: Number(li.rate ?? 0),
+          amount: Number(li.amount ?? 0),
+        })
+      )
     : [];
 
   const lastPaidAt = installments.length > 0 ? installments[0].paidAt : null;
@@ -108,10 +144,18 @@ export function mapPaymentDocToDTO(doc: any): PaymentRecordDTO {
     clientName: clientObj?.name || 'Unknown Client',
     clientPhone: clientObj?.phone || '',
     clientType: clientObj?.clientType || 'CLIENT',
+    clientOrgType: clientObj?.orgType,
+    clientRegistrationNumber: clientObj?.registrationNumber || '',
+    clientContactPerson: clientObj?.contactPerson || '',
+    clientEmail: clientObj?.email || '',
+    clientCity: clientObj?.city || '',
     taskId,
     taskCode: taskObj?.code || null,
     taskTitle: taskObj?.title || null,
+    quotationId: doc.quotationId ? String(doc.quotationId) : null,
     title: doc.title,
+    lineItems,
+    discount: Number(doc.discount ?? 0),
     billedAmount,
     paidAmount,
     balanceAmount,
@@ -133,7 +177,7 @@ export async function getPaymentById(paymentId: string): Promise<PaymentRecordDT
   }
   await connectDB();
   const doc = await PaymentRecord.findById(paymentId)
-    .populate('clientId', 'name clientType phone')
+    .populate('clientId', CLIENT_POPULATE_FIELDS)
     .populate('taskId', 'code title')
     .lean();
   if (!doc) {
@@ -198,6 +242,8 @@ export async function createPaymentRecord(
       input.initialInstallment && initialPaidDate
         ? [
             {
+              _id: new Types.ObjectId(),
+              receiptNo: await getNextReceiptCode(session),
               amount: input.initialInstallment.amount,
               mode: input.initialInstallment.mode,
               reference: input.initialInstallment.reference || '',
@@ -295,9 +341,11 @@ export async function addInstallmentRecord(
       );
     }
 
+    const receiptNo = await getNextReceiptCode(session);
     const nextStatus = computePaymentStatus(payment.billedAmount, newPaidAmount);
     const newInstallment = {
       _id: new Types.ObjectId(),
+      receiptNo,
       amount: input.amount,
       mode: input.mode,
       reference: input.reference || '',
@@ -478,7 +526,7 @@ export async function listAllPayments(params: PaymentFilterParams = {}): Promise
 }> {
   await connectDB();
   const docs = await PaymentRecord.find({})
-    .populate('clientId', 'name clientType phone')
+    .populate('clientId', CLIENT_POPULATE_FIELDS)
     .populate('taskId', 'code title')
     .sort({ createdAt: -1 })
     .lean();
@@ -498,7 +546,7 @@ export async function getTaskPayments(taskId: string): Promise<{
   }
   await connectDB();
   const docs = await PaymentRecord.find({ taskId })
-    .populate('clientId', 'name clientType phone')
+    .populate('clientId', CLIENT_POPULATE_FIELDS)
     .populate('taskId', 'code title')
     .sort({ createdAt: -1 })
     .lean();
@@ -527,7 +575,7 @@ export async function getClientPayments(clientId: string): Promise<{
   }
   await connectDB();
   const docs = await PaymentRecord.find({ clientId })
-    .populate('clientId', 'name clientType phone')
+    .populate('clientId', CLIENT_POPULATE_FIELDS)
     .populate('taskId', 'code title')
     .sort({ createdAt: -1 })
     .lean();
@@ -541,7 +589,7 @@ export async function getClientPayments(clientId: string): Promise<{
 
 export async function getAdminPaymentsWorkspaceData() {
   await connectDB();
-  const [{ payments, kpis }, clientDocs, taskDocs] = await Promise.all([
+  const [{ payments, kpis }, clientDocs, taskDocs, billingProfile] = await Promise.all([
     listAllPayments(),
     Client.find({ status: 'ACTIVE' }).select('name clientType').sort({ name: 1 }).lean(),
     Task.find({ status: { $ne: 'ARCHIVED' } })
@@ -549,6 +597,7 @@ export async function getAdminPaymentsWorkspaceData() {
       .select('code title clientId dueDate serviceCategoryId')
       .sort({ createdAt: -1 })
       .lean(),
+    getBillingProfile(),
   ]);
 
   const clients = clientDocs.map((c) => ({
@@ -573,5 +622,5 @@ export async function getAdminPaymentsWorkspaceData() {
     };
   });
 
-  return { payments, kpis, clients, tasks };
+  return { payments, kpis, clients, tasks, billingProfile };
 }

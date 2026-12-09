@@ -79,6 +79,20 @@ export default async function AdminSettingsPage() {
             settingsDoc?.requireAdminApprovalForCompletion ?? false,
           deadlineReminderHours: settingsDoc?.deadlineReminderHours ?? 24,
           sessionTimeoutMinutes: settingsDoc?.sessionTimeoutMinutes ?? 60,
+          bankName: settingsDoc?.bankName || '',
+          accountName: settingsDoc?.accountName || '',
+          accountNumber: settingsDoc?.accountNumber || '',
+          ifscCode: settingsDoc?.ifscCode || '',
+          upiId: settingsDoc?.upiId || '',
+          defaultQuoteNotes:
+            settingsDoc?.defaultQuoteNotes ||
+            'Thank you for considering our consultancy for your NGO compliance and registration needs.',
+          defaultQuoteTerms:
+            settingsDoc?.defaultQuoteTerms ||
+            'The nature of services, deliverables, and timelines are specified in this proposal. Statutory / Government fees and challans are payable on an actual basis.',
+          defaultInvoiceTerms:
+            settingsDoc?.defaultInvoiceTerms ||
+            'Please settle balance fees on or before the due date via UPI or Bank Transfer. Mention the Invoice number in payment remarks.',
         }}
         initialSessions={sessions.map((s) => ({
           id: String(s._id),

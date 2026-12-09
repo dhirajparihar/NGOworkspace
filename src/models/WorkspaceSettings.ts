@@ -15,6 +15,14 @@ export interface IWorkspaceSettings extends Document {
   requireAdminApprovalForCompletion: boolean;
   deadlineReminderHours: 24 | 48 | 72;
   sessionTimeoutMinutes: 30 | 60 | 240 | 480;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  ifscCode: string;
+  upiId: string;
+  defaultQuoteNotes: string;
+  defaultQuoteTerms: string;
+  defaultInvoiceTerms: string;
   updatedAt: Date;
 }
 
@@ -33,6 +41,25 @@ const WorkspaceSettingsSchema = new Schema<IWorkspaceSettings>(
     requireAdminApprovalForCompletion: { type: Boolean, default: false },
     deadlineReminderHours: { type: Number, enum: [24, 48, 72], default: 24 },
     sessionTimeoutMinutes: { type: Number, enum: [30, 60, 240, 480], default: 60 },
+    bankName: { type: String, default: '' },
+    accountName: { type: String, default: '' },
+    accountNumber: { type: String, default: '' },
+    ifscCode: { type: String, default: '' },
+    upiId: { type: String, default: '' },
+    defaultQuoteNotes: {
+      type: String,
+      default: 'Thank you for considering our consultancy for your NGO compliance and registration needs.',
+    },
+    defaultQuoteTerms: {
+      type: String,
+      default:
+        'The nature of services, deliverables, and timelines are specified in this proposal. Statutory / Government fees and challans are payable on an actual basis.',
+    },
+    defaultInvoiceTerms: {
+      type: String,
+      default:
+        'Please settle balance fees on or before the due date via UPI or Bank Transfer. Mention the Invoice number in payment remarks.',
+    },
   },
   { timestamps: true, collection: 'workspace_settings' }
 );

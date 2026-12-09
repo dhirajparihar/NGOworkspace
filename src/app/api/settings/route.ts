@@ -20,6 +20,14 @@ const updateSettingsSchema = z.object({
   sessionTimeoutMinutes: z
     .union([z.literal(30), z.literal(60), z.literal(240), z.literal(480)])
     .optional(),
+  bankName: z.string().trim().max(120).optional(),
+  accountName: z.string().trim().max(120).optional(),
+  accountNumber: z.string().trim().max(60).optional(),
+  ifscCode: z.string().trim().max(30).optional(),
+  upiId: z.string().trim().max(100).optional(),
+  defaultQuoteNotes: z.string().trim().max(1000).optional(),
+  defaultQuoteTerms: z.string().trim().max(1500).optional(),
+  defaultInvoiceTerms: z.string().trim().max(1500).optional(),
 });
 
 export async function PATCH(req: NextRequest) {
