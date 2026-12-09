@@ -14,6 +14,7 @@ import {
 } from '@/lib/services/payment-service';
 import { getClientDetailPageData } from '@/lib/services/client-view-service';
 import { AuthUserDTO } from '@/lib/auth/session';
+import { computePaymentStatus } from '@/lib/payments/payment-helpers';
 
 let replset: MongoMemoryReplSet;
 
@@ -255,5 +256,30 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
       isAdmin: true,
     });
     expect(adminClientDetail?.payments).toHaveLength(2);
+
+    // 8. ₹0 invoice settles immediately as PAID instead of staying UNPAID forever
+    expect(computePaymentStatus(0, 0)).toBe('PAID');
+    const zeroPay = await createPaymentRecord(employee, {
+      clientId: String(clientB._id),
+      title: 'Zero Fee Exemption Certificate',
+      billedAmount: 0,
+    });
+    expect(zeroPay.status).toBe('PAID');
+
+    // 9. Concurrent update + installment never loses paidAmount or miscomputes status
+    const results = await Promise.allSettled([
+      updatePaymentRecord(employee, pay1.id, { notes: 'Concurrent note update' }),
+      addInstallmentRecord(employee, pay1.id, {
+        amount: 2000,
+        mode: 'CASH',
+        reference: 'CASH/RACE',
+        paidAt: '2026-12-08',
+        note: 'Concurrent installment',
+      }),
+    ]);
+    const finalPay1 = (await getTaskPayments(String(task1._id))).payments[0];
+    const installmentSucceeded = results[1].status === 'fulfilled';
+    expect(finalPay1.paidAmount).toBe(installmentSucceeded ? 7000 : 5000);
+    expect(finalPay1.status).toBe('PARTIAL');
   });
 });

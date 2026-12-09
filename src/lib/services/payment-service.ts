@@ -423,24 +423,49 @@ export async function updatePaymentRecord(
       );
     }
 
-    if (input.title !== undefined) payment.title = input.title;
-    if (input.billedAmount !== undefined) payment.billedAmount = input.billedAmount;
-    if (parsedDueDate !== undefined) payment.dueDate = parsedDueDate;
-    if (input.notes !== undefined) payment.notes = input.notes;
+    const nextTitle = input.title !== undefined ? input.title : payment.title;
+    const nextBilled = input.billedAmount !== undefined ? input.billedAmount : payment.billedAmount;
+    const nextDueDate = parsedDueDate !== undefined ? parsedDueDate : payment.dueDate;
+    const nextNotes = input.notes !== undefined ? input.notes : payment.notes;
 
     const currentStatus =
       input.status === 'WAIVED'
         ? 'WAIVED'
         : input.status && payment.status === 'WAIVED'
-          ? computePaymentStatus(payment.billedAmount, payment.paidAmount)
+          ? computePaymentStatus(nextBilled, payment.paidAmount)
           : payment.status === 'WAIVED'
             ? 'WAIVED'
             : undefined;
 
-    payment.status = computePaymentStatus(payment.billedAmount, payment.paidAmount, currentStatus);
-    payment.lastUpdatedById = new Types.ObjectId(actor.id);
+    const nextStatus = computePaymentStatus(nextBilled, payment.paidAmount, currentStatus);
 
-    await payment.save({ session: session ?? undefined });
+    const updated = await PaymentRecord.findOneAndUpdate(
+      {
+        _id: paymentId,
+        paidAmount: payment.paidAmount,
+        ...(payment.__v !== undefined ? { __v: payment.__v } : {}),
+      },
+      {
+        $set: {
+          title: nextTitle,
+          billedAmount: nextBilled,
+          dueDate: nextDueDate,
+          notes: nextNotes,
+          status: nextStatus,
+          lastUpdatedById: new Types.ObjectId(actor.id),
+        },
+        $inc: { __v: 1 },
+      },
+      { new: true, session: session ?? undefined }
+    );
+
+    if (!updated) {
+      throw new ApiError(
+        409,
+        'PAYMENT_CONFLICT',
+        'Payment record was updated concurrently. Please retry.'
+      );
+    }
   });
 
   return getPaymentById(paymentId);

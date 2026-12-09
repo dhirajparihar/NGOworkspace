@@ -209,4 +209,114 @@ describe('Reports Revenue & Billing Analytics', () => {
     expect(filtered.kpis.collectedInPeriod).toBe(10000);
     expect(filtered.kpis.quoteConversionRatePct).toBe(100);
   });
+
+  it('splits multi-service quotation revenue proportionally across services and filters', async () => {
+    await Promise.all([
+      PaymentRecord.deleteMany({}),
+      Quotation.deleteMany({}),
+      Task.deleteMany({}),
+    ]);
+
+    const admin = (await User.findOne({ email: 'reports@ngojankari.in' }).lean())!;
+    const client = (await Client.findOne({ name: 'Narmada Foundation' }).lean())!;
+    const svc12A = (await ServiceCategory.findOne({ name: 'Permanent 12A' }).lean())!;
+    const svcFCRA = (await ServiceCategory.findOne({ name: 'FCRA Filing' }).lean())!;
+
+    const since = new Date('2026-12-01T00:00:00.000+05:30');
+    const now = new Date('2026-12-09T12:00:00.000+05:30');
+
+    const primary12ATask = await Task.create({
+      code: 'TSK-399',
+      title: '12A Task from Combined Quote',
+      clientId: client._id,
+      serviceCategoryId: svc12A._id,
+      createdById: admin._id,
+      currentOwnerId: admin._id,
+      status: 'IN_PROGRESS',
+      priority: 'HIGH',
+      dueDate: now,
+      lastUpdatedById: admin._id,
+      createdAt: now,
+    });
+
+    // Multi-service quotation: 12A (₹10,000 = 1/3) + FCRA (₹20,000 = 2/3) = ₹30,000 total
+    const comboQuote = await Quotation.create({
+      code: 'QT-399',
+      clientId: client._id,
+      title: '12A + FCRA Combo Proposal',
+      status: 'CONVERTED',
+      issueDate: now,
+      lineItems: [
+        {
+          serviceCategoryId: svc12A._id,
+          title: 'Permanent 12A',
+          feeType: 'PROFESSIONAL',
+          qty: 1,
+          rate: 10000,
+          amount: 10000,
+        },
+        {
+          serviceCategoryId: svcFCRA._id,
+          title: 'FCRA Filing',
+          feeType: 'PROFESSIONAL',
+          qty: 1,
+          rate: 20000,
+          amount: 20000,
+        },
+      ],
+      subtotal: 30000,
+      discount: 0,
+      totalAmount: 30000,
+      linkedTaskId: primary12ATask._id,
+      createdById: admin._id,
+      createdByName: admin.name,
+      lastUpdatedById: admin._id,
+      createdAt: now,
+    });
+
+    await PaymentRecord.create({
+      code: 'INV-399',
+      clientId: client._id,
+      taskId: primary12ATask._id,
+      quotationId: comboQuote._id,
+      title: '12A + FCRA Combined Invoice',
+      billedAmount: 30000,
+      paidAmount: 15000,
+      status: 'PARTIAL',
+      installments: [
+        {
+          _id: new mongoose.Types.ObjectId(),
+          receiptNo: 'RCP-399',
+          amount: 15000,
+          mode: 'UPI',
+          reference: 'UPI/399',
+          paidAt: new Date('2026-12-06T12:00:00.000+05:30'),
+          recordedById: admin._id,
+          recordedByName: admin.name,
+        },
+      ],
+      createdById: admin._id,
+      createdByName: admin.name,
+      lastUpdatedById: admin._id,
+      createdAt: now,
+    });
+
+    const overall = await getBillingAnalytics({ since, now });
+    const row12A = overall.serviceRevenue.find((r) => r.name === 'Permanent 12A');
+    const rowFCRA = overall.serviceRevenue.find((r) => r.name === 'FCRA Filing');
+
+    expect(row12A).toMatchObject({ billed: 10000, collected: 5000, pending: 5000 });
+    expect(rowFCRA).toMatchObject({ billed: 20000, collected: 10000, pending: 10000 });
+
+    const onlyFCRA = await getBillingAnalytics({
+      since,
+      now,
+      serviceId: String(svcFCRA._id),
+    });
+    expect(onlyFCRA.kpis.invoicedInPeriod).toBe(20000);
+    expect(onlyFCRA.kpis.collectedInPeriod).toBe(10000);
+    expect(onlyFCRA.kpis.outstandingTotal).toBe(10000);
+    expect(onlyFCRA.serviceRevenue).toHaveLength(1);
+    expect(onlyFCRA.serviceRevenue[0].name).toBe('FCRA Filing');
+  });
 });

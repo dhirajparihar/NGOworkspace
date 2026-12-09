@@ -10,10 +10,10 @@ import {
   TaskPriority,
   TaskStatus,
   User,
-  WorkspaceSettings,
 } from '@/models';
 import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
+import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
 
 function getActorRoleSnapshot(
   actor: AuthUserDTO,
@@ -47,7 +47,7 @@ export async function createTaskRecord(
     const [client, service, settings] = await Promise.all([
       Client.findById(input.clientId).session(session),
       ServiceCategory.findById(input.serviceCategoryId).session(session),
-      WorkspaceSettings.findOne({ key: 'default' }).session(session).lean(),
+      getCachedWorkspaceSettings(),
     ]);
 
     if (!client) throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
@@ -165,9 +165,7 @@ export async function createTaskRecord(
 
 export async function pickUpTask(actor: AuthUserDTO, taskId: string) {
   return withTransaction(async (session) => {
-    const settings = await WorkspaceSettings.findOne({ key: 'default' })
-      .session(session)
-      .lean();
+    const settings = await getCachedWorkspaceSettings();
     if (actor.role !== 'ADMIN' && settings && !settings.allowEmployeePickup) {
       throw new ApiError(
         403,
@@ -234,7 +232,7 @@ export async function releaseTaskWithHandover(
   const releasedTask = await withTransaction(async (session) => {
     const [task, settings] = await Promise.all([
       Task.findById(taskId).session(session),
-      WorkspaceSettings.findOne({ key: 'default' }).session(session).lean(),
+      getCachedWorkspaceSettings(),
     ]);
 
     if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
@@ -342,7 +340,7 @@ export async function reassignTask(
   return withTransaction(async (session) => {
     const [task, settings] = await Promise.all([
       Task.findById(taskId).session(session),
-      WorkspaceSettings.findOne({ key: 'default' }).session(session).lean(),
+      getCachedWorkspaceSettings(),
     ]);
 
     if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
@@ -437,10 +435,17 @@ export async function changeTaskStatus(
   await connectDB();
   const [task, settings] = await Promise.all([
     Task.findById(taskId).session(session ?? null),
-    WorkspaceSettings.findOne({ key: 'default' }).session(session ?? null).lean(),
+    getCachedWorkspaceSettings(),
   ]);
 
   if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
+  if (task.status === 'ARCHIVED') {
+    throw new ApiError(
+      400,
+      'TASK_ARCHIVED',
+      'Archived tasks cannot change status.'
+    );
+  }
 
   let resolvedStatus: TaskStatus = nextStatus;
   if (

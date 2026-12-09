@@ -207,5 +207,24 @@ describe('NGO Quotation Lifecycle & Atomic Conversion', () => {
     const qSearch = await listAllQuotations({ q: 'CSR-1', page: 1, limit: 10 });
     expect(qSearch.quotations).toHaveLength(1);
     expect(qSearch.quotations[0].code).toBe(qt4.code);
+
+    // 7. Partial PATCH discount > subtotal fails with 400 VALIDATION_ERROR (does not silently clamp)
+    await expect(
+      updateQuotationRecord(employee, qt3.id, { discount: 30000 })
+    ).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+
+    // 8. Custom-only quotation cannot lock as CONVERTED with 0 tasks and createInvoice: false
+    const qtCustomOnly = await createQuotationRecord(employee, {
+      clientId: String(lead._id),
+      title: 'Custom Advisory Quote',
+      lineItems: [{ title: 'Custom Advisory', feeType: 'PROFESSIONAL', qty: 1, rate: 5000 }],
+    });
+    await expect(
+      convertQuotationRecord(employee, qtCustomOnly.id, {
+        createTasks: true,
+        createInvoice: false,
+        convertLeadToClient: false,
+      })
+    ).rejects.toMatchObject({ status: 400, code: 'NOTHING_TO_CONVERT' });
   });
 });

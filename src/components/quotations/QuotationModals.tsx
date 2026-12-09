@@ -902,6 +902,20 @@ export function ConvertQuotationModal({
       return;
     }
 
+    let parsedAdvance: number | undefined;
+    if (createInvoice && recordAdvance) {
+      const n = Number(advAmount);
+      if (!Number.isFinite(n) || n <= 0) {
+        showToast('Enter an advance payment greater than ₹0, or uncheck advance payment.', 'error');
+        return;
+      }
+      if (n > quotation.totalAmount) {
+        showToast('Advance payment cannot exceed quotation total.', 'error');
+        return;
+      }
+      parsedAdvance = n;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch(`/api/quotations/${quotation.id}/convert`, {
@@ -915,9 +929,9 @@ export function ConvertQuotationModal({
           invoiceDueDate: invoiceDueDate || null,
           initialOwnerId: initialOwnerId || null,
           initialInstallment:
-            createInvoice && recordAdvance && Number(advAmount) > 0
+            parsedAdvance !== undefined
               ? {
-                  amount: Number(advAmount),
+                  amount: parsedAdvance,
                   mode: advMode,
                   reference: advRef.trim(),
                   paidAt: advPaidAt,
@@ -1065,6 +1079,7 @@ export function ConvertQuotationModal({
                     <input
                       type="checkbox"
                       checked={recordAdvance}
+                      disabled={quotation.totalAmount <= 0}
                       onChange={(e) => setRecordAdvance(e.target.checked)}
                       className="rounded border-outline text-primary"
                     />

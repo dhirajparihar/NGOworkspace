@@ -104,7 +104,7 @@ export function computePaymentStatus(
   currentStatus?: PaymentStatus
 ): PaymentStatus {
   if (currentStatus === 'WAIVED') return 'WAIVED';
-  if (billedAmount > 0 && paidAmount >= billedAmount) return 'PAID';
+  if (billedAmount >= 0 && paidAmount >= billedAmount) return 'PAID';
   if (paidAmount > 0) return 'PARTIAL';
   return 'UNPAID';
 }

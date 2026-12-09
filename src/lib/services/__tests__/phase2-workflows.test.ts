@@ -355,6 +355,10 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
 
     const archived = await changeTaskStatus(empA, String(created._id), 'ARCHIVED');
     expect(archived.status).toBe('ARCHIVED');
+    await expect(changeTaskStatus(empA, String(created._id), 'IN_PROGRESS')).rejects.toMatchObject({
+      status: 400,
+      code: 'TASK_ARCHIVED',
+    });
 
     // Enforce WorkspaceSettings.allowEmployeeTransfer = false & requireAdminApprovalForCompletion = true
     await WorkspaceSettings.updateOne(

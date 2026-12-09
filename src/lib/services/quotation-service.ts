@@ -648,6 +648,14 @@ export async function updateQuotationRecord(
     const nextDiscount = input.discount !== undefined ? input.discount : existing.discount;
     const totals = computeQuotationTotals(nextItems, nextDiscount);
 
+    if (nextDiscount > totals.subtotal) {
+      throw new ApiError(
+        400,
+        'VALIDATION_ERROR',
+        'Discount cannot exceed quotation subtotal.'
+      );
+    }
+
     if (input.lineItems) {
       patch.lineItems = nextItems;
     }
@@ -805,6 +813,14 @@ export async function convertQuotationRecord(
         );
         createdTaskIds.push(createdTask._id as Types.ObjectId);
       }
+    }
+
+    if (createdTaskIds.length === 0 && !input.createInvoice) {
+      throw new ApiError(
+        400,
+        'NOTHING_TO_CONVERT',
+        'No linked catalog services were found to create tasks. Enable "Create Invoice" to convert this quotation.'
+      );
     }
 
     let createdInvoiceId: Types.ObjectId | null = null;

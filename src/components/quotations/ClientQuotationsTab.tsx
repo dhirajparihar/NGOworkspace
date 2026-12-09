@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ArrowRightLeft, Download, Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { QuotationDTO } from '@/lib/billing/quotation-helpers';
@@ -35,6 +36,7 @@ export function ClientQuotationsTab({
   billingProfile: BillingProfileDTO;
   isAdmin?: boolean;
 }) {
+  const router = useRouter();
   const { showToast } = useToast();
   const [quotations, setQuotations] = useState<QuotationDTO[]>(initialQuotations);
   useEffect(() => {
@@ -201,7 +203,10 @@ export function ClientQuotationsTab({
           if (!open) setConvertTarget(null);
         }}
         employees={employees}
-        onConverted={upsertQuotation}
+        onConverted={(q) => {
+          upsertQuotation(q);
+          router.refresh();
+        }}
       />
 
       <QuotationDetailDrawer

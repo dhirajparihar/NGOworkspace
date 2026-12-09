@@ -157,21 +157,61 @@ export async function getBillingAnalytics(params: {
     linkedTasks.map((t) => [String(t._id), String(t.serviceCategoryId)])
   );
 
-  // Map quotationId -> first serviceCategoryId (and set of all serviceCategoryIds)
+  const roundMoney = (n: number) => Math.round(n * 100) / 100;
+
+  // Map quotationId -> proportional service shares (and set of all serviceCategoryIds)
   const quoteServiceSetMap = new Map<string, Set<string>>();
-  const quotePrimaryServiceMap = new Map<string, string>();
+  const quoteServiceSharesMap = new Map<string, Array<{ serviceId: string; ratio: number }>>();
   for (const q of allQuotations) {
     const set = new Set<string>();
+    const amountByService = new Map<string, number>();
+    const countByService = new Map<string, number>();
+    let totalAmountSum = 0;
+    let totalLineCount = 0;
+
     for (const li of q.lineItems || []) {
+      const sid = li.serviceCategoryId ? String(li.serviceCategoryId) : 'general';
       if (li.serviceCategoryId) {
-        const sid = String(li.serviceCategoryId);
         set.add(sid);
-        if (!quotePrimaryServiceMap.has(String(q._id))) {
-          quotePrimaryServiceMap.set(String(q._id), sid);
+      }
+      const amt = Math.max(0, Number(li.amount ?? 0));
+      amountByService.set(sid, (amountByService.get(sid) ?? 0) + amt);
+      countByService.set(sid, (countByService.get(sid) ?? 0) + 1);
+      totalAmountSum += amt;
+      totalLineCount += 1;
+    }
+
+    const shares: Array<{ serviceId: string; ratio: number }> = [];
+    if (totalAmountSum > 0) {
+      for (const [sid, amt] of amountByService.entries()) {
+        if (amt > 0) {
+          shares.push({ serviceId: sid, ratio: amt / totalAmountSum });
         }
       }
+    } else if (totalLineCount > 0) {
+      for (const [sid, count] of countByService.entries()) {
+        shares.push({ serviceId: sid, ratio: count / totalLineCount });
+      }
     }
+
     quoteServiceSetMap.set(String(q._id), set);
+    quoteServiceSharesMap.set(String(q._id), shares);
+  }
+
+  const paymentSharesMap = new Map<string, Array<{ serviceId: string; ratio: number }>>();
+  for (const p of allPayments) {
+    const quoteShares = p.quotationId ? quoteServiceSharesMap.get(String(p.quotationId)) : undefined;
+    const taskSvc = p.taskId ? taskServiceMap.get(String(p.taskId)) : undefined;
+
+    if (
+      quoteShares &&
+      quoteShares.length > 0 &&
+      !(quoteShares.length === 1 && quoteShares[0].serviceId === 'general' && taskSvc)
+    ) {
+      paymentSharesMap.set(String(p._id), quoteShares);
+    } else {
+      paymentSharesMap.set(String(p._id), [{ serviceId: taskSvc || 'general', ratio: 1 }]);
+    }
   }
 
   const filteredQuotations = serviceObjectId
@@ -180,12 +220,8 @@ export async function getBillingAnalytics(params: {
 
   const filteredPayments = serviceObjectId
     ? allPayments.filter((p) => {
-        const taskSvc = p.taskId ? taskServiceMap.get(String(p.taskId)) : null;
-        if (taskSvc === String(serviceObjectId)) return true;
-        if (p.quotationId && quoteServiceSetMap.get(String(p.quotationId))?.has(String(serviceObjectId))) {
-          return true;
-        }
-        return false;
+        const shares = paymentSharesMap.get(String(p._id)) || [];
+        return shares.some((s) => s.serviceId === String(serviceObjectId));
       })
     : allPayments;
 
@@ -223,31 +259,39 @@ export async function getBillingAnalytics(params: {
 
   for (const p of filteredPayments) {
     const isWaived = p.status === 'WAIVED';
-    const billed = Number(p.billedAmount ?? 0);
-    const paid = Number(p.paidAmount ?? 0);
-    const balance = isWaived ? 0 : Math.max(0, billed - paid);
+    const shares = paymentSharesMap.get(String(p._id)) || [{ serviceId: 'general', ratio: 1 }];
+    const activeRatio = serviceObjectId
+      ? (shares.find((s) => s.serviceId === String(serviceObjectId))?.ratio ?? 0)
+      : 1;
+
+    const rawBilled = Number(p.billedAmount ?? 0);
+    const rawPaid = Number(p.paidAmount ?? 0);
+    const rawBalance = isWaived ? 0 : Math.max(0, rawBilled - rawPaid);
+
+    const billed = roundMoney(rawBilled * activeRatio);
+    const balance = isWaived ? 0 : Math.max(0, roundMoney(rawBalance * activeRatio));
 
     if (!isWaived && p.createdAt >= since && p.createdAt <= now) {
-      invoicedInPeriod += billed;
+      invoicedInPeriod = roundMoney(invoicedInPeriod + billed);
       invoicesCountInPeriod += 1;
     }
 
     if (!isWaived && balance > 0) {
-      outstandingTotal += balance;
+      outstandingTotal = roundMoney(outstandingTotal + balance);
       if (isPaymentOverdue(p.status, p.dueDate, nowMs) && p.dueDate) {
-        overdueAmount += balance;
+        overdueAmount = roundMoney(overdueAmount + balance);
         overdueCount += 1;
         const dueKey = toIstDateKey(new Date(p.dueDate));
         const daysLate = istKeyDayDiff(dueKey, todayIstKey);
         if (daysLate <= 15) {
           agingBuckets.b1_15.count += 1;
-          agingBuckets.b1_15.amount += balance;
+          agingBuckets.b1_15.amount = roundMoney(agingBuckets.b1_15.amount + balance);
         } else if (daysLate <= 30) {
           agingBuckets.b16_30.count += 1;
-          agingBuckets.b16_30.amount += balance;
+          agingBuckets.b16_30.amount = roundMoney(agingBuckets.b16_30.amount + balance);
         } else {
           agingBuckets.b31plus.count += 1;
-          agingBuckets.b31plus.amount += balance;
+          agingBuckets.b31plus.amount = roundMoney(agingBuckets.b31plus.amount + balance);
         }
       }
     }
@@ -255,20 +299,20 @@ export async function getBillingAnalytics(params: {
     if (!isWaived && p.createdAt >= sixMonthWindowStart && p.createdAt <= now) {
       const mKey = toIstMonthKey(new Date(p.createdAt));
       const slot = monthlyMap.get(mKey);
-      if (slot) slot.billed += billed;
+      if (slot) slot.billed = roundMoney(slot.billed + billed);
     }
 
     // Installments collected in period & monthly cashflow
     for (const inst of p.installments || []) {
       const paidAt = new Date(inst.paidAt);
-      const amt = Number(inst.amount ?? 0);
+      const amt = roundMoney(Number(inst.amount ?? 0) * activeRatio);
 
       if (paidAt >= since && paidAt <= now) {
-        collectedInPeriod += amt;
+        collectedInPeriod = roundMoney(collectedInPeriod + amt);
         receiptsCountInPeriod += 1;
         const m = modeAgg.get(inst.mode as PaymentMode);
         if (m) {
-          m.amount += amt;
+          m.amount = roundMoney(m.amount + amt);
           m.count += 1;
         }
       }
@@ -276,33 +320,36 @@ export async function getBillingAnalytics(params: {
       if (paidAt >= sixMonthWindowStart && paidAt <= now) {
         const mKey = toIstMonthKey(paidAt);
         const slot = monthlyMap.get(mKey);
-        if (slot) slot.collected += amt;
+        if (slot) slot.collected = roundMoney(slot.collected + amt);
       }
     }
 
-    // Service revenue grouping
+    // Proportional service revenue grouping (splits multi-service quotation invoices cleanly)
     if (!isWaived) {
-      const svcId =
-        (p.taskId ? taskServiceMap.get(String(p.taskId)) : undefined) ||
-        (p.quotationId ? quotePrimaryServiceMap.get(String(p.quotationId)) : undefined) ||
-        'general';
-      const svcName =
-        svcId === 'general'
-          ? 'General / Retainer'
-          : serviceNameMap.get(svcId) || 'Other NGO Service';
+      const sharesToAttribute = serviceObjectId
+        ? shares.filter((s) => s.serviceId === String(serviceObjectId))
+        : shares;
 
-      const prev = serviceRevMap.get(svcId) || {
-        name: svcName,
-        invoiceCount: 0,
-        billed: 0,
-        collected: 0,
-        pending: 0,
-      };
-      prev.invoiceCount += 1;
-      prev.billed += billed;
-      prev.collected += paid;
-      prev.pending += balance;
-      serviceRevMap.set(svcId, prev);
+      for (const share of sharesToAttribute) {
+        const svcId = share.serviceId;
+        const svcName =
+          svcId === 'general'
+            ? 'General / Retainer'
+            : serviceNameMap.get(svcId) || 'Other NGO Service';
+
+        const prev = serviceRevMap.get(svcId) || {
+          name: svcName,
+          invoiceCount: 0,
+          billed: 0,
+          collected: 0,
+          pending: 0,
+        };
+        prev.invoiceCount += 1;
+        prev.billed = roundMoney(prev.billed + rawBilled * share.ratio);
+        prev.collected = roundMoney(prev.collected + rawPaid * share.ratio);
+        prev.pending = roundMoney(prev.pending + rawBalance * share.ratio);
+        serviceRevMap.set(svcId, prev);
+      }
     }
   }
 
