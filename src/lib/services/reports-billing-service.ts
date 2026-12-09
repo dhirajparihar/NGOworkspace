@@ -114,6 +114,7 @@ export async function getBillingAnalytics(params: {
   since: Date;
   now?: Date;
   serviceId?: string;
+  preloadedServices?: Array<{ _id: unknown; name: string }>;
 }): Promise<BillingAnalyticsDTO> {
   await connectDB();
 
@@ -126,16 +127,30 @@ export async function getBillingAnalytics(params: {
 
   const sixMonthWindowStart = new Date(`${getLastSixIstMonths(now)[0].key}-01T00:00:00.000+05:30`);
 
-  const [services, allPayments, allQuotations, linkedTasks] = await Promise.all([
-    ServiceCategory.find({}).select('_id name').lean(),
+  const [services, allPayments, allQuotations] = await Promise.all([
+    params.preloadedServices
+      ? Promise.resolve(params.preloadedServices)
+      : ServiceCategory.find({}).select('_id name').lean(),
     PaymentRecord.find({})
       .select('taskId quotationId title billedAmount paidAmount status dueDate installments createdAt')
       .lean(),
     Quotation.find({})
       .select('status validUntil totalAmount lineItems createdAt')
       .lean(),
-    Task.find({ status: { $ne: 'ARCHIVED' } }).select('_id serviceCategoryId').lean(),
   ]);
+
+  const paymentTaskIds = Array.from(
+    new Set(allPayments.map((p) => (p.taskId ? String(p.taskId) : '')).filter(Boolean))
+  );
+  const linkedTasks =
+    paymentTaskIds.length > 0
+      ? await Task.find({
+          _id: { $in: paymentTaskIds.map((id) => new Types.ObjectId(id)) },
+          status: { $ne: 'ARCHIVED' },
+        })
+          .select('_id serviceCategoryId')
+          .lean()
+      : [];
 
   const serviceNameMap = new Map(services.map((s) => [String(s._id), s.name]));
   const taskServiceMap = new Map(

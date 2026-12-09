@@ -61,9 +61,9 @@ export default async function AdminReportsPage({
     return { idx, label: `W${idx + 1}`, start, end };
   });
 
-  const [counts, services, users, taskAggArr, handoverAgg, billingAnalytics] = await Promise.all([
+  const [counts, allServices, users, taskAggArr, handoverAgg] = await Promise.all([
     getShellCounts(user),
-    ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1 }).select('_id name').lean(),
+    ServiceCategory.find({}).sort({ sortOrder: 1 }).select('_id name isActive').lean(),
     User.find({ status: 'ACTIVE' }).select('_id name role').sort({ name: 1 }).lean(),
     Task.aggregate([
       { $match: taskMatch },
@@ -246,8 +246,15 @@ export default async function AdminReportsPage({
       },
       { $group: { _id: '$actorId', count: { $sum: 1 } } },
     ]),
-    getBillingAnalytics({ since, now, serviceId: serviceFilter }),
   ]);
+
+  const services = allServices.filter((s) => s.isActive !== false);
+  const billingAnalytics = await getBillingAnalytics({
+    since,
+    now,
+    serviceId: serviceFilter,
+    preloadedServices: allServices,
+  });
 
   const facet = taskAggArr[0] || {};
   const completedStats = facet.completedSummary?.[0] || {

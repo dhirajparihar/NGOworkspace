@@ -2,7 +2,8 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { User, IUser, UserSession, WorkspaceSettings, UserRole } from '@/models';
+import { User, IUser, UserSession, UserRole } from '@/models';
+import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
 import { generateOpaqueToken, hashToken, parseDeviceLabel } from './tokens';
 
 export const SESSION_COOKIE_NAME = 'ngo_session';
@@ -45,7 +46,7 @@ export async function createUserSession(
   options: { rememberMe?: boolean } = {}
 ): Promise<{ rawToken: string; expiresAt: Date; sessionId: string }> {
   await connectDB();
-  const settings = await WorkspaceSettings.findOne({ key: 'default' }).lean();
+  const settings = await getCachedWorkspaceSettings();
   const timeoutMinutes = settings?.sessionTimeoutMinutes ?? 60;
 
   const now = new Date();
@@ -101,7 +102,15 @@ export async function lookupSession(): Promise<SessionLookupResult> {
 
   await connectDB();
   const tokenHash = hashToken(rawToken);
-  const session = await UserSession.findOne({ tokenHash });
+
+  // Single populated session + user query instead of sequential round-trips
+  const [session, settings] = await Promise.all([
+    UserSession.findOne({ tokenHash })
+      .populate('userId', '_id name email phone title role status mustChangePassword')
+      .lean(),
+    getCachedWorkspaceSettings(),
+  ]);
+
   if (!session) {
     return { status: 'unauthenticated', reason: 'missing' };
   }
@@ -111,42 +120,43 @@ export async function lookupSession(): Promise<SessionLookupResult> {
   }
 
   const now = new Date();
-  if (session.expiresAt.getTime() <= now.getTime()) {
+  if (new Date(session.expiresAt).getTime() <= now.getTime()) {
     return { status: 'unauthenticated', reason: 'expired' };
   }
 
   if (!session.rememberMe) {
-    const settings = await WorkspaceSettings.findOne({ key: 'default' }).lean();
     const inactivityMs = (settings?.sessionTimeoutMinutes ?? 60) * 60 * 1000;
-    if (now.getTime() - session.lastSeenAt.getTime() > inactivityMs) {
-      session.revokedAt = now;
-      await session.save();
+    if (now.getTime() - new Date(session.lastSeenAt).getTime() > inactivityMs) {
+      await UserSession.updateOne({ _id: session._id }, { $set: { revokedAt: now } });
       return { status: 'unauthenticated', reason: 'expired' };
     }
   }
 
-  const user = await User.findById(session.userId)
-    .select('_id name email phone title role status mustChangePassword')
-    .lean();
-  if (!user || user.status !== 'ACTIVE') {
-    session.revokedAt = now;
-    await session.save();
+  const populatedUser =
+    session.userId && typeof session.userId === 'object' && 'email' in session.userId
+      ? (session.userId as unknown as Pick<
+          IUser,
+          '_id' | 'name' | 'email' | 'phone' | 'title' | 'role' | 'status' | 'mustChangePassword'
+        >)
+      : null;
+
+  if (!populatedUser || populatedUser.status !== 'ACTIVE') {
+    await UserSession.updateOne({ _id: session._id }, { $set: { revokedAt: now } });
     return { status: 'unauthenticated', reason: 'deactivated' };
   }
 
   // Throttle session & user activity writes to once per 60 seconds
-  if (now.getTime() - session.lastSeenAt.getTime() > 60_000) {
-    session.lastSeenAt = now;
+  if (now.getTime() - new Date(session.lastSeenAt).getTime() > 60_000) {
     await Promise.all([
-      session.save(),
-      User.updateOne({ _id: user._id }, { $set: { lastActivityAt: now } }),
+      UserSession.updateOne({ _id: session._id }, { $set: { lastSeenAt: now } }),
+      User.updateOne({ _id: populatedUser._id }, { $set: { lastActivityAt: now } }),
     ]);
   }
 
   return {
     status: 'authenticated',
     context: {
-      user: toAuthUserDTO(user),
+      user: toAuthUserDTO(populatedUser),
       sessionId: String(session._id),
     },
   };

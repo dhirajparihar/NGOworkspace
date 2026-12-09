@@ -4,6 +4,7 @@ import { connectDB } from '@/lib/db';
 import { WorkspaceSettings } from '@/models';
 import { TASK_PRIORITIES } from '@/models/constants';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
+import { invalidateWorkspaceSettingsCache } from '@/lib/settings-cache';
 
 const updateSettingsSchema = z.object({
   consultancyName: z.string().trim().min(2).optional(),
@@ -45,6 +46,8 @@ export async function PATCH(req: NextRequest) {
       { $set: parsed.data },
       { upsert: true, new: true }
     ).lean();
+
+    invalidateWorkspaceSettingsCache();
 
     return NextResponse.json({ settings: updated });
   } catch (err) {

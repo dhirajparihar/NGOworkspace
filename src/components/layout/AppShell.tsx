@@ -76,7 +76,7 @@ export function AppShell({
       } else if (
         document.visibilityState === 'visible' &&
         lastHiddenAt > 0 &&
-        Date.now() - lastHiddenAt >= 15_000
+        Date.now() - lastHiddenAt >= 60_000
       ) {
         lastHiddenAt = 0;
         router.refresh();

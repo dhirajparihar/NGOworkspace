@@ -1,12 +1,10 @@
-import { connectDB } from '@/lib/db';
-import { WorkspaceSettings } from '@/models';
+import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from './billing-types';
 
 export type { BillingProfileDTO };
 
 export async function getBillingProfile(): Promise<BillingProfileDTO> {
-  await connectDB();
-  const doc = await WorkspaceSettings.findOne({ key: 'default' }).lean();
+  const doc = await getCachedWorkspaceSettings();
   if (!doc) return { ...DEFAULT_BILLING_PROFILE };
 
   return {

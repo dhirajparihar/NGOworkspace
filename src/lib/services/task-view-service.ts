@@ -1,5 +1,6 @@
 import { connectDB } from '@/lib/db';
-import { Client, ServiceCategory, Task, User, WorkspaceSettings } from '@/models';
+import { Client, ServiceCategory, Task, User } from '@/models';
+import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
 import type { TaskRowDTO } from '@/components/tasks/TaskWorkspaceView';
 
 export const COMPLETED_WINDOW_DAYS = 30;
@@ -63,7 +64,7 @@ export async function getTasksWorkspaceData(options?: {
       .select('_id name price durationDays requiredDocuments')
       .lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
-    WorkspaceSettings.findOne({ key: 'default' }).lean(),
+    getCachedWorkspaceSettings(),
   ]);
 
   const initialTasks: TaskRowDTO[] = tasks.map((t) => ({
