@@ -31,7 +31,6 @@ function getActorRoleSnapshot(
 export async function createTaskRecord(
   actor: AuthUserDTO,
   input: {
-    title: string;
     description?: string;
     clientId: string;
     serviceCategoryId: string;
@@ -92,7 +91,6 @@ export async function createTaskRecord(
       [
         {
           code,
-          title: input.title,
           description: input.description || '',
           clientId: client._id,
           serviceCategoryId: service._id,
@@ -145,7 +143,7 @@ export async function createTaskRecord(
             userId: ownerUser._id,
             category: 'ASSIGNMENT',
             title: `Task Assigned to You · ${code}`,
-            body: `${actor.name} created ${input.title} (${client.name}) and assigned it to you.`,
+            body: `${actor.name} created ${service.name} (${client.name}) and assigned it to you.`,
             taskId: created._id,
             taskCode: code,
           },
@@ -312,12 +310,16 @@ export async function releaseTaskWithHandover(
       .lean();
 
     if (recipients.length > 0) {
+      const svc = await ServiceCategory.findById(releasedTask.serviceCategoryId)
+        .select('name')
+        .lean();
+      const serviceName = svc?.name || 'Deliverable';
       await Notification.insertMany(
         recipients.map((r) => ({
           userId: r._id,
           category: 'HANDOVER',
           title: `Task Released to Pool · ${releasedTask.code}`,
-          body: `${actor.name} released ${releasedTask.title} with a handover note. Available for pickup.`,
+          body: `${actor.name} released ${serviceName} with a handover note. Available for pickup.`,
           taskId: releasedTask._id,
           taskCode: releasedTask.code,
         })),
@@ -407,13 +409,18 @@ export async function reassignTask(
       String(nextOwner._id) !== actor.id &&
       nextOwner.notificationPrefs?.onAssigned !== false
     ) {
+      const svc = await ServiceCategory.findById(task.serviceCategoryId)
+        .session(session)
+        .select('name')
+        .lean();
+      const serviceName = svc?.name || 'Deliverable';
       await Notification.create(
         [
           {
             userId: nextOwner._id,
             category: 'ASSIGNMENT',
             title: `Task Assigned to You · ${task.code}`,
-            body: `${actor.name} assigned ${task.title} to you.`,
+            body: `${actor.name} assigned ${serviceName} to you.`,
             taskId: task._id,
             taskCode: task.code,
           },

@@ -40,7 +40,6 @@ import { RecurrenceCadence, TaskPriority, TaskStatus } from '@/models/constants'
 export interface CalendarTaskDTO {
   id: string;
   code: string;
-  title: string;
   clientId: string | null;
   clientName: string;
   serviceCategoryId: string | null;
@@ -722,9 +721,9 @@ export function ComplianceCalendarView({
                                 'block px-1.5 py-0.5 rounded font-label text-label-sm truncate hover:opacity-85',
                                 getTaskPillStyle(t.status, overdue)
                               )}
-                              title={`${t.code} — ${t.title} (${t.clientName})`}
+                              title={`${t.code} — ${t.serviceName} (${t.clientName})`}
                             >
-                              {t.code} {t.title}
+                              {t.code} {t.serviceName}
                             </Link>
                           );
                         })}
@@ -804,10 +803,10 @@ export function ComplianceCalendarView({
                             >
                               <div className="min-w-0">
                                 <div className="font-label text-label-lg text-on-surface truncate">
-                                  {t.code} · {t.title}
+                                  {t.code} · {t.serviceName}
                                 </div>
                                 <div className="font-body text-body-sm text-on-surface-variant truncate">
-                                  {t.clientName} · {t.serviceName} · {t.ownerName}
+                                  {t.clientName} · {t.ownerName}
                                 </div>
                               </div>
                               <span
@@ -1026,10 +1025,10 @@ export function ComplianceCalendarView({
                   >
                     <div className="min-w-0">
                       <div className="font-label text-label-lg text-on-surface truncate">
-                        {t.code} · {t.title}
+                        {t.code} · {t.serviceName}
                       </div>
                       <div className="font-body text-body-sm text-on-surface-variant truncate">
-                        {t.clientName} · {t.serviceName} · {t.ownerName}
+                        {t.clientName} · {t.ownerName}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">

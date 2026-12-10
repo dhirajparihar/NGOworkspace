@@ -26,7 +26,6 @@ export interface ILatestHandoverNote {
 
 export interface ITask extends Document {
   code: string;
-  title: string;
   description: string;
   clientId: Types.ObjectId;
   serviceCategoryId: Types.ObjectId;
@@ -74,7 +73,6 @@ const LatestHandoverNoteSchema = new Schema<ILatestHandoverNote>(
 const TaskSchema = new Schema<ITask>(
   {
     code: { type: String, required: true, unique: true, trim: true },
-    title: { type: String, required: true, trim: true },
     description: { type: String, default: '' },
     clientId: { type: Schema.Types.ObjectId, ref: 'Client', required: true },
     serviceCategoryId: { type: Schema.Types.ObjectId, ref: 'ServiceCategory', required: true },

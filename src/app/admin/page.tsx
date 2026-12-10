@@ -126,7 +126,7 @@ export default async function AdminDashboardPage({
       currentOwnerId: new Types.ObjectId(user.id),
       status: { $nin: ['COMPLETED', 'ARCHIVED'] },
     })
-      .select('code title clientId serviceCategoryId status dueDate')
+      .select('code clientId serviceCategoryId status dueDate')
       .populate('clientId', 'name')
       .populate('serviceCategoryId', 'name')
       .sort({ dueDate: 1 })
@@ -139,7 +139,7 @@ export default async function AdminDashboardPage({
         { status: { $in: ['RELEASED', 'AVAILABLE', 'AWAITING_CLIENT'] } },
       ],
     })
-      .select('code title clientId serviceCategoryId currentOwnerId status dueDate')
+      .select('code clientId serviceCategoryId currentOwnerId status dueDate')
       .populate('clientId', 'name')
       .populate('serviceCategoryId', 'name')
       .populate('currentOwnerId', 'name')
@@ -151,7 +151,7 @@ export default async function AdminDashboardPage({
       .sort({ name: 1 })
       .lean(),
     TaskActivity.find()
-      .populate('taskId', 'code title')
+      .populate('taskId', 'code')
       .sort({ createdAt: -1 })
       .limit(8)
       .lean(),
@@ -345,12 +345,11 @@ export default async function AdminDashboardPage({
                               {t.code}
                             </span>
                             <span className="font-label text-label-lg text-on-surface truncate">
-                              {t.title}
+                              {(t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable'}
                             </span>
                           </div>
                           <p className="font-body text-body-sm text-on-surface-variant truncate">
-                            {(t.clientId as unknown as { name?: string })?.name} ·{' '}
-                            {(t.serviceCategoryId as unknown as { name?: string })?.name}
+                            {(t.clientId as unknown as { name?: string })?.name}
                           </p>
                         </div>
                         <div className="flex items-center gap-gutter-sm shrink-0">
@@ -399,10 +398,7 @@ export default async function AdminDashboardPage({
                     <thead className="bg-surface-container-low border-b border-outline-variant">
                       <tr>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          Task &amp; Client
-                        </th>
-                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          Service Type
+                          Service &amp; Client
                         </th>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
                           Owner
@@ -427,16 +423,13 @@ export default async function AdminDashboardPage({
                                     {t.code}
                                   </span>
                                   <span className="font-label text-label-lg text-on-surface truncate">
-                                    {t.title}
+                                    {(t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable'}
                                   </span>
                                 </div>
                                 <span className="font-body text-body-sm text-on-surface-variant block truncate">
                                   {(t.clientId as unknown as { name?: string })?.name}
                                 </span>
                               </Link>
-                            </td>
-                            <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
-                              {(t.serviceCategoryId as unknown as { name?: string })?.name}
                             </td>
                             <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface">
                               {(t.currentOwnerId as unknown as { name?: string } | null)?.name || (

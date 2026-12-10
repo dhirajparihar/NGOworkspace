@@ -79,7 +79,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     });
 
     const task = await createTaskRecord(admin, {
-      title: '12A Registration Documentation',
       clientId: String(client._id),
       serviceCategoryId: String(service._id),
       initialOwnerId: null,
@@ -156,7 +155,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     const service = await ServiceCategory.create({ name: 'FCRA', sortOrder: 2 });
 
     const task = await createTaskRecord(admin, {
-      title: 'Q4 FCRA Return',
       clientId: String(client._id),
       serviceCategoryId: String(service._id),
       initialOwnerId: String(leavingDoc._id),
@@ -191,9 +189,8 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     const csv = formatTasksCsv([
       {
         code: 'TSK-101',
-        title: '=CMD("calc")',
         clientName: '+Global Water',
-        serviceName: '12A',
+        serviceName: '=CMD("calc")',
         ownerName: 'Maya Lin',
         status: 'IN_PROGRESS',
         priority: 'HIGH',
@@ -246,7 +243,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
 
     await expect(
       createTaskRecord(admin, {
-        title: 'Blocked Lead Task',
         clientId: String(leadOrg._id),
         serviceCategoryId: String(service!._id),
         initialOwnerId: null,
@@ -255,7 +251,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     ).rejects.toMatchObject({ code: 'CLIENT_IS_LEAD' });
 
     const createdForClient = await createTaskRecord(admin, {
-      title: 'Allowed Client Task',
       clientId: String(clientNov2022._id),
       serviceCategoryId: String(service!._id),
       initialOwnerId: null,
@@ -332,7 +327,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     const service = await ServiceCategory.create({ name: '80G Renewal', sortOrder: 3 });
 
     const created = await createTaskRecord(empA, {
-      title: '80G Application',
       clientId: String(client._id),
       serviceCategoryId: String(service._id),
       initialOwnerId: String(empBDoc._id),
@@ -366,7 +360,6 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
       { $set: { allowEmployeeTransfer: false, requireAdminApprovalForCompletion: true } }
     );
     const activeForSettings = await createTaskRecord(empA, {
-      title: 'Settings Enforcement Test',
       clientId: String(client._id),
       serviceCategoryId: String(service._id),
       initialOwnerId: String(empA.id),

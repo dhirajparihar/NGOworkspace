@@ -13,7 +13,7 @@ export default async function CalendarPage() {
   const [counts, tasks, rules, clients, services, users] = await Promise.all([
     getShellCounts(user),
     Task.find({ status: { $ne: 'ARCHIVED' } })
-      .select('code title clientId serviceCategoryId currentOwnerId status priority dueDate')
+      .select('code clientId serviceCategoryId currentOwnerId status priority dueDate')
       .populate('clientId', 'name')
       .populate('serviceCategoryId', 'name')
       .populate('currentOwnerId', 'name')
@@ -42,7 +42,6 @@ export default async function CalendarPage() {
           return {
             id: String(t._id),
             code: t.code,
-            title: t.title,
             clientId: clientPop?._id ? String(clientPop._id) : null,
             clientName: clientPop?.name || 'NGO Client',
             serviceCategoryId: svcPop?._id ? String(svcPop._id) : null,

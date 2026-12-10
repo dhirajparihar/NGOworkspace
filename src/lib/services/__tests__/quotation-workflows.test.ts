@@ -135,9 +135,9 @@ describe('NGO Quotation Lifecycle & Atomic Conversion', () => {
     const refreshedClient = await Client.findById(lead._id).lean();
     expect(refreshedClient?.clientType).toBe('CLIENT');
 
-    // Task was created with checklist
+    // Task was created with description & checklist
     const task = await Task.findById(converted.createdTaskIds[0]).lean();
-    expect(task?.title).toBe('Permanent 12A Filing');
+    expect(task?.description).toContain('Permanent 12A Filing');
     expect(task?.checklist).toHaveLength(1);
 
     // Invoice carries lineItems, discount, quotationId, and RCP-101 receipt

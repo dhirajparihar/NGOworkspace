@@ -801,9 +801,9 @@ export async function convertQuotationRecord(
         const createdTask = await createTaskRecord(
           actor,
           {
-            title: li.title,
-            description:
-              li.description || `Converted from Quotation ${quotation.code}: ${quotation.title}`,
+            description: li.description
+              ? `${li.title} — ${li.description} (From Quotation ${quotation.code})`
+              : `Converted from Quotation ${quotation.code}: ${li.title}`,
             clientId: String(client._id),
             serviceCategoryId: String(svc._id),
             initialOwnerId: input.initialOwnerId || null,

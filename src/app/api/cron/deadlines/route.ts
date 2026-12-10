@@ -33,7 +33,8 @@ async function runDeadlineSweep() {
     dueDate: { $lte: windowEnd },
   })
     .populate('clientId', 'name')
-    .select('_id code title currentOwnerId clientId dueDate')
+    .populate('serviceCategoryId', 'name')
+    .select('_id code currentOwnerId clientId serviceCategoryId dueDate')
     .lean();
 
   if (tasks.length === 0) {
@@ -107,6 +108,8 @@ async function runDeadlineSweep() {
     }
 
     const clientName = (t.clientId as unknown as { name?: string })?.name || 'NGO Client';
+    const serviceName =
+      (t.serviceCategoryId as unknown as { name?: string })?.name || t.code;
     for (const uid of recipientIds) {
       const dedupKey = `${uid}:${String(t._id)}`;
       if (!existingKeys.has(dedupKey)) {
@@ -115,7 +118,7 @@ async function runDeadlineSweep() {
           userId: uid,
           category: 'DEADLINE',
           title,
-          body: `${t.title} (${clientName}) is ${
+          body: `${serviceName} (${clientName}) is ${
             isOverdue ? 'past its due date' : `due within ${hours}h`
           }.`,
           taskId: t._id,

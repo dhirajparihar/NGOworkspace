@@ -7,7 +7,7 @@ import { cn, formatDate } from '@/lib/utils';
 export interface AdminHistoryRowDTO {
   id: string;
   code: string;
-  title: string;
+  serviceName: string;
   clientName: string;
   outcome: 'Completed' | 'Released with Handover';
   date: string;
@@ -70,7 +70,7 @@ export function SettingsWorkHistorySection({
                     <Link href={`/tasks/${row.id}`} className="flex items-center gap-2">
                       <span className="font-mono text-mono-sm text-outline">{row.code}</span>
                       <span className="font-label text-label-lg text-on-surface hover:text-primary">
-                        {row.title}
+                        {row.serviceName}
                       </span>
                     </Link>
                   </td>

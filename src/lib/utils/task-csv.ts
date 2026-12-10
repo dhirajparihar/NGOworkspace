@@ -2,7 +2,6 @@ import { sanitizeCsvCell } from '@/lib/utils';
 
 export interface TaskCsvRow {
   code: string;
-  title: string;
   clientName: string;
   serviceName: string;
   ownerName: string;
@@ -29,9 +28,8 @@ function formatIstDateOnly(date: Date | string): string {
 export function formatTasksCsv(rows: TaskCsvRow[]): string {
   const header = [
     'Task ID',
-    'Title',
-    'Client',
     'Service Type',
+    'Client',
     'Current Owner',
     'Status',
     'Priority',
@@ -44,9 +42,8 @@ export function formatTasksCsv(rows: TaskCsvRow[]): string {
     lines.push(
       [
         r.code,
-        r.title,
-        r.clientName,
         r.serviceName,
+        r.clientName,
         r.ownerName,
         r.status,
         r.priority,

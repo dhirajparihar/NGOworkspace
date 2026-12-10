@@ -43,7 +43,6 @@ export async function GET(
       task: {
         id: String(task._id),
         code: task.code,
-        title: task.title,
         description: task.description,
         clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
         clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',
@@ -147,7 +146,6 @@ export async function PATCH(
       const task = await Task.findById(id).session(session);
       if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
-      if (parsed.data.title !== undefined) task.title = parsed.data.title;
       if (parsed.data.description !== undefined) task.description = parsed.data.description;
       if (parsed.data.clientId) {
         const targetClient = await Client.findById(parsed.data.clientId).session(session).lean();
@@ -207,7 +205,6 @@ export async function PATCH(
       task: {
         id: String(updatedTask._id),
         code: updatedTask.code,
-        title: updatedTask.title,
         status: updatedTask.status,
         priority: updatedTask.priority,
         progressPercent: updatedTask.progressPercent,

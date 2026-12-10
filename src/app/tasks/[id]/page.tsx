@@ -57,7 +57,6 @@ export default async function TaskDetailPage({
         initialTask={{
           id: String(task._id),
           code: task.code,
-          title: task.title,
           description: task.description,
           clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
           clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',

@@ -51,7 +51,6 @@ export interface ChecklistItemDTO {
 export interface TaskDetailFullDTO {
   id: string;
   code: string;
-  title: string;
   description: string;
   clientId: string;
   clientName: string;
@@ -425,7 +424,8 @@ export function TaskDetailsView({
                 <StatusBadge status={task.status} isOverdue={isOverdue} />
                 <PriorityIndicator priority={task.priority} />
               </div>
-              <h1 className="font-headline text-headline-lg text-on-surface">{task.title}</h1>
+              <h1 className="font-headline text-headline-lg text-on-surface">{task.serviceName}</h1>
+              <p className="font-body text-body-md text-on-surface-variant">{task.clientName}</p>
             </div>
 
             {/* Role & Ownership Actions */}

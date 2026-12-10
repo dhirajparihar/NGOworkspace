@@ -78,7 +78,6 @@ export async function GET(
       tasks: tasks.map((t) => ({
         id: String(t._id),
         code: t.code,
-        title: t.title,
         serviceName:
           (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
         ownerName:

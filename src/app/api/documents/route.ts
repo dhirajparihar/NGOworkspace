@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       if (!Types.ObjectId.isValid(taskId)) {
         throw new ApiError(400, 'INVALID_ID', 'Invalid taskId.');
       }
-      const task = await Task.findById(taskId);
+      const task = await Task.findById(taskId).populate('serviceCategoryId', 'name');
       if (!task) throw new ApiError(404, 'TASK_NOT_FOUND', 'Task not found.');
 
       const doc = await DocumentFile.create({
@@ -109,11 +109,13 @@ export async function POST(req: NextRequest) {
       ]);
 
       if (task.currentOwnerId && String(task.currentOwnerId) !== user.id) {
+        const svcName =
+          (task.serviceCategoryId as unknown as { name?: string } | null)?.name || task.code;
         await Notification.create({
           userId: task.currentOwnerId,
           category: 'DOCUMENT',
           title: `Document Link Added · ${task.code}`,
-          body: `${user.name} added "${name}" to ${task.title}.`,
+          body: `${user.name} added "${name}" to ${svcName}.`,
           taskId: task._id,
           taskCode: task.code,
         });

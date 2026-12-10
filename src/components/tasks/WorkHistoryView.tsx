@@ -12,7 +12,6 @@ import { cn, formatDate, handleRowKeyDown } from '@/lib/utils';
 export interface WorkHistoryItemDTO {
   id: string;
   code: string;
-  title: string;
   clientName: string;
   serviceName: string;
   contribution: string;
@@ -53,7 +52,7 @@ export function WorkHistoryView({
     return periodFiltered.filter((i) => {
       if (tab === 'completed' && i.outcome !== 'COMPLETED') return false;
       if (tab === 'handover' && i.outcome !== 'RELEASED') return false;
-      if (q && !`${i.code} ${i.title} ${i.clientName} ${i.serviceName}`.toLowerCase().includes(q)) {
+      if (q && !`${i.code} ${i.clientName} ${i.serviceName}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
@@ -188,7 +187,7 @@ export function WorkHistoryView({
                             {row.clientName}
                           </span>
                           <span className="font-mono text-mono-sm text-outline">
-                            {row.code} · {row.title}
+                            {row.code}
                           </span>
                         </div>
                       </td>
@@ -231,8 +230,8 @@ export function WorkHistoryView({
       <SlideOverDrawer
         open={Boolean(selected)}
         onOpenChange={(o) => !o && setSelected(null)}
-        title={selected ? `${selected.code} · ${selected.title}` : ''}
-        subtitle={selected ? `${selected.clientName} · ${selected.serviceName}` : undefined}
+        title={selected ? `${selected.code} · ${selected.serviceName}` : ''}
+        subtitle={selected ? selected.clientName : undefined}
         headerActions={
           selected && (
             <Link

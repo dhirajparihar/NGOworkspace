@@ -52,7 +52,6 @@ export default async function NewTaskPage({
           label: `${u.name}${u._id.toString() === user.id ? ' (Myself)' : ''}${u.role === 'ADMIN' ? ' · Admin' : ''}`,
         }))}
         initialData={{
-          title: '',
           description: '',
           clientId: preselectedClientId,
           serviceCategoryId: preselectedService ? String(preselectedService._id) : '',

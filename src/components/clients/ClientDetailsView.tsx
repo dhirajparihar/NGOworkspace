@@ -73,7 +73,6 @@ export interface ClientDetailDTO {
 export interface ClientTaskDTO {
   id: string;
   code: string;
-  title: string;
   serviceName: string;
   servicePrice?: number | null;
   ownerName: string | null;
@@ -224,7 +223,7 @@ export function ClientDetailsView({
       if (kpiFilter === 'overdue' && !isOverdue) return false;
       if (statusFilter !== 'all' && t.status !== statusFilter) return false;
       if (q) {
-        const hay = `${t.code} ${t.title} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
+        const hay = `${t.code} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -644,9 +643,6 @@ export function ClientDetailsView({
                   <thead className="bg-surface-container-low border-b border-outline-variant">
                     <tr>
                       <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        Task
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
                         Service Type
                       </th>
                       <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
@@ -678,12 +674,9 @@ export function ClientDetailsView({
                             <div className="flex items-center gap-gutter-sm">
                               <span className="font-mono text-mono-sm text-outline">{t.code}</span>
                               <span className="font-label text-label-lg text-on-surface">
-                                {t.title}
+                                {t.serviceName}
                               </span>
                             </div>
-                          </td>
-                          <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
-                            {t.serviceName}
                           </td>
                           <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface">
                             {t.ownerName || (
@@ -776,7 +769,6 @@ export function ClientDetailsView({
               clientTasks={tasks.map((t) => ({
                 id: t.id,
                 code: t.code,
-                title: t.title,
                 clientId: client.id,
                 dueDate: t.dueDate,
                 serviceName: t.serviceName,

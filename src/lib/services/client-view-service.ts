@@ -146,7 +146,6 @@ export async function getClientDetailPageData(
       return {
         id: String(t._id),
         code: t.code,
-        title: t.title,
         serviceName: svc?.name || 'General',
         servicePrice: typeof svc?.price === 'number' ? svc.price : null,
         ownerName: (t.currentOwnerId as unknown as { name?: string } | null)?.name || null,

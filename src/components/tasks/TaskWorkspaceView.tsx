@@ -50,7 +50,6 @@ import { TaskPriority, TaskStatus } from '@/models/constants';
 export interface TaskRowDTO {
   id: string;
   code: string;
-  title: string;
   clientId: string;
   clientName: string;
   serviceCategoryId?: string;
@@ -275,7 +274,7 @@ export function TaskWorkspaceView({
       }
       if (q) {
         const hay =
-          `${t.code} ${t.title} ${t.clientName} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
+          `${t.code} ${t.clientName} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -313,7 +312,6 @@ export function TaskWorkspaceView({
     const csv = formatTasksCsv(
       filteredTasks.map((t) => ({
         code: t.code,
-        title: t.title,
         clientName: t.clientName,
         serviceName: t.serviceName,
         ownerName: t.ownerName || 'Open Pool',
@@ -807,13 +805,10 @@ export function TaskWorkspaceView({
                     />
                   </th>
                   <th className="min-w-[200px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant">
-                    Task
+                    Service Type
                   </th>
                   <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell">
                     Client
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden 2xl:table-cell">
-                    Service
                   </th>
                   <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
                     Owner
@@ -881,12 +876,12 @@ export function TaskWorkspaceView({
                               {t.code}
                             </span>
                             <span className="font-label text-label-lg text-on-surface truncate">
-                              {t.title}
+                              {t.serviceName}
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 font-body text-body-sm text-outline">
                             <span className="md:hidden truncate">
-                              {t.clientName} · {t.serviceName}
+                              {t.clientName}
                             </span>
                             {t.latestHandoverNote && (
                               <span
@@ -900,7 +895,7 @@ export function TaskWorkspaceView({
                         </div>
                       </td>
                       <td
-                        className="px-gutter-sm py-2.5 hidden md:table-cell max-w-[175px]"
+                        className="px-gutter-sm py-2.5 hidden md:table-cell max-w-[200px]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Link
@@ -909,12 +904,6 @@ export function TaskWorkspaceView({
                         >
                           {t.clientName}
                         </Link>
-                        <span className="2xl:hidden font-body text-body-sm text-outline block truncate">
-                          {t.serviceName}
-                        </span>
-                      </td>
-                      <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden 2xl:table-cell font-body text-body-md text-on-surface-variant max-w-[160px] truncate">
-                        {t.serviceName}
                       </td>
                       <td
                         className="px-gutter-sm py-2.5 whitespace-nowrap hidden sm:table-cell"

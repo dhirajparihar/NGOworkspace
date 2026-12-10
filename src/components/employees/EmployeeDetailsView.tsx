@@ -27,7 +27,6 @@ export interface EmployeeProfileDTO {
 export interface EmployeeTaskItemDTO {
   id: string;
   code: string;
-  title: string;
   clientName: string;
   serviceName: string;
   ownerId: string | null;
@@ -136,7 +135,7 @@ export function EmployeeDetailsView({
     return currentAssignments.filter((t) => {
       const overdue = getDueUrgency(t.dueDate, t.status, nowMs).tone === 'overdue';
       if (overdueOnly && !overdue) return false;
-      if (q && !`${t.code} ${t.title} ${t.clientName} ${t.serviceName}`.toLowerCase().includes(q)) {
+      if (q && !`${t.code} ${t.clientName} ${t.serviceName}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
@@ -386,7 +385,7 @@ export function EmployeeDetailsView({
                                 {t.clientName}
                               </span>
                               <span className="font-mono text-mono-sm text-outline">
-                                {t.code} · {t.title}
+                                {t.code}
                               </span>
                             </div>
                           </td>
@@ -422,7 +421,7 @@ export function EmployeeDetailsView({
                   <thead className="bg-surface-container-low border-b border-outline-variant">
                     <tr>
                       <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        Task
+                        Service Type
                       </th>
                       <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
                         Client
@@ -443,7 +442,7 @@ export function EmployeeDetailsView({
                       >
                         <td className="px-gutter-md py-gutter-sm">
                           <span className="font-mono text-mono-sm text-outline mr-2">{t.code}</span>
-                          <span className="font-label text-label-lg text-on-surface">{t.title}</span>
+                          <span className="font-label text-label-lg text-on-surface">{t.serviceName}</span>
                         </td>
                         <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
                           {t.clientName}
@@ -470,13 +469,10 @@ export function EmployeeDetailsView({
                   <thead className="bg-surface-container-low border-b border-outline-variant">
                     <tr>
                       <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                        Task
+                        Service Type
                       </th>
                       <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
                         Client
-                      </th>
-                      <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant hidden md:table-cell">
-                        Service Type
                       </th>
                       <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant hidden lg:table-cell">
                         Contribution / Handover
@@ -500,13 +496,10 @@ export function EmployeeDetailsView({
                       >
                         <td className="px-gutter-md py-gutter-sm">
                           <span className="font-mono text-mono-sm text-outline mr-2">{t.code}</span>
-                          <span className="font-label text-label-lg text-on-surface">{t.title}</span>
+                          <span className="font-label text-label-lg text-on-surface">{t.serviceName}</span>
                         </td>
                         <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
                           {t.clientName}
-                        </td>
-                        <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant hidden md:table-cell">
-                          {t.serviceName}
                         </td>
                         <td className="px-gutter-md py-gutter-sm font-body text-body-sm text-on-surface-variant hidden lg:table-cell max-w-xs truncate">
                           {t.latestHandoverNote || 'Contributed as consultant'}

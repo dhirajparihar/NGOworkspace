@@ -96,7 +96,6 @@ describe('Task workspace helpers', () => {
     const csv = formatTasksCsv([
       {
         code: 'TSK-201',
-        title: '12A Filing',
         clientName: 'Jal dhara Trust',
         serviceName: 'Permanent 12A',
         ownerName: 'Open Pool',

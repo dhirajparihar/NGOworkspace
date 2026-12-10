@@ -55,7 +55,6 @@ describe('Reports Revenue & Billing Analytics', () => {
 
     const task1 = await Task.create({
       code: 'TSK-301',
-      title: '12A Filing',
       clientId: client._id,
       serviceCategoryId: svc12A._id,
       createdById: admin._id,
@@ -227,7 +226,6 @@ describe('Reports Revenue & Billing Analytics', () => {
 
     const primary12ATask = await Task.create({
       code: 'TSK-399',
-      title: '12A Task from Combined Quote',
       clientId: client._id,
       serviceCategoryId: svc12A._id,
       createdById: admin._id,

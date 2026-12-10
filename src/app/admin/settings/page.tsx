@@ -23,11 +23,18 @@ export default async function AdminSettingsPage() {
         .lean(),
       Task.find({ currentOwnerId: user.id, status: 'COMPLETED' })
         .populate('clientId', 'name')
+        .populate('serviceCategoryId', 'name')
         .sort({ completedAt: -1 })
         .limit(20)
         .lean(),
       TaskActivity.find({ actorId: user.id, actionType: 'RELEASED' })
-        .populate({ path: 'taskId', populate: { path: 'clientId', select: 'name' } })
+        .populate({
+          path: 'taskId',
+          populate: [
+            { path: 'clientId', select: 'name' },
+            { path: 'serviceCategoryId', select: 'name' },
+          ],
+        })
         .sort({ createdAt: -1 })
         .limit(20)
         .lean(),
@@ -37,7 +44,7 @@ export default async function AdminSettingsPage() {
     ...completedTasks.map((t) => ({
       id: String(t._id),
       code: t.code,
-      title: t.title,
+      serviceName: (t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable',
       clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
       outcome: 'Completed' as const,
       date: (t.completedAt || t.lastUpdatedAt).toISOString(),
@@ -48,13 +55,13 @@ export default async function AdminSettingsPage() {
         const t = a.taskId as unknown as {
           _id: unknown;
           code: string;
-          title: string;
           clientId?: { name?: string };
+          serviceCategoryId?: { name?: string };
         };
         return {
           id: String(t._id),
           code: t.code,
-          title: t.title,
+          serviceName: t.serviceCategoryId?.name || 'Deliverable',
           clientName: t.clientId?.name || 'NGO Client',
           outcome: 'Released with Handover' as const,
           date: a.createdAt.toISOString(),

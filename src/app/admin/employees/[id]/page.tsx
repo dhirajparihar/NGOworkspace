@@ -54,7 +54,6 @@ export default async function AdminEmployeeDetailPage({
         tasks={tasks.map((t) => ({
           id: String(t._id),
           code: t.code,
-          title: t.title,
           clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
           serviceName:
             (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',

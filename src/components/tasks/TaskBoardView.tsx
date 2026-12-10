@@ -90,20 +90,15 @@ export function TaskBoardView({
 
                       <div className="space-y-1 min-w-0">
                         <h3 className="font-label text-label-lg text-on-surface line-clamp-2 break-words">
-                          {t.title}
+                          {t.serviceName}
                         </h3>
-                        <div className="space-y-1 min-w-0">
-                          <Link
-                            href={clientHref}
-                            onClick={(e) => e.stopPropagation()}
-                            className="block font-body text-body-sm text-primary hover:underline truncate"
-                          >
-                            {t.clientName}
-                          </Link>
-                          <span className="inline-block max-w-full truncate px-2 py-0.5 rounded bg-surface-container font-label text-label-sm text-on-surface-variant">
-                            {t.serviceName}
-                          </span>
-                        </div>
+                        <Link
+                          href={clientHref}
+                          onClick={(e) => e.stopPropagation()}
+                          className="block font-body text-body-sm text-primary hover:underline truncate"
+                        >
+                          {t.clientName}
+                        </Link>
                       </div>
 
                       {t.latestHandoverNote && (

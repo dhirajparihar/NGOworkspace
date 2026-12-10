@@ -13,7 +13,6 @@ import { TaskPriority, TaskStatus, TASK_STATUS_LABELS } from '@/models/constants
 export interface WorkspaceTaskDTO {
   id: string;
   code: string;
-  title: string;
   clientId: string;
   clientName: string;
   serviceName: string;
@@ -125,10 +124,8 @@ export function TaskInspectionDrawer({
 
         <div className="p-gutter-lg space-y-gutter-lg flex-1">
           <div className="space-y-gutter-xs">
-            <h2 className="font-headline text-headline-md text-on-surface">{task.title}</h2>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              {task.clientName} · {task.serviceName}
-            </p>
+            <h2 className="font-headline text-headline-md text-on-surface">{task.serviceName}</h2>
+            <p className="font-body text-body-sm text-on-surface-variant">{task.clientName}</p>
           </div>
 
           {/* Quick Actions */}

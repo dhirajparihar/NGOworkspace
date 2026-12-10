@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@/models/constants';
 
 export const createTaskSchema = z.object({
-  title: z.string().trim().min(2, 'Task title is required.').max(200),
   description: z.string().trim().max(4000).optional().default(''),
   clientId: z.string().min(1, 'Please select a client.'),
   serviceCategoryId: z.string().min(1, 'Please select a service category.'),
@@ -16,7 +15,6 @@ export const createTaskSchema = z.object({
 });
 
 export const updateTaskSchema = z.object({
-  title: z.string().trim().min(2).max(200).optional(),
   description: z.string().trim().max(4000).optional(),
   clientId: z.string().optional(),
   serviceCategoryId: z.string().optional(),

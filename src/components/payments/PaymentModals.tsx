@@ -48,7 +48,6 @@ export interface PaymentClientOption {
 export interface PaymentTaskOption {
   id: string;
   code: string;
-  title: string;
   clientId: string;
   dueDate: string | null;
   serviceName?: string;
@@ -324,7 +323,7 @@ export function CreatePaymentModal({
     const chosen = tasks.find((t) => t.id === selectedTaskId);
     if (!chosen) return;
     if (!title.trim() || title === defaultTitle) {
-      setTitle(chosen.serviceName ? `${chosen.serviceName}` : chosen.title);
+      setTitle(chosen.serviceName || chosen.code);
     }
     if ((!billedAmount || billedAmount === '0') && chosen.servicePrice != null) {
       setBilledAmount(String(chosen.servicePrice));
@@ -478,7 +477,7 @@ export function CreatePaymentModal({
               <option value="">General Retainer / Standalone Charge</option>
               {availableTasks.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.code} — {t.title}
+                  {t.code} — {t.serviceName || 'Deliverable'}
                 </option>
               ))}
             </select>

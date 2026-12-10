@@ -42,7 +42,6 @@ export interface PaymentRecordDTO {
   clientCity?: string;
   taskId: string | null;
   taskCode: string | null;
-  taskTitle: string | null;
   quotationId?: string | null;
   title: string;
   lineItems?: PaymentLineItemDTO[];
@@ -192,7 +191,6 @@ export function filterAndSortPayments(
         r.title,
         r.clientName,
         r.taskCode || '',
-        r.taskTitle || '',
         r.notes || '',
         ...r.installments.map((inst) => `${inst.reference || ''} ${inst.receiptNo || ''}`),
       ]

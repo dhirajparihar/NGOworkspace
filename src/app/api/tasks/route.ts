@@ -63,7 +63,6 @@ export async function GET(req: NextRequest) {
     const mapped = tasks.map((t) => ({
       id: String(t._id),
       code: t.code,
-      title: t.title,
       clientId: String((t.clientId as unknown as { _id?: unknown })?._id || t.clientId),
       clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
       serviceCategoryId: String(
@@ -101,7 +100,7 @@ export async function GET(req: NextRequest) {
       }
       if (search) {
         const hay =
-          `${t.code} ${t.title} ${t.clientName} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
+          `${t.code} ${t.clientName} ${t.serviceName} ${t.ownerName || ''}`.toLowerCase();
         if (!hay.includes(search)) return false;
       }
       return true;
@@ -153,7 +152,6 @@ export async function POST(req: NextRequest) {
         task: {
           id: String(created._id),
           code: created.code,
-          title: created.title,
           status: created.status,
         },
       },

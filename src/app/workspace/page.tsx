@@ -49,7 +49,7 @@ export default async function EmployeeWorkspacePage() {
       currentOwnerId: user.id,
       status: { $nin: ['COMPLETED', 'ARCHIVED'] },
     })
-      .select('code title clientId serviceCategoryId status priority dueDate')
+      .select('code clientId serviceCategoryId status priority dueDate')
       .populate('clientId', 'name')
       .populate('serviceCategoryId', 'name')
       .sort({ dueDate: 1 })
@@ -59,7 +59,7 @@ export default async function EmployeeWorkspacePage() {
       currentOwnerId: null,
       status: { $in: ['AVAILABLE', 'RELEASED'] },
     })
-      .select('code title clientId serviceCategoryId priority dueDate latestHandoverNote')
+      .select('code clientId serviceCategoryId priority dueDate latestHandoverNote')
       .populate('clientId', 'name')
       .populate('serviceCategoryId', 'name')
       .sort({ dueDate: 1 })
@@ -193,10 +193,7 @@ export default async function EmployeeWorkspacePage() {
                     <thead className="bg-surface-container-low border-b border-outline-variant">
                       <tr>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          Task &amp; Client
-                        </th>
-                        <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
-                          Service Type
+                          Service &amp; Client
                         </th>
                         <th className="px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant">
                           Status
@@ -225,16 +222,13 @@ export default async function EmployeeWorkspacePage() {
                                     {t.code}
                                   </span>
                                   <span className="font-label text-label-lg text-on-surface truncate">
-                                    {t.title}
+                                    {(t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable'}
                                   </span>
                                 </div>
                                 <span className="font-body text-body-sm text-on-surface-variant block truncate">
                                   {(t.clientId as unknown as { name?: string })?.name}
                                 </span>
                               </Link>
-                            </td>
-                            <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface-variant">
-                              {(t.serviceCategoryId as unknown as { name?: string })?.name}
                             </td>
                             <td className="px-gutter-md py-gutter-sm">
                               <StatusBadge status={t.status} />
@@ -289,7 +283,6 @@ export default async function EmployeeWorkspacePage() {
                 items={poolTasks.map((t) => ({
                   id: String(t._id),
                   code: t.code,
-                  title: t.title,
                   clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
                   serviceName:
                     (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',

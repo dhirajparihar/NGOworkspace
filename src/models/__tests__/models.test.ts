@@ -70,7 +70,6 @@ describe('MongoDB Mongoose models & atomic pool pickup', () => {
 
     const task = await Task.create({
       code: await getNextTaskCode(),
-      title: '12A Registration',
       clientId: client._id,
       serviceCategoryId: service._id,
       createdById: admin._id,

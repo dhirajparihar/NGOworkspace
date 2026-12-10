@@ -5,7 +5,7 @@ import type { TaskRowDTO } from '@/components/tasks/TaskWorkspaceView';
 
 export const COMPLETED_WINDOW_DAYS = 30;
 export const TASK_LIST_PROJECTION =
-  'code title clientId serviceCategoryId currentOwnerId status priority progressPercent dueDate lastUpdatedAt latestHandoverNote';
+  'code clientId serviceCategoryId currentOwnerId status priority progressPercent dueDate lastUpdatedAt latestHandoverNote';
 
 export interface WorkspaceServiceOption {
   id: string;
@@ -70,7 +70,6 @@ export async function getTasksWorkspaceData(options?: {
   const initialTasks: TaskRowDTO[] = tasks.map((t) => ({
     id: String(t._id),
     code: t.code,
-    title: t.title,
     clientId: String((t.clientId as unknown as { _id?: unknown })?._id || t.clientId),
     clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
     serviceCategoryId: String(

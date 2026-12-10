@@ -87,7 +87,9 @@ export async function deactivateEmployeeAccount(
     const activeTasks = await Task.find({
       currentOwnerId: employee._id,
       status: { $nin: ['COMPLETED', 'ARCHIVED'] },
-    }).session(session);
+    })
+      .populate('serviceCategoryId', 'name')
+      .session(session);
 
     let targetUser = null;
     if (activeTasks.length > 0 && resolution === 'REASSIGN') {
@@ -138,14 +140,18 @@ export async function deactivateEmployeeAccount(
         );
 
         await Notification.insertMany(
-          activeTasks.map((t) => ({
-            userId: targetUser._id,
-            category: 'ASSIGNMENT',
-            title: `Task Reassigned to You · ${t.code}`,
-            body: `${t.title} was reassigned to you from ${employee.name}.`,
-            taskId: t._id,
-            taskCode: t.code,
-          })),
+          activeTasks.map((t) => {
+            const svcName =
+              (t.serviceCategoryId as unknown as { name?: string } | null)?.name || t.code;
+            return {
+              userId: targetUser._id,
+              category: 'ASSIGNMENT',
+              title: `Task Reassigned to You · ${t.code}`,
+              body: `${svcName} was reassigned to you from ${employee.name}.`,
+              taskId: t._id,
+              taskCode: t.code,
+            };
+          }),
           { session: session ?? undefined }
         );
       } else {

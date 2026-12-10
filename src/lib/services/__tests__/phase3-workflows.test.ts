@@ -63,7 +63,6 @@ describe('Phase 3 Document Links & Recurring Compliance Engine', () => {
     });
     const task = await Task.create({
       code: 'TSK-901',
-      title: '12A Filing',
       clientId: client._id,
       serviceCategoryId: service._id,
       createdById: admin._id,
@@ -138,7 +137,7 @@ describe('Phase 3 Document Links & Recurring Compliance Engine', () => {
 
     const tasks = await Task.find({ recurringRuleId: rule._id });
     expect(tasks).toHaveLength(1);
-    expect(tasks[0].title).toContain('2026-Q4');
+    expect(tasks[0].description).toContain('2026-Q4');
 
     // Second run on same date should spawn 0 tasks because nextSpawnAt advanced to Q1 2027
     const secondRun = await spawnDueRecurringTasks(new Date('2026-12-03T00:00:00.000Z'));
@@ -169,7 +168,6 @@ describe('Phase 3 Document Links & Recurring Compliance Engine', () => {
     const [activeTask, oldCompletedTask] = await Task.create([
       {
         code: 'TSK-251',
-        title: 'Active Task B3',
         clientId: client!._id,
         serviceCategoryId: service!._id,
         createdById: userA!._id,
@@ -181,7 +179,6 @@ describe('Phase 3 Document Links & Recurring Compliance Engine', () => {
       },
       {
         code: 'TSK-252',
-        title: 'Old Completed Task B3',
         clientId: client!._id,
         serviceCategoryId: service!._id,
         createdById: userA!._id,

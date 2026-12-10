@@ -34,7 +34,6 @@ export interface ServiceOptionDTO {
 export interface TaskFormInitialData {
   id?: string;
   code?: string;
-  title: string;
   description: string;
   clientId: string;
   serviceCategoryId: string;
@@ -64,7 +63,6 @@ export function TaskForm({
   const router = useRouter();
   const { showToast } = useToast();
 
-  const [title, setTitle] = useState(initialData.title);
   const [description, setDescription] = useState(initialData.description);
   const [clientOptions, setClientOptions] = useState<SelectOptionDTO[]>(clients);
   const [clientId, setClientId] = useState(initialData.clientId || clients[0]?.id || '');
@@ -94,7 +92,6 @@ export function TaskForm({
   const resetCreateDefaults = useCallback(() => {
     const defSvcId = initialData.serviceCategoryId || services[0]?.id || '';
     const defSvc = services.find((s) => s.id === defSvcId);
-    setTitle(initialData.title);
     setDescription(initialData.description);
     setClientId(initialData.clientId || clients[0]?.id || '');
     setServiceCategoryId(defSvcId);
@@ -111,7 +108,6 @@ export function TaskForm({
   useEffect(() => {
     if (mode !== 'create') return;
     const saved = readDraft<{
-      title: string;
       description: string;
       clientId: string;
       serviceCategoryId: string;
@@ -121,7 +117,6 @@ export function TaskForm({
       steps: Array<{ label: string }>;
     }>(draftKey);
     if (saved) {
-      setTitle(saved.data.title || '');
       setDescription(saved.data.description || '');
       if (saved.data.clientId) setClientId(saved.data.clientId);
       if (saved.data.serviceCategoryId) setServiceCategoryId(saved.data.serviceCategoryId);
@@ -144,7 +139,6 @@ export function TaskForm({
   useEffect(() => {
     if (mode !== 'create' || !draftReadyRef.current) return;
     const hasInput =
-      title.trim().length > 0 ||
       description.trim().length > 0 ||
       stepsCustomized ||
       dueDateCustomized ||
@@ -154,7 +148,6 @@ export function TaskForm({
 
     const timer = setTimeout(() => {
       const savedAt = writeDraft(draftKey, {
-        title,
         description,
         clientId,
         serviceCategoryId,
@@ -169,7 +162,6 @@ export function TaskForm({
     return () => clearTimeout(timer);
   }, [
     mode,
-    title,
     description,
     clientId,
     serviceCategoryId,
@@ -229,8 +221,8 @@ export function TaskForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const cleanedSteps = steps.filter((s) => s.label.trim().length > 0);
-    if (!title.trim() || !clientId || !serviceCategoryId || !dueDate) {
-      showToast('Please fill in title, NGO client, service, and due date.', 'error');
+    if (!clientId || !serviceCategoryId || !dueDate) {
+      showToast('Please select NGO client, service, and due date.', 'error');
       return;
     }
 
@@ -241,7 +233,6 @@ export function TaskForm({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            title: title.trim(),
             description: description.trim(),
             clientId,
             serviceCategoryId,
@@ -265,7 +256,6 @@ export function TaskForm({
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            title: title.trim(),
             description: description.trim(),
             clientId,
             serviceCategoryId,
@@ -330,20 +320,6 @@ export function TaskForm({
                 />
               )}
               <h2 className="font-headline text-headline-sm text-on-surface">Deliverable Details</h2>
-
-              <div className="space-y-gutter-xs">
-                <label className="block font-label text-label-lg text-on-surface">
-                  Task Title <span className="text-error">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. 12A Registration Documentation"
-                  className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-lg focus:border-primary focus:ring-1 focus:ring-primary"
-                />
-              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                 <div className="space-y-gutter-xs">

@@ -10,6 +10,7 @@ import {
   PaymentRecord,
   PaymentStatus,
   QuotationFeeType,
+  ServiceCategory,
   Task,
 } from '@/models';
 import { ApiError } from '@/lib/auth/api-guard';
@@ -76,7 +77,6 @@ const CLIENT_POPULATE_FIELDS =
 interface PopulatedTaskRef {
   _id: Types.ObjectId;
   code?: string;
-  title?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -153,7 +153,6 @@ export function mapPaymentDocToDTO(doc: any): PaymentRecordDTO {
     clientCity: clientObj?.city || '',
     taskId,
     taskCode: taskObj?.code || null,
-    taskTitle: taskObj?.title || null,
     quotationId: doc.quotationId ? String(doc.quotationId) : null,
     title: doc.title,
     lineItems,
@@ -180,7 +179,7 @@ export async function getPaymentById(paymentId: string): Promise<PaymentRecordDT
   await connectDB();
   const doc = await PaymentRecord.findById(paymentId)
     .populate('clientId', CLIENT_POPULATE_FIELDS)
-    .populate('taskId', 'code title')
+    .populate('taskId', 'code')
     .lean();
   if (!doc) {
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
@@ -682,10 +681,15 @@ export async function listAllPayments(params: PaymentFilterParams = {}): Promise
 
   if (queryText) {
     const rx = new RegExp(escapeRegex(queryText), 'i');
-    const [matchedClients, matchedTasks] = await Promise.all([
+    const [matchedClients, matchedServices] = await Promise.all([
       Client.find({ name: rx }).select('_id').lean(),
-      Task.find({ $or: [{ code: rx }, { title: rx }] }).select('_id').lean(),
+      ServiceCategory.find({ name: rx }).select('_id').lean(),
     ]);
+    const taskOr: Record<string, unknown>[] = [{ code: rx }];
+    if (matchedServices.length > 0) {
+      taskOr.push({ serviceCategoryId: { $in: matchedServices.map((s) => s._id) } });
+    }
+    const matchedTasks = await Task.find({ $or: taskOr }).select('_id').lean();
     const orClauses: Record<string, unknown>[] = [
       { code: rx },
       { title: rx },
@@ -767,7 +771,7 @@ export async function listAllPayments(params: PaymentFilterParams = {}): Promise
   if (orderedIds.length > 0) {
     const docs = await PaymentRecord.find({ _id: { $in: orderedIds } })
       .populate('clientId', CLIENT_POPULATE_FIELDS)
-      .populate('taskId', 'code title')
+      .populate('taskId', 'code')
       .lean();
     const docMap = new Map(docs.map((d) => [String(d._id), mapPaymentDocToDTO(d)]));
     payments = orderedIds
@@ -800,7 +804,7 @@ export async function getTaskPayments(taskId: string): Promise<{
   await connectDB();
   const docs = await PaymentRecord.find({ taskId })
     .populate('clientId', CLIENT_POPULATE_FIELDS)
-    .populate('taskId', 'code title')
+    .populate('taskId', 'code')
     .sort({ createdAt: -1 })
     .lean();
 
@@ -829,7 +833,7 @@ export async function getClientPayments(clientId: string): Promise<{
   await connectDB();
   const docs = await PaymentRecord.find({ clientId })
     .populate('clientId', CLIENT_POPULATE_FIELDS)
-    .populate('taskId', 'code title')
+    .populate('taskId', 'code')
     .sort({ createdAt: -1 })
     .lean();
 
@@ -849,7 +853,7 @@ export async function getAdminPaymentsWorkspaceData(
     Client.find({ status: 'ACTIVE' }).select('name clientType').sort({ name: 1 }).lean(),
     Task.find({ status: { $ne: 'ARCHIVED' } })
       .populate('serviceCategoryId', 'name price')
-      .select('code title clientId dueDate serviceCategoryId')
+      .select('code clientId dueDate serviceCategoryId')
       .sort({ createdAt: -1 })
       .lean(),
     getBillingProfile(),
@@ -869,7 +873,6 @@ export async function getAdminPaymentsWorkspaceData(
     return {
       id: String(t._id),
       code: t.code,
-      title: t.title,
       clientId: String(t.clientId),
       dueDate: t.dueDate ? new Date(t.dueDate).toISOString() : null,
       serviceName: svc?.name || '',

@@ -12,7 +12,6 @@ import { cn, formatDate } from '@/lib/utils';
 export interface PoolTaskCardDTO {
   id: string;
   code: string;
-  title: string;
   clientName: string;
   serviceName: string;
   progressPercent: number;
@@ -70,7 +69,7 @@ export function EmployeePoolCards({ items }: { items: PoolTaskCardDTO[] }) {
                   href={`/tasks/${item.id}`}
                   className="font-label text-label-lg text-on-surface hover:text-primary truncate"
                 >
-                  {item.title}
+                  {item.serviceName}
                 </Link>
                 <span
                   className={
@@ -86,7 +85,7 @@ export function EmployeePoolCards({ items }: { items: PoolTaskCardDTO[] }) {
               </div>
               <div className="flex flex-wrap items-center gap-2 font-body text-body-sm text-on-surface-variant">
                 <span>
-                  {item.clientName} · {item.serviceName} · Due {formatDate(item.dueDate)}
+                  {item.clientName} · Due {formatDate(item.dueDate)}
                 </span>
                 <span
                   className={cn(

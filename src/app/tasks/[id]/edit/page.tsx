@@ -54,7 +54,6 @@ export default async function EditTaskPage({
         initialData={{
           id: String(task._id),
           code: task.code,
-          title: task.title,
           description: task.description,
           clientId: String(task.clientId),
           serviceCategoryId: String(task.serviceCategoryId),

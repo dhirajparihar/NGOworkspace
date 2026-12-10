@@ -85,7 +85,6 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
     const [task1, task2] = await Task.create([
       {
         code: 'TSK-101',
-        title: '12A Registration Filing',
         clientId: clientA._id,
         serviceCategoryId: service._id,
         createdById: adminDoc._id,
@@ -97,7 +96,6 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
       },
       {
         code: 'TSK-102',
-        title: '80G Consultation',
         clientId: clientB._id,
         serviceCategoryId: service._id,
         createdById: adminDoc._id,

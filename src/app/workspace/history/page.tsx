@@ -33,7 +33,6 @@ export default async function EmployeeWorkHistoryPage() {
     ...completedTasks.map((t) => ({
       id: String(t._id),
       code: t.code,
-      title: t.title,
       clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
       serviceName: (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
       contribution: t.latestProgressNote || 'Completed deliverable and verified all steps.',
@@ -46,14 +45,12 @@ export default async function EmployeeWorkHistoryPage() {
         const t = a.taskId as unknown as {
           _id: unknown;
           code: string;
-          title: string;
           clientId?: { name?: string };
           serviceCategoryId?: { name?: string };
         };
         return {
           id: String(t._id),
           code: t.code,
-          title: t.title,
           clientName: t.clientId?.name || 'NGO Client',
           serviceName: t.serviceCategoryId?.name || 'General',
           contribution: a.note,
