@@ -277,52 +277,70 @@ export function TaskClientLookupSection({
             </div>
           </div>
 
-          <div className="pt-1 border-t border-outline-variant/60 space-y-1.5">
-            <span className="block font-label text-[11px] text-outline">
+          <div className="pt-2 border-t border-outline-variant/60 space-y-2">
+            <span className="block font-label text-[11px] text-outline uppercase tracking-wide">
               Optional NGO Details
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              <input
-                type="text"
-                aria-label="NGO Name (Optional)"
-                value={leadForm.name}
-                onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })}
-                placeholder="NGO Name (optional)"
-                className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-              <select
-                aria-label="NGO Type (Optional)"
-                value={leadForm.orgType}
-                onChange={(e) =>
-                  setLeadForm({ ...leadForm, orgType: e.target.value as '' | OrgType })
-                }
-                className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              >
-                <option value="">NGO Type (optional)</option>
-                <option value="TRUST">Trust</option>
-                <option value="SOCIETY">Society</option>
-                <option value="SECTION_8">Section 8 Company</option>
-              </select>
-              <input
-                type="text"
-                aria-label="Registration Number (Optional)"
-                value={leadForm.registrationNumber}
-                onChange={(e) =>
-                  setLeadForm({ ...leadForm, registrationNumber: e.target.value })
-                }
-                placeholder="Reg. No. (optional)"
-                className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-              <input
-                type="date"
-                aria-label="Registration Date (Optional)"
-                title="Registration Date (Optional)"
-                value={leadForm.organizationRegDate}
-                onChange={(e) =>
-                  setLeadForm({ ...leadForm, organizationRegDate: e.target.value })
-                }
-                className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface tabular-nums focus:border-primary focus:outline-none"
-              />
+              <div className="space-y-1">
+                <label className="block font-label text-label-sm text-on-surface-variant">
+                  NGO Name
+                </label>
+                <input
+                  type="text"
+                  value={leadForm.name}
+                  onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })}
+                  placeholder="Defaults to person name"
+                  className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-label text-label-sm text-on-surface-variant">
+                  NGO Type
+                </label>
+                <select
+                  value={leadForm.orgType}
+                  onChange={(e) =>
+                    setLeadForm({ ...leadForm, orgType: e.target.value as '' | OrgType })
+                  }
+                  className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                >
+                  <option value="">Not specified</option>
+                  <option value="TRUST">Trust</option>
+                  <option value="SOCIETY">Society</option>
+                  <option value="SECTION_8">Section 8 Company</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-label text-label-sm text-on-surface-variant">
+                  Registration No.
+                </label>
+                <input
+                  type="text"
+                  value={leadForm.registrationNumber}
+                  onChange={(e) =>
+                    setLeadForm({ ...leadForm, registrationNumber: e.target.value })
+                  }
+                  placeholder="Optional"
+                  className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-label text-label-sm text-on-surface-variant">
+                  Registration Date
+                </label>
+                <input
+                  type="date"
+                  value={leadForm.organizationRegDate}
+                  onChange={(e) =>
+                    setLeadForm({ ...leadForm, organizationRegDate: e.target.value })
+                  }
+                  className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                />
+              </div>
             </div>
           </div>
         </div>
