@@ -39,7 +39,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-4 right-4 z-[60] flex flex-col gap-gutter-sm max-w-sm w-full pointer-events-none px-4 sm:px-0"
+        className="fixed top-4 right-4 z-[60] flex flex-col gap-gutter-sm max-w-sm w-full pointer-events-none px-4 sm:px-0"
       >
         {toasts.map((t) => (
           <div
