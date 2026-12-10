@@ -566,12 +566,12 @@ export function TaskForm({
                 <div className="flex items-center gap-gutter-sm">
                   <Button
                     type="button"
-                    variant="secondary"
                     loading={creatingQuote}
                     disabled={saving || !clientId || selectedCreateServices.length === 0}
                     onClick={handleCreateQuotation}
+                    className="bg-tertiary text-on-tertiary border-tertiary hover:opacity-90 focus-visible:ring-tertiary"
                   >
-                    <FilePlus2 className="w-4 h-4 text-primary" aria-hidden="true" />
+                    <FilePlus2 className="w-4 h-4" aria-hidden="true" />
                     <span>Create Quotation</span>
                   </Button>
                   <Link
