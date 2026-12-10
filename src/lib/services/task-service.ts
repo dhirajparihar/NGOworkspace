@@ -50,13 +50,6 @@ export async function createTaskRecord(
     ]);
 
     if (!client) throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
-    if (client.clientType === 'LEAD') {
-      throw new ApiError(
-        400,
-        'CLIENT_IS_LEAD',
-        'Tasks can only be created for Clients, not Leads. Convert this Lead to a Client first.'
-      );
-    }
     if (!service)
       throw new ApiError(404, 'SERVICE_NOT_FOUND', 'Selected service category was not found.');
 
@@ -159,6 +152,42 @@ export async function createTaskRecord(
     return runInSession(options.session);
   }
   return withTransaction(runInSession);
+}
+
+export async function createBatchTaskRecords(
+  actor: AuthUserDTO,
+  input: {
+    description?: string;
+    clientId: string;
+    initialOwnerId?: string | null;
+    priority?: TaskPriority;
+    items: Array<{
+      serviceCategoryId: string;
+      dueDate: string;
+      checklistSteps?: string[];
+    }>;
+  }
+) {
+  return withTransaction(async (session) => {
+    const created = [];
+    for (const item of input.items) {
+      const task = await createTaskRecord(
+        actor,
+        {
+          description: input.description,
+          clientId: input.clientId,
+          serviceCategoryId: item.serviceCategoryId,
+          initialOwnerId: input.initialOwnerId ?? null,
+          priority: input.priority,
+          dueDate: item.dueDate,
+          checklistSteps: item.checklistSteps,
+        },
+        { session }
+      );
+      created.push(task);
+    }
+    return created;
+  });
 }
 
 export async function pickUpTask(actor: AuthUserDTO, taskId: string) {

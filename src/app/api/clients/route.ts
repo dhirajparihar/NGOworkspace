@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
           { name: regex },
           { registrationNumber: regex },
           { contactPerson: regex },
+          { phone: regex },
           { email: regex },
           { city: regex },
         ],
@@ -210,10 +211,13 @@ export async function POST(req: NextRequest) {
     }
 
     await connectDB();
-    const escapedName = parsed.data.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const duplicate = await Client.findOne({
-      name: new RegExp(`^${escapedName}$`, 'i'),
-    }).lean();
+    const resolvedName = (parsed.data.name || parsed.data.contactPerson || '').trim();
+    const escapedName = resolvedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const duplicateQuery =
+      parsed.data.clientType === 'LEAD' && !parsed.data.name && parsed.data.phone
+        ? { name: new RegExp(`^${escapedName}$`, 'i'), phone: parsed.data.phone }
+        : { name: new RegExp(`^${escapedName}$`, 'i') };
+    const duplicate = await Client.findOne(duplicateQuery).lean();
     if (duplicate) {
       throw new ApiError(
         409,
@@ -247,6 +251,7 @@ export async function POST(req: NextRequest) {
     const primaryEncrypted = encryptedCredentials[0];
     const client = await Client.create({
       ...rest,
+      name: resolvedName,
       organizationRegDate: parseOptionalUtcDate(organizationRegDate),
       leadFollowUpDate: parseOptionalUtcDate(leadFollowUpDate),
       credentialId: primaryEncrypted?.credentialId || credentialId,

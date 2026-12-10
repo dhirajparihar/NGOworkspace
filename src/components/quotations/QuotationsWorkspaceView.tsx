@@ -41,6 +41,7 @@ export function QuotationsWorkspaceView({
   initialQuotations,
   initialKpis,
   initialPagination,
+  initialOpenId = null,
   clients,
   services,
   employees,
@@ -50,6 +51,7 @@ export function QuotationsWorkspaceView({
   initialQuotations: QuotationDTO[];
   initialKpis: QuotationSummaryKPI;
   initialPagination?: PaginationMeta;
+  initialOpenId?: string | null;
   clients: QuotationClientOption[];
   services: QuotationServiceOption[];
   employees: QuotationEmployeeOption[];
@@ -88,7 +90,10 @@ export function QuotationsWorkspaceView({
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<QuotationDTO | null>(null);
   const [convertTarget, setConvertTarget] = useState<QuotationDTO | null>(null);
-  const [drawerQuotationId, setDrawerQuotationId] = useState<string | null>(null);
+  const [drawerQuotationId, setDrawerQuotationId] = useState<string | null>(initialOpenId);
+  useEffect(() => {
+    if (initialOpenId) setDrawerQuotationId(initialOpenId);
+  }, [initialOpenId]);
 
   const didMountRef = useRef(false);
 

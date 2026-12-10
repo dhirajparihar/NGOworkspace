@@ -139,4 +139,26 @@ describe('Client validation schema & helpers', () => {
     expect(csv).toContain('Income Tax: ID=PAN1234 | Pass=Tax@99');
     expect(csv).toContain('Priority onboarding');
   });
+
+  it('allows quick-add LEAD payloads with person name, mobile, city, and optional NGO details', () => {
+    const leadParsed = createClientSchema.safeParse({
+      clientType: 'LEAD',
+      contactPerson: 'Rajesh Verma',
+      phone: '9826012345',
+      city: 'Nagpur',
+    });
+    expect(leadParsed.success).toBe(true);
+    if (leadParsed.success) {
+      expect(leadParsed.data.orgType).toBe('TRUST');
+      expect(leadParsed.data.name).toBe('');
+      expect(leadParsed.data.registrationNumber).toBe('');
+    }
+
+    const emptyLead = createClientSchema.safeParse({
+      clientType: 'LEAD',
+      phone: '9826012345',
+      city: 'Indore',
+    });
+    expect(emptyLead.success).toBe(false);
+  });
 });

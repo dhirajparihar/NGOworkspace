@@ -14,6 +14,26 @@ export const createTaskSchema = z.object({
   checklistSteps: z.array(z.string().trim().min(1).max(300)).max(50).optional().default([]),
 });
 
+export const createBatchTasksSchema = z.object({
+  description: z.string().trim().max(4000).optional().default(''),
+  clientId: z.string().min(1, 'Please select a client.'),
+  initialOwnerId: z.string().nullable().optional(),
+  priority: z.enum(TASK_PRIORITIES).optional(),
+  items: z
+    .array(
+      z.object({
+        serviceCategoryId: z.string().min(1, 'Service category is required.'),
+        dueDate: z
+          .string()
+          .min(1, 'Due date is required.')
+          .refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid due date.'),
+        checklistSteps: z.array(z.string().trim().min(1).max(300)).max(50).optional(),
+      })
+    )
+    .min(1, 'Select at least one service.')
+    .max(25, 'You can create up to 25 service tasks at once.'),
+});
+
 export const updateTaskSchema = z.object({
   description: z.string().trim().max(4000).optional(),
   clientId: z.string().optional(),

@@ -17,28 +17,39 @@ export default async function NewTaskPage({
 
   const [counts, clients, services, users, settings] = await Promise.all([
     getShellCounts(user),
-    Client.find({ status: 'ACTIVE', clientType: { $ne: 'LEAD' } }).sort({ name: 1 }).lean(),
+    Client.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
     ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
     WorkspaceSettings.findOne({ key: 'default' }).lean(),
   ]);
 
-  const preselectedService =
-    (sp.serviceId && services.find((s) => String(s._id) === sp.serviceId)) || services[0];
+  const preselectedService = sp.serviceId
+    ? services.find((s) => String(s._id) === sp.serviceId)
+    : undefined;
   const defaultDue = calculateDueDateFromDuration(preselectedService?.durationDays);
   const preselectedClientId =
-    sp.clientId && clients.some((c) => String(c._id) === sp.clientId)
-      ? sp.clientId
-      : clients[0]
-        ? String(clients[0]._id)
-        : '';
+    sp.clientId && clients.some((c) => String(c._id) === sp.clientId) ? sp.clientId : '';
 
   return (
     <AppShell user={user} {...counts}>
       <TaskForm
         mode="create"
         isAdmin={user.role === 'ADMIN'}
-        clients={clients.map((c) => ({ id: String(c._id), label: c.name }))}
+        clients={clients.map((c) => ({
+          id: String(c._id),
+          label: c.name,
+          clientType: c.clientType || 'CLIENT',
+          orgType: c.orgType,
+          registrationNumber: c.registrationNumber || '',
+          organizationRegDate: c.organizationRegDate
+            ? c.organizationRegDate.toISOString()
+            : null,
+          contactPerson: c.contactPerson || '',
+          phone: c.phone || '',
+          email: c.email || '',
+          city: c.city || '',
+          notes: c.notes || '',
+        }))}
         services={services.map((s) => ({
           id: String(s._id),
           name: s.name,
@@ -58,7 +69,12 @@ export default async function NewTaskPage({
           initialOwnerId: sp.ownerId || '',
           priority: settings?.defaultPriority ?? 'MEDIUM',
           dueDate: defaultDue,
-          checklistSteps: [],
+          checklistSteps: preselectedService?.defaultChecklistSteps
+            ? preselectedService.defaultChecklistSteps.map((label) => ({
+                label,
+                isVerified: false,
+              }))
+            : [],
         }}
         backHref={user.role === 'ADMIN' ? '/admin/tasks' : '/workspace/tasks'}
       />

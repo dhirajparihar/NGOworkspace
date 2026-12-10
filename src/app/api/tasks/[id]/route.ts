@@ -152,13 +152,6 @@ export async function PATCH(
         if (!targetClient) {
           throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Selected NGO client was not found.');
         }
-        if (targetClient.clientType === 'LEAD') {
-          throw new ApiError(
-            400,
-            'CLIENT_IS_LEAD',
-            'Tasks can only be assigned to Clients, not Leads.'
-          );
-        }
         task.clientId = new Types.ObjectId(parsed.data.clientId);
       }
       if (parsed.data.serviceCategoryId) {

@@ -14,6 +14,7 @@ import { hashPassword } from '@/lib/auth/password';
 import {
   addTaskProgressUpdate,
   changeTaskStatus,
+  createBatchTaskRecords,
   createTaskRecord,
   formatTasksCsv,
   pickUpTask,
@@ -202,9 +203,10 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     expect(csv).toContain(`"'+Global Water"`);
   });
 
-  it('blocks task creation for LEAD clients and filters org reg month across any year', async () => {
+  it('allows task creation for LEAD clients, creates batch tasks atomically, and filters org reg month', async () => {
     const adminDoc = await User.findOne({ role: 'ADMIN' });
     const service = await ServiceCategory.findOne();
+    const service2 = await ServiceCategory.create({ name: 'CSR-1 Batch Test', sortOrder: 9 });
     const admin = {
       id: String(adminDoc!._id),
       name: adminDoc!.name,
@@ -241,14 +243,17 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
       },
     ]);
 
-    await expect(
-      createTaskRecord(admin, {
-        clientId: String(leadOrg._id),
-        serviceCategoryId: String(service!._id),
-        initialOwnerId: null,
-        dueDate: '2026-12-25',
-      })
-    ).rejects.toMatchObject({ code: 'CLIENT_IS_LEAD' });
+    const batchForLead = await createBatchTaskRecords(admin, {
+      clientId: String(leadOrg._id),
+      initialOwnerId: null,
+      items: [
+        { serviceCategoryId: String(service!._id), dueDate: '2026-12-25' },
+        { serviceCategoryId: String(service2._id), dueDate: '2026-12-28' },
+      ],
+    });
+    expect(batchForLead).toHaveLength(2);
+    expect(String(batchForLead[0].clientId)).toBe(String(leadOrg._id));
+    expect(String(batchForLead[1].serviceCategoryId)).toBe(String(service2._id));
 
     const createdForClient = await createTaskRecord(admin, {
       clientId: String(clientNov2022._id),

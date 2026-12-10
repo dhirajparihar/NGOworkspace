@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Task } from '@/models';
+import { ServiceCategory, Task } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
-import { createTaskSchema } from '@/lib/validation/task';
-import { createTaskRecord, formatTasksCsv } from '@/lib/services/task-service';
+import { createBatchTasksSchema, createTaskSchema } from '@/lib/validation/task';
+import {
+  createBatchTaskRecords,
+  createTaskRecord,
+  formatTasksCsv,
+} from '@/lib/services/task-service';
 import {
   TASK_LIST_PROJECTION,
   buildTaskListFilter,
@@ -137,6 +141,42 @@ export async function POST(req: NextRequest) {
   try {
     const { user } = await requireApiAuth();
     const body = await req.json();
+
+    if (Array.isArray(body?.items)) {
+      const parsed = createBatchTasksSchema.safeParse(body);
+      if (!parsed.success) {
+        throw new ApiError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Invalid batch task payload.'
+        );
+      }
+
+      const createdList = await createBatchTaskRecords(user, parsed.data);
+      const svcs = await ServiceCategory.find({
+        _id: { $in: createdList.map((t) => t.serviceCategoryId) },
+      })
+        .select('_id name')
+        .lean();
+      const svcNameMap = new Map(svcs.map((s) => [String(s._id), s.name]));
+
+      const taskDtos = createdList.map((t) => ({
+        id: String(t._id),
+        code: t.code,
+        serviceCategoryId: String(t.serviceCategoryId),
+        serviceName: svcNameMap.get(String(t.serviceCategoryId)) || 'Service',
+        status: t.status,
+      }));
+
+      return NextResponse.json(
+        {
+          task: taskDtos[0],
+          tasks: taskDtos,
+        },
+        { status: 201 }
+      );
+    }
+
     const parsed = createTaskSchema.safeParse(body);
     if (!parsed.success) {
       throw new ApiError(
@@ -147,13 +187,18 @@ export async function POST(req: NextRequest) {
     }
 
     const created = await createTaskRecord(user, parsed.data);
+    const svc = await ServiceCategory.findById(created.serviceCategoryId).select('name').lean();
+    const taskDto = {
+      id: String(created._id),
+      code: created.code,
+      serviceCategoryId: String(created.serviceCategoryId),
+      serviceName: svc?.name || 'Service',
+      status: created.status,
+    };
     return NextResponse.json(
       {
-        task: {
-          id: String(created._id),
-          code: created.code,
-          status: created.status,
-        },
+        task: taskDto,
+        tasks: [taskDto],
       },
       { status: 201 }
     );

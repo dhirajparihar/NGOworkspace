@@ -4,8 +4,13 @@ import { getQuotationsWorkspaceData } from '@/lib/services/quotation-service';
 import { AppShell } from '@/components/layout/AppShell';
 import { QuotationsWorkspaceView } from '@/components/quotations/QuotationsWorkspaceView';
 
-export default async function WorkspaceQuotationsPage() {
+export default async function WorkspaceQuotationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ open?: string }>;
+}) {
   const { user } = await requirePageAuth();
+  const sp = await searchParams;
 
   const [counts, workspaceData] = await Promise.all([
     getShellCounts(user),
@@ -18,6 +23,7 @@ export default async function WorkspaceQuotationsPage() {
         initialQuotations={workspaceData.quotations}
         initialKpis={workspaceData.kpis}
         initialPagination={workspaceData.pagination}
+        initialOpenId={sp.open || null}
         clients={workspaceData.clients}
         services={workspaceData.services}
         employees={workspaceData.employees}

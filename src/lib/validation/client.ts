@@ -29,10 +29,10 @@ export const clientCredentialItemSchema = z.object({
   credentialPassword: z.string().optional().default(''),
 });
 
-export const createClientSchema = z.object({
-  name: z.string().trim().min(2, 'Organization name must be at least 2 characters.'),
+export const clientBaseSchema = z.object({
+  name: z.string().trim().optional().default(''),
   clientType: z.enum(CLIENT_TYPES).optional().default('CLIENT'),
-  orgType: z.enum(ORG_TYPES),
+  orgType: z.enum(ORG_TYPES).optional().default('TRUST'),
   registrationNumber: z.string().trim().optional().default(''),
   organizationRegDate: optionalDateInputSchema.default(null),
   leadFollowUpDate: optionalDateInputSchema.default(null),
@@ -45,21 +45,63 @@ export const createClientSchema = z.object({
     .or(z.literal(''))
     .optional()
     .default(''),
-  city: z
-    .string()
-    .trim()
-    .optional()
-    .default('')
-    .refine(
-      (val) => val === '' || (MP_CITIES as readonly string[]).includes(val),
-      'Please select a valid Madhya Pradesh city.'
-    ),
+  city: z.string().trim().optional().default(''),
   credentialId: z.string().trim().optional().default(''),
   credentialPassword: z.string().optional().default(''),
   credentials: z.array(clientCredentialItemSchema).optional().default([]),
   notes: z.string().trim().optional().default(''),
 });
 
-export const updateClientSchema = createClientSchema.partial().extend({
-  status: z.enum(ACCOUNT_STATUSES).optional(),
+export const createClientSchema = clientBaseSchema.superRefine((data, ctx) => {
+  if (data.clientType === 'LEAD') {
+    if ((!data.contactPerson || data.contactPerson.length < 2) && (!data.name || data.name.length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['contactPerson'],
+        message: 'Person name (or NGO name) must be at least 2 characters.',
+      });
+    }
+    return;
+  }
+
+  if (!data.name || data.name.length < 2) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['name'],
+      message: 'Organization name must be at least 2 characters.',
+    });
+  }
+  if (data.city && !(MP_CITIES as readonly string[]).includes(data.city)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['city'],
+      message: 'Please select a valid Madhya Pradesh city.',
+    });
+  }
 });
+
+export const updateClientSchema = clientBaseSchema
+  .partial()
+  .extend({
+    status: z.enum(ACCOUNT_STATUSES).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.name !== undefined && data.name.length > 0 && data.name.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['name'],
+        message: 'Organization name must be at least 2 characters.',
+      });
+    }
+    if (
+      data.clientType !== 'LEAD' &&
+      data.city &&
+      !(MP_CITIES as readonly string[]).includes(data.city)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['city'],
+        message: 'Please select a valid Madhya Pradesh city.',
+      });
+    }
+  });
