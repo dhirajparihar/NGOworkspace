@@ -1,14 +1,22 @@
 import mongoose, { ClientSession, Model, Schema } from 'mongoose';
 
 /**
- * Compiles (or recompiles during Next.js HMR) a Mongoose model so schema additions
- * are never silently stripped by a stale cached model from an earlier dev reload.
+ * Compiles (or recompiles during Next.js HMR) a Mongoose model whenever schema paths
+ * are added, removed, or change required constraints.
  */
 export function compileModel<T>(name: string, schema: Schema<T>): Model<T> {
   const existing = mongoose.models[name] as Model<T> | undefined;
   if (existing) {
-    const missingPath = Object.keys(schema.paths).some((path) => !existing.schema.path(path));
-    if (missingPath) {
+    const nextPaths = Object.keys(schema.paths);
+    const prevPaths = Object.keys(existing.schema.paths);
+    const schemaChanged =
+      nextPaths.length !== prevPaths.length ||
+      nextPaths.some((path) => {
+        const prev = existing.schema.path(path) as { isRequired?: boolean } | undefined;
+        const next = schema.path(path) as { isRequired?: boolean } | undefined;
+        return !prev || Boolean(prev.isRequired) !== Boolean(next?.isRequired);
+      });
+    if (schemaChanged) {
       mongoose.deleteModel(name);
     }
   }
