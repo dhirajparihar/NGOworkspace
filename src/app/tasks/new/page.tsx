@@ -39,7 +39,7 @@ export default async function NewTaskPage({
           id: String(c._id),
           label: c.name,
           clientType: c.clientType || 'CLIENT',
-          orgType: c.orgType,
+          orgType: c.orgType ?? null,
           registrationNumber: c.registrationNumber || '',
           organizationRegDate: c.organizationRegDate
             ? c.organizationRegDate.toISOString()

@@ -16,7 +16,7 @@ export interface ClientCsvCredential {
 export interface ClientCsvRow {
   name: string;
   clientType: ClientType;
-  orgType: OrgType;
+  orgType?: OrgType | null;
   city: string;
   registrationNumber: string;
   organizationRegDate: string | null;
@@ -68,7 +68,7 @@ export function formatClientsCsv(rows: ClientCsvRow[]): string {
       [
         r.name,
         CLIENT_TYPE_LABELS[r.clientType || 'CLIENT'],
-        ORG_TYPE_LABELS[r.orgType],
+        r.orgType ? ORG_TYPE_LABELS[r.orgType] : '',
         r.city || '',
         r.registrationNumber || '',
         r.organizationRegDate ? formatUtcDate(r.organizationRegDate) : '',

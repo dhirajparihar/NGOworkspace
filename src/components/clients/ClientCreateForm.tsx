@@ -23,7 +23,7 @@ export interface CreatedClientDTO {
   id: string;
   name: string;
   clientType: ClientType;
-  orgType: OrgType;
+  orgType?: OrgType | null;
   registrationNumber: string;
   organizationRegDate: string | null;
   leadFollowUpDate?: string | null;

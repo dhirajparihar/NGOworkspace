@@ -55,7 +55,7 @@ export interface ClientDetailDTO {
   id: string;
   name: string;
   clientType: ClientType;
-  orgType: OrgType;
+  orgType?: OrgType | null;
   registrationNumber: string;
   organizationRegDate: string | null;
   leadFollowUpDate?: string | null;
@@ -163,7 +163,7 @@ export function ClientDetailsView({
   const [editForm, setEditForm] = useState({
     name: client.name,
     clientType: client.clientType || ('CLIENT' as ClientType),
-    orgType: client.orgType,
+    orgType: (client.orgType || '') as '' | OrgType,
     registrationNumber: client.registrationNumber,
     organizationRegDate: client.organizationRegDate
       ? client.organizationRegDate.slice(0, 10)
@@ -181,7 +181,7 @@ export function ClientDetailsView({
     setEditForm({
       name: client.name,
       clientType: client.clientType || 'CLIENT',
-      orgType: client.orgType,
+      orgType: (client.orgType || '') as '' | OrgType,
       registrationNumber: client.registrationNumber,
       organizationRegDate: client.organizationRegDate
         ? client.organizationRegDate.slice(0, 10)
@@ -264,7 +264,7 @@ export function ClientDetailsView({
         body: JSON.stringify({
           name: editForm.name,
           clientType: editForm.clientType,
-          orgType: editForm.orgType,
+          orgType: editForm.orgType || null,
           registrationNumber: editForm.registrationNumber,
           organizationRegDate: editForm.organizationRegDate || null,
           leadFollowUpDate:
@@ -316,9 +316,11 @@ export function ClientDetailsView({
             >
               {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
             </span>
-            <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
-              {ORG_TYPE_LABELS[client.orgType]}
-            </span>
+            {client.orgType && (
+              <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
+                {ORG_TYPE_LABELS[client.orgType]}
+              </span>
+            )}
             {client.registrationNumber && (
               <span className="font-mono text-mono-sm text-on-surface-variant">
                 {client.registrationNumber}
@@ -365,7 +367,7 @@ export function ClientDetailsView({
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">Organization Type</dt>
               <dd className="mt-0.5 font-body text-body-md text-on-surface">
-                {ORG_TYPE_LABELS[client.orgType]}
+                {client.orgType ? ORG_TYPE_LABELS[client.orgType] : 'Not specified'}
               </dd>
             </div>
             <div>
@@ -744,7 +746,7 @@ export function ClientDetailsView({
                 id: client.id,
                 name: client.name,
                 clientType: client.clientType,
-                orgType: client.orgType,
+                orgType: client.orgType || 'TRUST',
                 registrationNumber: client.registrationNumber,
                 contactPerson: client.contactPerson,
                 phone: client.phone,
@@ -816,9 +818,10 @@ export function ClientDetailsView({
               </label>
               <select
                 value={editForm.orgType}
-                onChange={(e) => setEditForm({ ...editForm, orgType: e.target.value as OrgType })}
+                onChange={(e) => setEditForm({ ...editForm, orgType: e.target.value as '' | OrgType })}
                 className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
               >
+                <option value="">Not specified</option>
                 {ORG_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {ORG_TYPE_LABELS[t]}

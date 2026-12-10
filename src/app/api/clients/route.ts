@@ -162,7 +162,7 @@ export async function GET(req: NextRequest) {
         id: String(c._id),
         name: c.name as string,
         clientType: (c.clientType as string) || 'CLIENT',
-        orgType: c.orgType as string,
+        orgType: (c.orgType as string | null) ?? null,
         registrationNumber: c.registrationNumber as string,
         organizationRegDate: c.organizationRegDate
           ? new Date(c.organizationRegDate as string | Date).toISOString()
@@ -249,9 +249,16 @@ export async function POST(req: NextRequest) {
     const encryptedCredentials = encryptCredentialList(normalizedInput);
 
     const primaryEncrypted = encryptedCredentials[0];
+    const resolvedOrgType =
+      parsed.data.orgType !== undefined
+        ? parsed.data.orgType
+        : parsed.data.clientType === 'LEAD'
+          ? null
+          : 'TRUST';
     const client = await Client.create({
       ...rest,
       name: resolvedName,
+      orgType: resolvedOrgType,
       organizationRegDate: parseOptionalUtcDate(organizationRegDate),
       leadFollowUpDate: parseOptionalUtcDate(leadFollowUpDate),
       credentialId: primaryEncrypted?.credentialId || credentialId,

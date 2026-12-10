@@ -20,7 +20,7 @@ export interface SelectOptionDTO {
   id: string;
   label: string;
   clientType?: ClientType;
-  orgType?: OrgType;
+  orgType?: OrgType | null;
   registrationNumber?: string;
   organizationRegDate?: string | null;
   contactPerson?: string;
@@ -135,7 +135,7 @@ export function TaskClientLookupSection({
           phone: leadForm.phone.trim(),
           city: leadForm.city.trim(),
           name: leadForm.name.trim(),
-          orgType: leadForm.orgType || 'TRUST',
+          orgType: leadForm.orgType || null,
           registrationNumber: leadForm.registrationNumber.trim(),
           organizationRegDate: leadForm.organizationRegDate || null,
         }),

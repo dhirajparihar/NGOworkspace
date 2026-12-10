@@ -18,7 +18,7 @@ export interface IClientCredential {
 export interface IClient extends Document {
   name: string;
   clientType: ClientType;
-  orgType: OrgType;
+  orgType?: OrgType | null;
   registrationNumber: string;
   organizationRegDate?: Date | null;
   leadFollowUpDate?: Date | null;
@@ -49,7 +49,7 @@ const ClientSchema = new Schema<IClient>(
   {
     name: { type: String, required: true, trim: true },
     clientType: { type: String, enum: CLIENT_TYPES, required: true, default: 'CLIENT' },
-    orgType: { type: String, enum: ORG_TYPES, required: true, default: 'TRUST' },
+    orgType: { type: String, enum: [...ORG_TYPES, null], default: null },
     registrationNumber: { type: String, trim: true, default: '' },
     organizationRegDate: { type: Date, default: null },
     leadFollowUpDate: { type: Date, default: null },

@@ -32,7 +32,7 @@ export const clientCredentialItemSchema = z.object({
 export const clientBaseSchema = z.object({
   name: z.string().trim().optional().default(''),
   clientType: z.enum(CLIENT_TYPES).optional().default('CLIENT'),
-  orgType: z.enum(ORG_TYPES).optional().default('TRUST'),
+  orgType: z.enum(ORG_TYPES).nullable().optional(),
   registrationNumber: z.string().trim().optional().default(''),
   organizationRegDate: optionalDateInputSchema.default(null),
   leadFollowUpDate: optionalDateInputSchema.default(null),

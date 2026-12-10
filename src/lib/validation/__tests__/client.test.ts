@@ -149,7 +149,7 @@ describe('Client validation schema & helpers', () => {
     });
     expect(leadParsed.success).toBe(true);
     if (leadParsed.success) {
-      expect(leadParsed.data.orgType).toBe('TRUST');
+      expect(leadParsed.data.orgType ?? null).toBeNull();
       expect(leadParsed.data.name).toBe('');
       expect(leadParsed.data.registrationNumber).toBe('');
     }

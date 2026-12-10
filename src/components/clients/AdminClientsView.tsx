@@ -43,7 +43,7 @@ export interface ClientRowDTO {
   id: string;
   name: string;
   clientType: ClientType;
-  orgType: OrgType;
+  orgType?: OrgType | null;
   registrationNumber: string;
   organizationRegDate: string | null;
   leadFollowUpDate?: string | null;
@@ -482,9 +482,13 @@ export function AdminClientsView({
                     </div>
                   </td>
                   <td className="px-gutter-sm py-2.5 whitespace-nowrap">
-                    <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
-                      {ORG_TYPE_LABELS[client.orgType]}
-                    </span>
+                    {client.orgType ? (
+                      <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
+                        {ORG_TYPE_LABELS[client.orgType]}
+                      </span>
+                    ) : (
+                      <span className="font-body text-body-sm text-outline">—</span>
+                    )}
                   </td>
                   <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden xl:table-cell">
                     <span className="font-body text-body-md text-on-surface">
