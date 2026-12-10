@@ -22,7 +22,6 @@ import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/FormControls';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
-import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import { QuickServiceOption, TaskQuickModals } from './TaskQuickModals';
 import { TaskBoardView } from './TaskBoardView';
 import {
@@ -39,7 +38,6 @@ import {
 } from '@/lib/tasks/task-workspace-helpers';
 import { fetchJson } from '@/lib/fetch-json';
 import {
-  calculateDueDateFromDuration,
   cn,
   formatDate,
   getInitials,
@@ -196,37 +194,6 @@ export function TaskWorkspaceView({
       setHandoverErr('');
     }
   }, [releaseTaskId]);
-
-  // Quick Create Modal
-  const [clientOptions, setClientOptions] = useState(clients);
-  const [addClientOpen, setAddClientOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [quickForm, setQuickForm] = useState(() => {
-    const initialDays = services[0]?.durationDays;
-    return {
-      title: '',
-      clientId: clients[0]?.id || '',
-      serviceCategoryId: services[0]?.id || '',
-      initialOwnerId: mode === 'employee' ? currentUser.id : '',
-      dueDate: calculateDueDateFromDuration(initialDays),
-    };
-  });
-
-  function handleClientCreated(created: CreatedClientDTO) {
-    if (created.clientType === 'LEAD') {
-      showToast(`${created.name} saved as Lead (only Clients appear in task selection).`);
-      router.refresh();
-      return;
-    }
-    setClientOptions((prev) => {
-      if (prev.some((c) => c.id === created.id)) return prev;
-      return [...prev, { id: created.id, name: created.name }].sort((a, b) =>
-        a.name.localeCompare(b.name)
-      );
-    });
-    setQuickForm((prev) => ({ ...prev, clientId: created.id }));
-    router.refresh();
-  }
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -530,46 +497,6 @@ export function TaskWorkspaceView({
     }
   }
 
-  async function handleQuickCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (!quickForm.clientId || !quickForm.serviceCategoryId) {
-      showToast('Please select an NGO client and service category.', 'error');
-      return;
-    }
-    setBusy(true);
-    try {
-      const data = await fetchJson<{ task: { code: string } }>(
-        '/api/tasks',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: quickForm.title.trim(),
-            clientId: quickForm.clientId,
-            serviceCategoryId: quickForm.serviceCategoryId,
-            initialOwnerId: quickForm.initialOwnerId || null,
-            dueDate: quickForm.dueDate,
-          }),
-        },
-        'Unable to create task.'
-      );
-      setCreateOpen(false);
-      const currentSvc =
-        services.find((s) => s.id === quickForm.serviceCategoryId) || services[0];
-      setQuickForm((prev) => ({
-        ...prev,
-        title: '',
-        dueDate: calculateDueDateFromDuration(currentSvc?.durationDays),
-      }));
-      showToast(`Created ${data.task.code}`);
-      await refreshTasks();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to create task.', 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const tabs = [
     { key: 'all', label: `All (${counts.all})` },
     { key: 'released', label: `Released (${counts.released})`, dot: 'bg-warning' },
@@ -609,10 +536,13 @@ export function TaskWorkspaceView({
                 <span>Export CSV</span>
               </Button>
 
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus className="w-4 h-4" />
+              <Link
+                href="/tasks/new"
+                className="inline-flex items-center justify-center gap-gutter-xs rounded font-label whitespace-nowrap px-gutter-md py-1.5 text-label-lg bg-primary text-on-primary border border-primary hover:opacity-90 transition-colors"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Create Task</span>
-              </Button>
+              </Link>
             </>
           }
         />
@@ -838,10 +768,13 @@ export function TaskWorkspaceView({
                   Clear filters
                 </Button>
                 {clients.length > 0 && (
-                  <Button onClick={() => setCreateOpen(true)}>
-                    <Plus className="w-4 h-4" />
+                  <Link
+                    href="/tasks/new"
+                    className="inline-flex items-center justify-center gap-gutter-xs rounded font-label whitespace-nowrap px-gutter-md py-1.5 text-label-lg bg-primary text-on-primary border border-primary hover:opacity-90 transition-colors"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
                     <span>Create Task</span>
-                  </Button>
+                  </Link>
                 )}
               </div>
             </div>
@@ -1160,19 +1093,6 @@ export function TaskWorkspaceView({
         handoverErr={handoverErr}
         requireHandoverNote={requireHandoverNote}
         onReleaseSubmit={handleReleaseSubmit}
-        createOpen={createOpen}
-        onCreateOpenChange={setCreateOpen}
-        quickForm={quickForm}
-        onQuickFormChange={setQuickForm}
-        onQuickCreateSubmit={handleQuickCreate}
-        clientOptions={clientOptions}
-        services={services}
-        teammates={teammates}
-        currentUserId={currentUser.id}
-        addClientOpen={addClientOpen}
-        onAddClientOpenChange={setAddClientOpen}
-        onClientCreated={handleClientCreated}
-        isAdmin={mode === 'admin'}
         busy={busy}
       />
     </>
