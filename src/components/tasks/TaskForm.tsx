@@ -726,7 +726,7 @@ export function TaskForm({
             )}
           </div>
 
-          <div className="space-y-gutter-lg">
+          <div className="space-y-gutter-lg lg:sticky lg:top-[72px]">
             <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
               <h2 className="font-headline text-headline-sm text-on-surface">
                 Assignment &amp; Schedule
@@ -818,7 +818,7 @@ export function TaskForm({
             </section>
 
             {/* Primary & Quotation Actions */}
-            <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+            <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-sm">
               <Button
                 type="submit"
                 loading={saving}
@@ -837,29 +837,24 @@ export function TaskForm({
               </Button>
 
               {mode === 'create' ? (
-                <div className="pt-gutter-sm border-t border-outline-variant space-y-gutter-sm">
-                  <p className="font-body text-body-sm text-on-surface-variant">
-                    Need a proposal for the selected client and services?
-                  </p>
-                  <div className="flex items-center gap-gutter-sm">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      loading={creatingQuote}
-                      disabled={saving || !clientId || selectedCreateServices.length === 0}
-                      onClick={handleCreateQuotation}
-                      className="flex-1"
-                    >
-                      <FilePlus2 className="w-4 h-4 text-primary" aria-hidden="true" />
-                      <span>Create Quotation</span>
-                    </Button>
-                    <Link
-                      href={backHref}
-                      className="inline-flex items-center justify-center px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg shrink-0"
-                    >
-                      Close
-                    </Link>
-                  </div>
+                <div className="pt-gutter-sm border-t border-outline-variant flex items-center gap-gutter-sm">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={creatingQuote}
+                    disabled={saving || !clientId || selectedCreateServices.length === 0}
+                    onClick={handleCreateQuotation}
+                    className="flex-1"
+                  >
+                    <FilePlus2 className="w-4 h-4 text-primary" aria-hidden="true" />
+                    <span>Create Quotation</span>
+                  </Button>
+                  <Link
+                    href={backHref}
+                    className="inline-flex items-center justify-center px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg shrink-0"
+                  >
+                    Close
+                  </Link>
                 </div>
               ) : (
                 <Link

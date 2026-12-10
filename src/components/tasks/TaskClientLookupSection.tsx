@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   CalendarDays,
@@ -49,6 +49,7 @@ export function TaskClientLookupSection({
   const { showToast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [changingSelection, setChangingSelection] = useState(false);
 
   const [leadFormOpen, setLeadFormOpen] = useState(false);
   const [savingLead, setSavingLead] = useState(false);
@@ -61,6 +62,32 @@ export function TaskClientLookupSection({
     registrationNumber: '',
     organizationRegDate: '',
   });
+
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setDropdownOpen(false);
+        setChangingSelection(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const selectedClient = useMemo(
     () => clientOptions.find((c) => c.id === selectedClientId) || null,
@@ -142,6 +169,7 @@ export function TaskClientLookupSection({
       onClientAdded(createdDto);
       onSelectClient(createdDto.id);
       setLeadFormOpen(false);
+      setChangingSelection(false);
       setDropdownOpen(false);
       setSearchQuery('');
       setLeadForm({
@@ -153,7 +181,7 @@ export function TaskClientLookupSection({
         registrationNumber: '',
         organizationRegDate: '',
       });
-      showToast(`Lead "${createdDto.label}" saved to database.`);
+      showToast(`Lead "${createdDto.label}" saved.`);
     } catch {
       showToast('Network error while saving lead.', 'error');
     } finally {
@@ -161,54 +189,56 @@ export function TaskClientLookupSection({
     }
   }
 
+  const showSearchBox = !readOnly && (!selectedClient || changingSelection) && !leadFormOpen;
+
   return (
-    <div className="space-y-gutter-md">
+    <div className="space-y-gutter-sm">
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <label className="block font-label text-label-lg text-on-surface">
-          NGO Client / Lead <span className="text-error">*</span>
+          Client / Lead <span className="text-error">*</span>
         </label>
         {!readOnly && (
-          <div className="flex items-center gap-gutter-md">
-            <button
-              type="button"
-              onClick={() => {
-                setLeadFormOpen((v) => !v);
-                setDropdownOpen(false);
-              }}
-              className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
-            >
-              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{leadFormOpen ? 'Close New Lead' : 'New Lead'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenFullClientModal}
-              className="inline-flex items-center gap-1 font-label text-label-md text-on-surface-variant hover:text-primary hover:underline"
-            >
-              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Full NGO Client</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLeadFormOpen((v) => !v);
+              setDropdownOpen(false);
+              setChangingSelection(false);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-primary/30 bg-primary-container/25 font-label text-label-sm text-primary hover:bg-primary-container/45 transition-colors"
+          >
+            {leadFormOpen ? (
+              <>
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Cancel New Lead</span>
+              </>
+            ) : (
+              <>
+                <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>New Lead</span>
+              </>
+            )}
+          </button>
         )}
       </div>
 
       {/* Inline New Lead Form */}
       {leadFormOpen && !readOnly && (
-        <div className="rounded-lg border border-primary/40 bg-primary-container/15 p-gutter-md space-y-gutter-md">
+        <div className="rounded-lg border border-primary/35 bg-surface-container-low/70 p-gutter-md space-y-gutter-md">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="font-headline text-headline-sm text-on-surface">Quick Add New Lead</h3>
+              <h3 className="font-headline text-headline-sm text-on-surface">New Lead Details</h3>
               <p className="font-body text-body-sm text-on-surface-variant">
-                Person name, mobile number, and city are required. NGO registration details are optional.
+                Fill person name, mobile, and city. NGO details below are optional.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setLeadFormOpen(false)}
-              aria-label="Cancel new lead"
-              className="p-1 rounded text-on-surface-variant hover:bg-surface-container"
+              onClick={onOpenFullClientModal}
+              className="inline-flex items-center gap-1 font-label text-label-sm text-on-surface-variant hover:text-primary hover:underline shrink-0"
             >
-              <X className="w-4 h-4" />
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Full Client Form</span>
             </button>
           </div>
 
@@ -222,20 +252,20 @@ export function TaskClientLookupSection({
                 value={leadForm.contactPerson}
                 onChange={(e) => setLeadForm({ ...leadForm, contactPerson: e.target.value })}
                 placeholder="e.g. Rajesh Verma"
-                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="block font-label text-label-md text-on-surface">
-                Mobile Number <span className="text-error">*</span>
+                Mobile No. <span className="text-error">*</span>
               </label>
               <input
                 type="tel"
                 value={leadForm.phone}
                 onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })}
                 placeholder="e.g. 9826012345"
-                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface tabular-nums"
+                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
               />
             </div>
 
@@ -249,7 +279,7 @@ export function TaskClientLookupSection({
                 value={leadForm.city}
                 onChange={(e) => setLeadForm({ ...leadForm, city: e.target.value })}
                 placeholder="e.g. Indore"
-                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
               />
               <datalist id="lead-mp-cities">
                 {MP_CITIES.map((c) => (
@@ -259,66 +289,65 @@ export function TaskClientLookupSection({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm">
-            <div className="space-y-1">
-              <label className="block font-label text-label-sm text-on-surface-variant">
-                NGO Name (Optional)
-              </label>
+          <div className="pt-2 border-t border-outline-variant/70 space-y-2">
+            <span className="block font-label text-label-sm text-outline">
+              Optional NGO Information
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm">
               <input
                 type="text"
+                aria-label="NGO Name (Optional)"
                 value={leadForm.name}
                 onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })}
-                placeholder="Defaults to person name"
-                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface"
+                placeholder="NGO Name"
+                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               />
-            </div>
 
-            <div className="space-y-1">
-              <label className="block font-label text-label-sm text-on-surface-variant">
-                NGO Type (Optional)
-              </label>
               <select
+                aria-label="NGO Type (Optional)"
                 value={leadForm.orgType}
                 onChange={(e) =>
                   setLeadForm({ ...leadForm, orgType: e.target.value as '' | OrgType })
                 }
-                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface"
+                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               >
-                <option value="">Not specified</option>
+                <option value="">NGO Type (Optional)</option>
                 <option value="TRUST">Trust</option>
                 <option value="SOCIETY">Society</option>
                 <option value="SECTION_8">Section 8 Company</option>
               </select>
-            </div>
 
-            <div className="space-y-1">
-              <label className="block font-label text-label-sm text-on-surface-variant">
-                Reg. No. (Optional)
-              </label>
               <input
                 type="text"
+                aria-label="Registration Number (Optional)"
                 value={leadForm.registrationNumber}
-                onChange={(e) => setLeadForm({ ...leadForm, registrationNumber: e.target.value })}
-                placeholder="Optional"
-                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface"
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, registrationNumber: e.target.value })
+                }
+                placeholder="Registration No."
+                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               />
-            </div>
 
-            <div className="space-y-1">
-              <label className="block font-label text-label-sm text-on-surface-variant">
-                Reg. Date (Optional)
-              </label>
               <input
                 type="date"
+                aria-label="Registration Date (Optional)"
+                title="Registration Date (Optional)"
                 value={leadForm.organizationRegDate}
-                onChange={(e) => setLeadForm({ ...leadForm, organizationRegDate: e.target.value })}
-                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface tabular-nums"
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, organizationRegDate: e.target.value })
+                }
+                className="w-full px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface tabular-nums focus:border-primary focus:outline-none"
               />
             </div>
           </div>
 
           <div className="flex items-center justify-end gap-gutter-sm">
-            <Button type="button" variant="secondary" size="sm" onClick={() => setLeadFormOpen(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setLeadFormOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="button" size="sm" loading={savingLead} onClick={handleSaveLead}>
@@ -328,14 +357,15 @@ export function TaskClientLookupSection({
         </div>
       )}
 
-      {/* Search Bar & Results Dropdown */}
-      {!readOnly && (
-        <div className="relative">
+      {/* Search Bar with Floating Results */}
+      {showSearchBox && (
+        <div ref={searchContainerRef} className="relative">
           <Search
             className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
           />
           <input
+            ref={searchInputRef}
             type="text"
             value={searchQuery}
             onFocus={() => setDropdownOpen(true)}
@@ -343,17 +373,18 @@ export function TaskClientLookupSection({
               setSearchQuery(e.target.value);
               setDropdownOpen(true);
             }}
-            placeholder="Search existing client/lead by name, registration no., mobile, or city..."
-            className="w-full pl-9 pr-9 py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
+            placeholder="Search by NGO name, person name, mobile no., reg. no., or city..."
+            className="w-full pl-9 pr-9 py-2 rounded-md border border-outline-variant bg-surface text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
           />
-          {(searchQuery || dropdownOpen) && (
+          {(searchQuery || changingSelection) && (
             <button
               type="button"
               onClick={() => {
                 setSearchQuery('');
                 setDropdownOpen(false);
+                if (selectedClient) setChangingSelection(false);
               }}
-              aria-label="Clear search"
+              aria-label="Close client search"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-outline hover:text-on-surface"
             >
               <X className="w-3.5 h-3.5" />
@@ -361,7 +392,7 @@ export function TaskClientLookupSection({
           )}
 
           {dropdownOpen && (
-            <div className="mt-1 rounded-md border border-outline-variant bg-surface shadow-md max-h-[260px] overflow-y-auto divide-y divide-outline-variant z-20">
+            <div className="absolute left-0 right-0 top-full mt-1.5 rounded-lg border border-outline-variant bg-surface shadow-overlay max-h-[260px] overflow-y-auto divide-y divide-outline-variant z-30">
               {filteredClients.length === 0 ? (
                 <div className="p-gutter-md text-center space-y-2">
                   <p className="font-body text-body-sm text-on-surface-variant">
@@ -371,6 +402,7 @@ export function TaskClientLookupSection({
                     type="button"
                     onClick={() => {
                       setDropdownOpen(false);
+                      setChangingSelection(false);
                       setLeadFormOpen(true);
                     }}
                     className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
@@ -390,11 +422,12 @@ export function TaskClientLookupSection({
                       onClick={() => {
                         onSelectClient(c.id);
                         setDropdownOpen(false);
+                        setChangingSelection(false);
                         setSearchQuery('');
                       }}
                       className={cn(
                         'w-full text-left px-gutter-md py-2 flex items-start justify-between gap-gutter-sm hover:bg-surface-container-low transition-colors',
-                        isSelected && 'bg-primary-container/20'
+                        isSelected && 'bg-primary-container/15'
                       )}
                     >
                       <div className="min-w-0 space-y-0.5">
@@ -422,7 +455,9 @@ export function TaskClientLookupSection({
                           {c.contactPerson && <span>{c.contactPerson}</span>}
                           {c.phone && <span className="tabular-nums">{c.phone}</span>}
                           {c.registrationNumber && (
-                            <span className="font-mono text-mono-sm">Reg: {c.registrationNumber}</span>
+                            <span className="font-mono text-mono-sm">
+                              Reg: {c.registrationNumber}
+                            </span>
                           )}
                           {c.city && <span>{c.city}</span>}
                         </div>
@@ -438,13 +473,13 @@ export function TaskClientLookupSection({
       )}
 
       {/* Selected Client Full Details Card */}
-      {selectedClient ? (
-        <div className="rounded-lg border border-outline-variant bg-surface-container-low/60 p-gutter-md space-y-2">
+      {selectedClient && !leadFormOpen && (
+        <div className="rounded-lg border border-outline-variant bg-surface-container-low/50 p-gutter-md space-y-2.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <h3 className="font-headline text-headline-sm text-on-surface truncate">
+              <span className="font-headline text-headline-sm text-on-surface truncate">
                 {selectedClient.label}
-              </h3>
+              </span>
               <span
                 className={cn(
                   'px-2 py-0.5 rounded-full font-label text-label-sm border',
@@ -461,13 +496,17 @@ export function TaskClientLookupSection({
                 </span>
               )}
             </div>
-            {!readOnly && (
+            {!readOnly && !changingSelection && (
               <button
                 type="button"
-                onClick={() => setDropdownOpen(true)}
+                onClick={() => {
+                  setChangingSelection(true);
+                  setDropdownOpen(true);
+                  setTimeout(() => searchInputRef.current?.focus(), 0);
+                }}
                 className="font-label text-label-sm text-primary hover:underline shrink-0"
               >
-                Change
+                Switch Client
               </button>
             )}
           </div>
@@ -475,7 +514,7 @@ export function TaskClientLookupSection({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-1.5 font-body text-body-sm text-on-surface-variant">
             {selectedClient.contactPerson && (
               <div>
-                <span className="text-outline">Person: </span>
+                <span className="text-outline">Contact: </span>
                 <span className="text-on-surface font-medium">{selectedClient.contactPerson}</span>
               </div>
             )}
@@ -494,7 +533,9 @@ export function TaskClientLookupSection({
             {selectedClient.registrationNumber && (
               <div>
                 <span className="text-outline">Reg No.: </span>
-                <span className="font-mono text-on-surface">{selectedClient.registrationNumber}</span>
+                <span className="font-mono text-on-surface">
+                  {selectedClient.registrationNumber}
+                </span>
               </div>
             )}
             {selectedClient.organizationRegDate && (
@@ -517,11 +558,6 @@ export function TaskClientLookupSection({
               {selectedClient.notes}
             </p>
           )}
-        </div>
-      ) : (
-        <div className="rounded-md border border-dashed border-outline-variant bg-surface-container-low/30 p-gutter-md font-body text-body-sm text-on-surface-variant">
-          Search and click an existing NGO client/lead above, or click{' '}
-          <strong className="text-on-surface">New Lead</strong> to add one on the spot.
         </div>
       )}
     </div>
