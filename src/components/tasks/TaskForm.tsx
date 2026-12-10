@@ -6,10 +6,8 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   CheckCircle2,
-  Clock,
   ExternalLink,
   FilePlus2,
-  FileText,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -17,8 +15,6 @@ import { Button } from '@/components/ui/Button';
 import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
 import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
-import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
-import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import {
   SelectOptionDTO,
   TaskClientLookupSection,
@@ -27,11 +23,7 @@ import {
   MultiServiceOptionDTO,
   TaskMultiServiceSection,
 } from '@/components/tasks/TaskMultiServiceSection';
-import {
-  calculateDueDateFromDuration,
-  formatInr,
-  getEffectiveDurationDays,
-} from '@/lib/utils';
+import { calculateDueDateFromDuration, getEffectiveDurationDays } from '@/lib/utils';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TaskPriority } from '@/models/constants';
 
 export type { SelectOptionDTO };
@@ -80,7 +72,6 @@ export function TaskForm({
   const [clientId, setClientId] = useState(
     initialData.clientId || (mode === 'edit' ? clients[0]?.id || '' : '')
   );
-  const [addClientOpen, setAddClientOpen] = useState(false);
 
   // Edit mode uses single serviceCategoryId; create mode uses multi-select selectedServiceIds
   const [serviceCategoryId, setServiceCategoryId] = useState(
@@ -101,7 +92,6 @@ export function TaskForm({
           ?.defaultChecklistSteps || []
         ).map((label) => ({ label, isVerified: false }))
   );
-  const [stepsCustomized, setStepsCustomized] = useState(initialData.checklistSteps.length > 0);
 
   const [saving, setSaving] = useState(false);
   const [creatingQuote, setCreatingQuote] = useState(false);
@@ -114,7 +104,6 @@ export function TaskForm({
 
   const resetCreateDefaults = useCallback(() => {
     const defSvcId = initialData.serviceCategoryId || '';
-    const defSvc = services.find((s) => s.id === defSvcId);
     setDescription(initialData.description);
     setClientId(initialData.clientId || '');
     setSelectedServiceIds(defSvcId ? [defSvcId] : []);
@@ -123,8 +112,6 @@ export function TaskForm({
     setPriority(initialData.priority);
     setDueDate(initialData.dueDate);
     setDueDateCustomized(false);
-    setSteps((defSvc?.defaultChecklistSteps || []).map((label) => ({ label, isVerified: false })));
-    setStepsCustomized(false);
   }, [initialData, services]);
 
   useEffect(() => {
@@ -137,29 +124,20 @@ export function TaskForm({
       initialOwnerId: string;
       priority: TaskPriority;
       dueDate: string;
-      steps: Array<{ label: string }>;
     }>(draftKey);
     if (saved) {
       setDescription(saved.data.description || '');
       if (saved.data.clientId) setClientId(saved.data.clientId);
       if (Array.isArray(saved.data.selectedServiceIds)) {
         setSelectedServiceIds(saved.data.selectedServiceIds);
-        if (saved.data.selectedServiceIds.length === 1) {
-          setServiceCategoryId(saved.data.selectedServiceIds[0]);
-        }
       } else if (saved.data.serviceCategoryId) {
         setSelectedServiceIds([saved.data.serviceCategoryId]);
-        setServiceCategoryId(saved.data.serviceCategoryId);
       }
       setInitialOwnerId(saved.data.initialOwnerId || '');
       if (saved.data.priority) setPriority(saved.data.priority);
       if (saved.data.dueDate) {
         setDueDate(saved.data.dueDate);
         setDueDateCustomized(true);
-      }
-      if (Array.isArray(saved.data.steps) && saved.data.steps.length > 0) {
-        setSteps(saved.data.steps.map((s) => ({ label: s.label, isVerified: false })));
-        setStepsCustomized(true);
       }
       setRestoredFromDraft(true);
       setDraftSavedAt(saved.savedAt);
@@ -172,7 +150,6 @@ export function TaskForm({
     const hasInput =
       description.trim().length > 0 ||
       selectedServiceIds.length > 0 ||
-      stepsCustomized ||
       dueDateCustomized ||
       initialOwnerId !== '';
 
@@ -186,7 +163,6 @@ export function TaskForm({
         initialOwnerId,
         priority,
         dueDate,
-        steps: steps.map((s) => ({ label: s.label })),
       });
       if (savedAt) setDraftSavedAt(savedAt);
     }, 350);
@@ -200,8 +176,6 @@ export function TaskForm({
     initialOwnerId,
     priority,
     dueDate,
-    steps,
-    stepsCustomized,
     dueDateCustomized,
   ]);
 
@@ -222,50 +196,13 @@ export function TaskForm({
 
   function toggleCreateService(svcId: string) {
     setSelectedServiceIds((prev) => {
-      const exists = prev.includes(svcId);
-      const next = exists ? prev.filter((id) => id !== svcId) : [...prev, svcId];
-
-      if (next.length === 1) {
+      const next = prev.includes(svcId) ? prev.filter((id) => id !== svcId) : [...prev, svcId];
+      if (next.length === 1 && !dueDateCustomized) {
         const onlySvc = services.find((s) => s.id === next[0]);
-        setServiceCategoryId(next[0]);
-        if (onlySvc) {
-          if (!stepsCustomized) {
-            setSteps(onlySvc.defaultChecklistSteps.map((label) => ({ label, isVerified: false })));
-          }
-          if (!dueDateCustomized) {
-            setDueDate(calculateDueDateFromDuration(onlySvc.durationDays));
-          }
-        }
+        if (onlySvc) setDueDate(calculateDueDateFromDuration(onlySvc.durationDays));
       }
       return next;
     });
-  }
-
-  function handleEditServiceChange(nextServiceId: string) {
-    setServiceCategoryId(nextServiceId);
-    const svc = services.find((s) => s.id === nextServiceId);
-    if (!svc) return;
-    if (mode === 'create' && !stepsCustomized) {
-      setSteps(svc.defaultChecklistSteps.map((label) => ({ label, isVerified: false })));
-    }
-    if (mode === 'create' && !dueDateCustomized) {
-      setDueDate(calculateDueDateFromDuration(svc.durationDays));
-    }
-  }
-
-  function addStep() {
-    setStepsCustomized(true);
-    setSteps((prev) => [...prev, { label: '', isVerified: false }]);
-  }
-
-  function updateStep(index: number, label: string) {
-    setStepsCustomized(true);
-    setSteps((prev) => prev.map((s, i) => (i === index ? { ...s, label } : s)));
-  }
-
-  function removeStep(index: number) {
-    setStepsCustomized(true);
-    setSteps((prev) => prev.filter((_, i) => i !== index));
   }
 
   function upsertClientOption(newOpt: SelectOptionDTO) {
@@ -275,40 +212,16 @@ export function TaskForm({
     });
   }
 
-  function handleFullClientCreated(created: CreatedClientDTO) {
-    const opt: SelectOptionDTO = {
-      id: created.id,
-      label: created.name,
-      clientType: created.clientType,
-      orgType: created.orgType,
-      registrationNumber: created.registrationNumber,
-      organizationRegDate: created.organizationRegDate,
-      contactPerson: created.contactPerson,
-      phone: created.phone,
-      email: created.email,
-      city: created.city,
-      notes: created.notes,
-    };
-    upsertClientOption(opt);
-    setClientId(opt.id);
-    router.refresh();
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const cleanedSteps = steps.filter((s) => s.label.trim().length > 0);
 
     if (mode === 'create') {
       if (!clientId) {
-        showToast('Please select an existing client or add a new lead first.', 'error');
+        showToast('Please select a client or lead first.', 'error');
         return;
       }
       if (selectedCreateServices.length === 0) {
         showToast('Please select at least one service.', 'error');
-        return;
-      }
-      if (selectedCreateServices.length === 1 && !dueDate) {
-        showToast('Please choose a due date.', 'error');
         return;
       }
 
@@ -318,12 +231,9 @@ export function TaskForm({
           serviceCategoryId: svc.id,
           dueDate:
             selectedCreateServices.length === 1 || dueDateCustomized
-              ? dueDate
+              ? dueDate || calculateDueDateFromDuration(svc.durationDays)
               : calculateDueDateFromDuration(svc.durationDays),
-          checklistSteps:
-            selectedCreateServices.length === 1
-              ? cleanedSteps.map((s) => s.label.trim())
-              : svc.defaultChecklistSteps,
+          checklistSteps: svc.defaultChecklistSteps,
         }));
 
         const res = await fetch('/api/tasks', {
@@ -368,6 +278,7 @@ export function TaskForm({
     }
 
     // Edit mode
+    const cleanedSteps = steps.filter((s) => s.label.trim().length > 0);
     if (!clientId || !serviceCategoryId || !dueDate) {
       showToast('Please select NGO client, service, and due date.', 'error');
       return;
@@ -412,7 +323,7 @@ export function TaskForm({
       return;
     }
     if (selectedCreateServices.length === 0) {
-      showToast('Please select at least one service to generate a quotation.', 'error');
+      showToast('Please select at least one service to create a quotation.', 'error');
       return;
     }
 
@@ -467,8 +378,6 @@ export function TaskForm({
     }
   }
 
-  const showSingleChecklistEditor = mode === 'edit' || selectedCreateServices.length === 1;
-
   return (
     <>
       <header className="sticky top-0 z-20 min-h-[52px] px-gutter-lg lg:px-gutter-xl py-gutter-sm border-b border-outline-variant bg-surface flex items-center justify-between gap-gutter-md shrink-0">
@@ -487,52 +396,15 @@ export function TaskForm({
         </div>
       </header>
 
-      <main className="flex-1 bg-background p-gutter-lg lg:p-gutter-xl overflow-y-auto">
-        <form
-          onSubmit={handleSubmit}
-          className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-gutter-xl items-start"
-        >
-          <div className="lg:col-span-2 space-y-gutter-lg">
-            {/* Created Tasks Success Banner (page stays open) */}
-            {mode === 'create' && createdTasks.length > 0 && (
-              <section className="rounded-lg border border-success/40 bg-success-container/30 p-gutter-md space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-headline text-headline-sm text-on-success-container">
-                    <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
-                    <span>
-                      {createdTasks.length} Task{createdTasks.length === 1 ? '' : 's'} Created
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCreatedTasks([])}
-                    className="font-label text-label-sm text-on-surface-variant hover:underline"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {createdTasks.map((ct) => (
-                    <Link
-                      key={ct.id}
-                      href={`/tasks/${ct.id}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-success/30 bg-surface font-label text-label-md text-on-surface hover:border-primary hover:text-primary"
-                    >
-                      <span className="font-mono text-mono-sm text-outline">{ct.code}</span>
-                      <span>{ct.serviceName}</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-outline" />
-                    </Link>
-                  ))}
-                </div>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  You can click any task above to open it, click <strong>Create Quotation</strong>{' '}
-                  below to generate a quote, or click <strong>Close</strong> to return to Tasks.
-                </p>
-              </section>
-            )}
-
-            <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-lg">
-              {mode === 'create' && (
+      <main className="flex-1 bg-background p-gutter-md lg:p-gutter-xl overflow-y-auto">
+        {mode === 'create' ? (
+          /* Single Compact Card Flow for Create Mode */
+          <form
+            onSubmit={handleSubmit}
+            className="max-w-4xl mx-auto rounded-lg border border-outline-variant bg-surface divide-y divide-outline-variant"
+          >
+            {restoredFromDraft && (
+              <div className="p-gutter-md">
                 <DraftBanner
                   restoredFromDraft={restoredFromDraft}
                   savedAt={draftSavedAt}
@@ -543,206 +415,46 @@ export function TaskForm({
                     setDraftSavedAt(null);
                   }}
                 />
-              )}
-
-              <h2 className="font-headline text-headline-sm text-on-surface">
-                Client &amp; Services
-              </h2>
-
-              {/* Searchable Client/Lead Lookup + Inline Lead Creator */}
-              {mode === 'create' ? (
-                <TaskClientLookupSection
-                  clientOptions={clientOptions}
-                  selectedClientId={clientId}
-                  onSelectClient={setClientId}
-                  onClientAdded={upsertClientOption}
-                  onOpenFullClientModal={() => setAddClientOpen(true)}
-                />
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                  <div className="space-y-gutter-xs">
-                    <label
-                      htmlFor="task-client-select"
-                      className="block font-label text-label-lg text-on-surface"
-                    >
-                      NGO / Client <span className="text-error">*</span>
-                    </label>
-                    <select
-                      id="task-client-select"
-                      required
-                      value={clientId}
-                      onChange={(e) => setClientId(e.target.value)}
-                      className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
-                    >
-                      {clientOptions.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-gutter-xs">
-                    <label className="block font-label text-label-lg text-on-surface">
-                      Service Type <span className="text-error">*</span>
-                    </label>
-                    <select
-                      required
-                      value={serviceCategoryId}
-                      onChange={(e) => handleEditServiceChange(e.target.value)}
-                      className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
-                    >
-                      {services.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {/* Multi-Service Checkbox Selector (Create Mode) */}
-              {mode === 'create' && (
-                <div className="border-t border-outline-variant pt-gutter-md">
-                  <TaskMultiServiceSection
-                    services={services}
-                    selectedServiceIds={selectedServiceIds}
-                    onToggleService={toggleCreateService}
-                    onClearAll={() => setSelectedServiceIds([])}
-                  />
-                </div>
-              )}
-
-              {/* Edit mode service summary */}
-              {mode === 'edit' &&
-                selectedSingleService &&
-                (selectedSingleService.price !== null ||
-                  selectedSingleService.durationDays ||
-                  (selectedSingleService.requiredDocuments &&
-                    selectedSingleService.requiredDocuments.length > 0)) && (
-                  <div className="rounded-md border border-outline-variant bg-surface-container-low p-gutter-md space-y-gutter-xs">
-                    <div className="flex flex-wrap items-center gap-gutter-md font-label text-label-sm text-on-surface">
-                      <span>{selectedSingleService.name}</span>
-                      {selectedSingleService.price !== null &&
-                        selectedSingleService.price !== undefined && (
-                          <span className="px-2 py-0.5 rounded bg-surface border border-outline-variant tabular-nums">
-                            Fee: {formatInr(selectedSingleService.price)}
-                          </span>
-                        )}
-                      {selectedSingleService.durationDays && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border border-outline-variant tabular-nums">
-                          <Clock className="w-3 h-3 text-outline" aria-hidden="true" />
-                          <span>
-                            Est. {selectedSingleService.durationDays} day
-                            {selectedSingleService.durationDays === 1 ? '' : 's'}
-                          </span>
-                        </span>
-                      )}
-                    </div>
-                    {selectedSingleService.requiredDocuments &&
-                      selectedSingleService.requiredDocuments.length > 0 && (
-                        <div className="flex items-start gap-1.5 font-body text-body-sm text-on-surface-variant">
-                          <FileText
-                            className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong>Required Docs:</strong>{' '}
-                            {selectedSingleService.requiredDocuments.join(', ')}
-                          </span>
-                        </div>
-                      )}
-                  </div>
-                )}
-
-              <div className="space-y-gutter-xs">
-                <label className="block font-label text-label-lg text-on-surface">
-                  Notes &amp; Instructions
-                </label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional scope notes, client instructions, or filing remarks..."
-                  className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
-                />
               </div>
+            )}
+
+            {/* 1. Client / Lead */}
+            <section className="p-gutter-md lg:p-gutter-lg">
+              <TaskClientLookupSection
+                clientOptions={clientOptions}
+                selectedClientId={clientId}
+                onSelectClient={setClientId}
+                onClientAdded={upsertClientOption}
+              />
             </section>
 
-            {/* Required Checklist Steps (Shown for single service or Edit mode) */}
-            {showSingleChecklistEditor && (
-              <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
-                <div className="flex items-center justify-between gap-gutter-md">
-                  <div>
-                    <h2 className="font-headline text-headline-sm text-on-surface">
-                      Required Checklist Steps
-                    </h2>
-                    <p className="font-body text-body-sm text-on-surface-variant">
-                      All steps must be verified before the task can be marked completed.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addStep}
-                    className="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary hover:underline shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add Step</span>
-                  </button>
-                </div>
+            {/* 2. Multi-Service Checkboxes */}
+            <section className="p-gutter-md lg:p-gutter-lg">
+              <TaskMultiServiceSection
+                services={services}
+                selectedServiceIds={selectedServiceIds}
+                onToggleService={toggleCreateService}
+                onClearAll={() => setSelectedServiceIds([])}
+              />
+            </section>
 
-                <ul className="space-y-gutter-sm">
-                  {steps.map((step, idx) => (
-                    <li key={idx} className="flex items-center gap-gutter-sm">
-                      <span className="font-mono text-mono-sm text-outline w-5 text-right shrink-0">
-                        {idx + 1}.
-                      </span>
-                      <input
-                        type="text"
-                        value={step.label}
-                        onChange={(e) => updateStep(idx, e.target.value)}
-                        placeholder="Describe required compliance step..."
-                        className="flex-1 px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeStep(idx)}
-                        aria-label={`Remove step ${idx + 1}`}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:bg-error-container/50 hover:text-error"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </li>
-                  ))}
-                  {steps.length === 0 && (
-                    <li className="font-body text-body-sm text-on-surface-variant py-2">
-                      No checklist steps added. Click &ldquo;Add Step&rdquo; if sign-off
-                      verification is required.
-                    </li>
-                  )}
-                </ul>
-              </section>
-            )}
-          </div>
+            {/* 3. Compact Details & Schedule */}
+            <section className="p-gutter-md lg:p-gutter-lg space-y-3">
+              <span className="block font-label text-label-md text-on-surface uppercase tracking-wider">
+                3. Details &amp; Schedule
+              </span>
 
-          <div className="space-y-gutter-lg lg:sticky lg:top-[72px]">
-            <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
-              <h2 className="font-headline text-headline-sm text-on-surface">
-                Assignment &amp; Schedule
-              </h2>
-
-              {mode === 'create' && (
-                <div className="space-y-gutter-xs">
-                  <label className="block font-label text-label-lg text-on-surface">
-                    Initial Owner
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Assign To
                   </label>
                   <select
                     value={initialOwnerId}
                     onChange={(e) => setInitialOwnerId(e.target.value)}
-                    className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md"
+                    className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md"
                   >
-                    <option value="">Available Pool (Unassigned)</option>
+                    <option value="">Open Pool (Unassigned)</option>
                     {owners.map((o) => (
                       <option key={o.id} value={o.id}>
                         {o.label}
@@ -750,9 +462,178 @@ export function TaskForm({
                     ))}
                   </select>
                 </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Priority
+                  </label>
+                  <select
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                    className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md"
+                  >
+                    {TASK_PRIORITIES.map((p) => (
+                      <option key={p} value={p}>
+                        {TASK_PRIORITY_LABELS[p]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-label text-label-sm text-on-surface-variant">
+                      {selectedCreateServices.length > 1 ? 'Due Date (Optional)' : 'Due Date'}
+                    </label>
+                    {dueDateCustomized && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDueDate(
+                            calculateDueDateFromDuration(selectedSingleService?.durationDays)
+                          );
+                          setDueDateCustomized(false);
+                        }}
+                        className="font-label text-[11px] text-primary hover:underline"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => {
+                      setDueDate(e.target.value);
+                      setDueDateCustomized(true);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Notes or client instructions (optional)..."
+                className="w-full px-3 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+              />
+            </section>
+
+            {/* Created Tasks Feedback + Single Footer Action Bar */}
+            <footer className="p-gutter-md lg:p-gutter-lg bg-surface-container-low/50 space-y-3 rounded-b-lg">
+              {createdTasks.length > 0 && (
+                <div className="rounded-md border border-success/40 bg-success-container/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+                    <span className="font-label text-label-md text-on-success-container">
+                      Created:
+                    </span>
+                    {createdTasks.map((ct) => (
+                      <Link
+                        key={ct.id}
+                        href={`/tasks/${ct.id}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-success/30 bg-surface font-label text-label-sm text-on-surface hover:border-primary hover:text-primary"
+                      >
+                        <span className="font-mono text-mono-sm text-outline">{ct.code}</span>
+                        <span>{ct.serviceName}</span>
+                        <ExternalLink className="w-3 h-3 text-outline" />
+                      </Link>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCreatedTasks([])}
+                    className="font-label text-label-sm text-on-surface-variant hover:underline"
+                  >
+                    Dismiss
+                  </button>
+                </div>
               )}
 
-              <div className="space-y-gutter-xs">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <Button
+                  type="submit"
+                  loading={saving}
+                  disabled={creatingQuote || !clientId || selectedCreateServices.length === 0}
+                >
+                  {selectedCreateServices.length > 1
+                    ? `Create ${selectedCreateServices.length} Tasks`
+                    : 'Create Task'}
+                </Button>
+
+                <div className="flex items-center gap-gutter-sm">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={creatingQuote}
+                    disabled={saving || !clientId || selectedCreateServices.length === 0}
+                    onClick={handleCreateQuotation}
+                  >
+                    <FilePlus2 className="w-4 h-4 text-primary" aria-hidden="true" />
+                    <span>Create Quotation</span>
+                  </Button>
+                  <Link
+                    href={backHref}
+                    className="inline-flex items-center justify-center px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
+                  >
+                    Close
+                  </Link>
+                </div>
+              </div>
+            </footer>
+          </form>
+        ) : (
+          /* Edit Mode */
+          <form
+            onSubmit={handleSubmit}
+            className="max-w-4xl mx-auto rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-lg"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div className="space-y-1">
+                <label
+                  htmlFor="task-client-select"
+                  className="block font-label text-label-lg text-on-surface"
+                >
+                  NGO / Client <span className="text-error">*</span>
+                </label>
+                <select
+                  id="task-client-select"
+                  required
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md"
+                >
+                  {clientOptions.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-label text-label-lg text-on-surface">
+                  Service Type <span className="text-error">*</span>
+                </label>
+                <select
+                  required
+                  value={serviceCategoryId}
+                  onChange={(e) => setServiceCategoryId(e.target.value)}
+                  className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md"
+                >
+                  {services.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div className="space-y-1">
                 <label className="block font-label text-label-lg text-on-surface">Priority</label>
                 <select
                   value={priority}
@@ -767,114 +648,101 @@ export function TaskForm({
                 </select>
               </div>
 
-              <div className="space-y-gutter-xs">
-                <label className="block font-label text-label-lg text-on-surface">
-                  {selectedCreateServices.length > 1 ? 'Due Date Override' : 'Due Date'}{' '}
-                  {selectedCreateServices.length <= 1 && <span className="text-error">*</span>}
-                </label>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-label text-label-lg text-on-surface">
+                    Due Date <span className="text-error">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDueDate(calculateDueDateFromDuration(selectedSingleService?.durationDays))
+                    }
+                    className="font-label text-label-sm text-primary hover:underline"
+                  >
+                    +{getEffectiveDurationDays(selectedSingleService?.durationDays)}d
+                  </button>
+                </div>
                 <input
                   type="date"
-                  required={selectedCreateServices.length <= 1}
+                  required
                   value={dueDate}
-                  onChange={(e) => {
-                    setDueDate(e.target.value);
-                    setDueDateCustomized(true);
-                  }}
+                  onChange={(e) => setDueDate(e.target.value)}
                   className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md tabular-nums"
                 />
-                {mode === 'create' && (
-                  <div className="flex items-center justify-between gap-2 font-body text-body-sm text-on-surface-variant">
-                    <span>
-                      {selectedCreateServices.length > 1
-                        ? dueDateCustomized
-                          ? 'Custom date applied to all tasks'
-                          : 'Using each service default timeline'
-                        : dueDateCustomized
-                          ? 'Custom date selected'
-                          : selectedSingleService?.durationDays &&
-                              selectedSingleService.durationDays > 0
-                            ? `Auto: +${selectedSingleService.durationDays} day${selectedSingleService.durationDays === 1 ? '' : 's'} from service`
-                            : 'Default: +7 days'}
-                    </span>
-                    {dueDateCustomized && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDueDate(
-                            calculateDueDateFromDuration(selectedSingleService?.durationDays)
-                          );
-                          setDueDateCustomized(false);
-                        }}
-                        className="font-label text-label-md text-primary hover:underline shrink-0"
-                      >
-                        {selectedCreateServices.length > 1
-                          ? 'Use service defaults'
-                          : `Reset to +${getEffectiveDurationDays(selectedSingleService?.durationDays)}d`}
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
-            </section>
-
-            {/* Primary & Quotation Actions */}
-            <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-sm">
-              <Button
-                type="submit"
-                loading={saving}
-                disabled={
-                  creatingQuote ||
-                  !clientId ||
-                  (mode === 'create' ? selectedCreateServices.length === 0 : !serviceCategoryId)
-                }
-                className="w-full"
-              >
-                {mode === 'create'
-                  ? selectedCreateServices.length > 1
-                    ? `Create ${selectedCreateServices.length} Tasks`
-                    : 'Create Task'
-                  : 'Save Changes'}
-              </Button>
-
-              {mode === 'create' ? (
-                <div className="pt-gutter-sm border-t border-outline-variant flex items-center gap-gutter-sm">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    loading={creatingQuote}
-                    disabled={saving || !clientId || selectedCreateServices.length === 0}
-                    onClick={handleCreateQuotation}
-                    className="flex-1"
-                  >
-                    <FilePlus2 className="w-4 h-4 text-primary" aria-hidden="true" />
-                    <span>Create Quotation</span>
-                  </Button>
-                  <Link
-                    href={backHref}
-                    className="inline-flex items-center justify-center px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg shrink-0"
-                  >
-                    Close
-                  </Link>
-                </div>
-              ) : (
-                <Link
-                  href={backHref}
-                  className="w-full inline-flex items-center justify-center px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
-                >
-                  Cancel
-                </Link>
-              )}
             </div>
-          </div>
-        </form>
-      </main>
 
-      <QuickAddClientModal
-        open={addClientOpen}
-        onOpenChange={setAddClientOpen}
-        onCreated={handleFullClientCreated}
-        isAdmin={isAdmin}
-      />
+            <div className="space-y-1">
+              <label className="block font-label text-label-lg text-on-surface">
+                Notes &amp; Instructions
+              </label>
+              <textarea
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface text-on-surface font-body text-body-md"
+              />
+            </div>
+
+            <div className="space-y-2 border-t border-outline-variant pt-gutter-md">
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Required Checklist Steps
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSteps((prev) => [...prev, { label: '', isVerified: false }])}
+                  className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Step</span>
+                </button>
+              </div>
+
+              <ul className="space-y-2">
+                {steps.map((step, idx) => (
+                  <li key={idx} className="flex items-center gap-2">
+                    <span className="font-mono text-mono-sm text-outline w-5 text-right shrink-0">
+                      {idx + 1}.
+                    </span>
+                    <input
+                      type="text"
+                      value={step.label}
+                      onChange={(e) =>
+                        setSteps((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, label: e.target.value } : s))
+                        )
+                      }
+                      className="flex-1 px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSteps((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label={`Remove step ${idx + 1}`}
+                      className="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:bg-error-container/50 hover:text-error"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <Link
+                href={backHref}
+                className="inline-flex items-center justify-center px-gutter-md py-1.5 rounded bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-label-lg"
+              >
+                Cancel
+              </Link>
+              <Button type="submit" loading={saving}>
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        )}
+      </main>
     </>
   );
 }
