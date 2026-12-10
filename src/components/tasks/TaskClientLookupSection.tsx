@@ -4,8 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Check,
-  ChevronDown,
-  ChevronRight,
   Mail,
   MapPin,
   Phone,
@@ -49,7 +47,6 @@ export function TaskClientLookupSection({
   const [changingSelection, setChangingSelection] = useState(false);
 
   const [leadFormOpen, setLeadFormOpen] = useState(false);
-  const [showOptionalNgo, setShowOptionalNgo] = useState(false);
   const [savingLead, setSavingLead] = useState(false);
   const [leadForm, setLeadForm] = useState({
     contactPerson: '',
@@ -167,7 +164,6 @@ export function TaskClientLookupSection({
       onClientAdded(createdDto);
       onSelectClient(createdDto.id);
       setLeadFormOpen(false);
-      setShowOptionalNgo(false);
       setChangingSelection(false);
       setDropdownOpen(false);
       setSearchQuery('');
@@ -281,21 +277,11 @@ export function TaskClientLookupSection({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowOptionalNgo((v) => !v)}
-            className="inline-flex items-center gap-1 font-label text-label-sm text-on-surface-variant hover:text-primary"
-          >
-            {showOptionalNgo ? (
-              <ChevronDown className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronRight className="w-3.5 h-3.5" />
-            )}
-            <span>Add NGO details (Name, Type, Reg No., Reg Date — optional)</span>
-          </button>
-
-          {showOptionalNgo && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+          <div className="pt-1 border-t border-outline-variant/60 space-y-1.5">
+            <span className="block font-label text-[11px] text-outline">
+              Optional NGO Details
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               <input
                 type="text"
                 aria-label="NGO Name (Optional)"
@@ -338,7 +324,7 @@ export function TaskClientLookupSection({
                 className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface tabular-nums focus:border-primary focus:outline-none"
               />
             </div>
-          )}
+          </div>
         </div>
       )}
 
