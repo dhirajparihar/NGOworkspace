@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -15,11 +15,9 @@ import {
   Hand,
   Lock,
   LogOut,
-  Plus,
+  MessageSquarePlus,
   RotateCcw,
   Send,
-  Trash2,
-  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
@@ -41,15 +39,8 @@ import {
   getInitials,
 } from '@/lib/utils';
 import { fetchJson } from '@/lib/fetch-json';
-import { getDueUrgency, toIstDateKey } from '@/lib/tasks/task-workspace-helpers';
-import {
-  TASK_PRIORITIES,
-  TASK_PRIORITY_LABELS,
-  TASK_STATUS_LABELS,
-  TaskPriority,
-  TaskStatus,
-  UserRole,
-} from '@/models/constants';
+import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
+import { TaskPriority, TaskStatus, TASK_STATUS_LABELS, UserRole } from '@/models/constants';
 
 export interface ChecklistItemDTO {
   id: string;
@@ -147,33 +138,14 @@ export function TaskDetailsView({
     setClientDocuments(initialClientDocuments);
   }, [initialClientDocuments]);
 
-  // Modals (Release & Reassign) + Inline Progress & Task Editor
+  // Modals
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [handoverNote, setHandoverNote] = useState('');
   const [handoverError, setHandoverError] = useState('');
 
+  const [progressOpen, setProgressOpen] = useState(false);
   const [progressPercent, setProgressPercent] = useState(task.progressPercent);
   const [progressNote, setProgressNote] = useState('');
-  const progressSectionRef = useRef<HTMLDivElement | null>(null);
-
-  const [isEditingTask, setIsEditingTask] = useState(false);
-  const [savingTaskEdit, setSavingTaskEdit] = useState(false);
-  const [editDraft, setEditDraft] = useState<{
-    description: string;
-    priority: TaskPriority;
-    dueDate: string;
-    checklistSteps: Array<{ id?: string; label: string; isVerified: boolean }>;
-  }>(() => ({
-    description: task.description,
-    priority: task.priority,
-    dueDate: toIstDateKey(task.dueDate),
-    checklistSteps: task.checklist.map((c) => ({
-      id: c.id,
-      label: c.label,
-      isVerified: c.isVerified,
-    })),
-  }));
-  const [newStepLabel, setNewStepLabel] = useState('');
 
   const [reassignOpen, setReassignOpen] = useState(false);
   const [targetOwnerId, setTargetOwnerId] = useState(task.ownerId || '');
@@ -187,8 +159,11 @@ export function TaskDetailsView({
   }, [releaseOpen]);
 
   useEffect(() => {
-    setProgressPercent(task.progressPercent);
-  }, [task.progressPercent]);
+    if (progressOpen) {
+      setProgressPercent(task.progressPercent);
+      setProgressNote('');
+    }
+  }, [progressOpen, task.progressPercent]);
 
   useEffect(() => {
     if (reassignOpen) {
@@ -337,6 +312,7 @@ export function TaskDetailsView({
         },
         'Failed to save progress.'
       );
+      setProgressOpen(false);
       setProgressNote('');
       showToast('Progress update saved.');
       await refreshTask();
@@ -344,71 +320,6 @@ export function TaskDetailsView({
       showToast(err instanceof Error ? err.message : 'Failed to save progress.', 'error');
     } finally {
       setBusy(false);
-    }
-  }
-
-  function startInlineTaskEdit() {
-    setEditDraft({
-      description: task.description,
-      priority: task.priority,
-      dueDate: toIstDateKey(task.dueDate),
-      checklistSteps: task.checklist.map((c) => ({
-        id: c.id,
-        label: c.label,
-        isVerified: c.isVerified,
-      })),
-    });
-    setNewStepLabel('');
-    setIsEditingTask(true);
-  }
-
-  function addInlineChecklistStep() {
-    const label = newStepLabel.trim();
-    if (!label) return;
-    setEditDraft((prev) => ({
-      ...prev,
-      checklistSteps: [...prev.checklistSteps, { label, isVerified: false }],
-    }));
-    setNewStepLabel('');
-  }
-
-  async function handleSaveInlineTaskEdit(e?: React.FormEvent) {
-    if (e) e.preventDefault();
-    if (!editDraft.dueDate) {
-      showToast('Due date is required.', 'error');
-      return;
-    }
-    const cleanedSteps = editDraft.checklistSteps
-      .map((s) => ({ ...s, label: s.label.trim() }))
-      .filter((s) => s.label.length > 0);
-
-    setSavingTaskEdit(true);
-    try {
-      await fetchJson(
-        `/api/tasks/${task.id}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            description: editDraft.description.trim(),
-            priority: editDraft.priority,
-            dueDate: editDraft.dueDate,
-            checklistSteps: cleanedSteps.map((s) => ({
-              id: s.id,
-              label: s.label,
-              isVerified: s.isVerified,
-            })),
-          }),
-        },
-        'Unable to save task changes.'
-      );
-      setIsEditingTask(false);
-      showToast('Task updated.');
-      await refreshTask();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to save task changes.', 'error');
-    } finally {
-      setSavingTaskEdit(false);
     }
   }
 
@@ -514,27 +425,7 @@ export function TaskDetailsView({
                   {task.code}
                 </span>
                 <StatusBadge status={task.status} isOverdue={isOverdue} />
-                {isEditingTask ? (
-                  <select
-                    aria-label="Task priority"
-                    value={editDraft.priority}
-                    onChange={(e) =>
-                      setEditDraft((prev) => ({
-                        ...prev,
-                        priority: e.target.value as TaskPriority,
-                      }))
-                    }
-                    className="rounded border border-outline-variant bg-surface px-2 py-0.5 font-label text-label-sm text-on-surface focus:border-primary focus:outline-none"
-                  >
-                    {TASK_PRIORITIES.map((p) => (
-                      <option key={p} value={p}>
-                        {TASK_PRIORITY_LABELS[p]}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <PriorityIndicator priority={task.priority} />
-                )}
+                <PriorityIndicator priority={task.priority} />
               </div>
               <h1 className="font-headline text-headline-lg text-on-surface">{task.serviceName}</h1>
               <p className="font-body text-body-md text-on-surface-variant">{task.clientName}</p>
@@ -551,50 +442,39 @@ export function TaskDetailsView({
 
               {canEdit && !isCompleted && (
                 <>
-                  {isEditingTask ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setIsEditingTask(false)}
-                        disabled={savingTaskEdit}
-                      >
-                        <X className="w-4 h-4" />
-                        <span>Cancel Edit</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        loading={savingTaskEdit}
-                        onClick={() => handleSaveInlineTaskEdit()}
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Save Task</span>
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      {task.ownerId && (
-                        <Button
-                          variant="secondary"
-                          onClick={() => setReleaseOpen(true)}
-                          className="text-error border-outline-variant hover:bg-error-container/40"
-                        >
-                          <LogOut className="w-4 h-4" />
-                          <span>Release Task</span>
-                        </Button>
-                      )}
+                  <Button
+                    onClick={() => {
+                      setProgressPercent(task.progressPercent);
+                      setProgressOpen(true);
+                    }}
+                  >
+                    <MessageSquarePlus className="w-4 h-4" />
+                    <span>Add Progress Update</span>
+                  </Button>
 
-                      <Button variant="secondary" onClick={() => setReassignOpen(true)}>
-                        <ArrowLeftRight className="w-4 h-4" />
-                        <span>Assign / Reassign</span>
-                      </Button>
-
-                      <Button variant="secondary" onClick={startInlineTaskEdit}>
-                        <Edit className="w-4 h-4" />
-                        <span>Edit Task</span>
-                      </Button>
-                    </>
+                  {task.ownerId && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setReleaseOpen(true)}
+                      className="text-error border-outline-variant hover:bg-error-container/40"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Release Task</span>
+                    </Button>
                   )}
+
+                  <Button variant="secondary" onClick={() => setReassignOpen(true)}>
+                    <ArrowLeftRight className="w-4 h-4" />
+                    <span>Assign / Reassign</span>
+                  </Button>
+
+                  <Link
+                    href={`/tasks/${task.id}/edit`}
+                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg"
+                  >
+                    <Edit className="w-4 h-4" />
+                    <span>Edit Task</span>
+                  </Link>
                 </>
               )}
 
@@ -671,26 +551,14 @@ export function TaskDetailsView({
               <span className="block font-label text-label-sm text-outline uppercase">
                 Due Date
               </span>
-              {isEditingTask ? (
-                <input
-                  type="date"
-                  aria-label="Task due date"
-                  value={editDraft.dueDate}
-                  onChange={(e) =>
-                    setEditDraft((prev) => ({ ...prev, dueDate: e.target.value }))
-                  }
-                  className="rounded border border-outline-variant bg-surface px-2 py-1 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
-                />
-              ) : (
-                <span
-                  className={cn(
-                    'block font-label text-label-lg tabular-nums',
-                    isOverdue ? 'text-error' : 'text-on-surface'
-                  )}
-                >
-                  {formatDate(task.dueDate)}
-                </span>
-              )}
+              <span
+                className={cn(
+                  'block font-label text-label-lg tabular-nums',
+                  isOverdue ? 'text-error' : 'text-on-surface'
+                )}
+              >
+                {formatDate(task.dueDate)}
+              </span>
             </div>
             <div className="space-y-gutter-xs">
               <span className="block font-label text-label-sm text-outline uppercase">
@@ -750,43 +618,16 @@ export function TaskDetailsView({
           >
             <div className="lg:col-span-2 space-y-gutter-lg">
               <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-headline text-headline-sm text-on-surface">
-                    Task Description &amp; Instructions
-                  </h2>
-                  {canEdit && !isCompleted && !isEditingTask && (
-                    <button
-                      type="button"
-                      onClick={startInlineTaskEdit}
-                      className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline"
-                    >
-                      <Edit className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Edit</span>
-                    </button>
-                  )}
-                </div>
-                {isEditingTask ? (
-                  <textarea
-                    rows={3}
-                    value={editDraft.description}
-                    onChange={(e) =>
-                      setEditDraft((prev) => ({ ...prev, description: e.target.value }))
-                    }
-                    placeholder="Add background notes or instructions for this deliverable..."
-                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-2 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-                  />
-                ) : (
-                  <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
-                    {task.description || 'No additional written instructions provided.'}
-                  </p>
-                )}
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Task Description &amp; Instructions
+                </h2>
+                <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
+                  {task.description || 'No additional written instructions provided.'}
+                </p>
               </div>
 
-              {/* Current Progress (Inline No-Modal Update) */}
-              <div
-                ref={progressSectionRef}
-                className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md"
-              >
+              {/* Current Progress */}
+              <div className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
                 <div className="flex items-center justify-between">
                   <h2 className="font-headline text-headline-sm text-on-surface">
                     Current Progress
@@ -810,64 +651,6 @@ export function TaskDetailsView({
                       {task.latestProgressNote}
                     </p>
                   </div>
-                )}
-
-                {canEdit && !isCompleted && (
-                  <form
-                    onSubmit={handleProgressSubmit}
-                    className="pt-gutter-sm border-t border-outline-variant space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center gap-gutter-sm">
-                      <label
-                        htmlFor="inline-progress-pct"
-                        className="font-label text-label-sm text-on-surface-variant whitespace-nowrap"
-                      >
-                        Progress %
-                      </label>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={progressPercent}
-                        onChange={(e) => setProgressPercent(Number(e.target.value))}
-                        aria-label="Progress slider"
-                        className="w-28 sm:w-36 accent-primary cursor-pointer"
-                      />
-                      <Input
-                        id="inline-progress-pct"
-                        controlSize="sm"
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={progressPercent}
-                        onChange={(e) =>
-                          setProgressPercent(
-                            Math.min(100, Math.max(0, Number(e.target.value) || 0))
-                          )
-                        }
-                        className="w-20 tabular-nums"
-                      />
-                      <Input
-                        controlSize="sm"
-                        type="text"
-                        required
-                        value={progressNote}
-                        onChange={(e) => setProgressNote(e.target.value)}
-                        placeholder="Update note (e.g. Filed Form 10A on portal)..."
-                        aria-label="Progress update note"
-                        className="flex-1 min-w-[200px]"
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        loading={busy}
-                        disabled={!progressNote.trim()}
-                      >
-                        Save Progress
-                      </Button>
-                    </div>
-                  </form>
                 )}
               </div>
 
@@ -958,98 +741,7 @@ export function TaskDetailsView({
                   )}
                 </div>
 
-                {isEditingTask ? (
-                  <div className="space-y-gutter-sm">
-                    {editDraft.checklistSteps.length === 0 ? (
-                      <p className="font-body text-body-sm text-on-surface-variant">
-                        No checklist steps yet. Add one below.
-                      </p>
-                    ) : (
-                      <ul className="space-y-1.5">
-                        {editDraft.checklistSteps.map((step, idx) => (
-                          <li key={step.id || `new-${idx}`} className="flex items-center gap-2">
-                            <span className="font-mono text-mono-sm text-outline w-5 text-right shrink-0">
-                              {idx + 1}.
-                            </span>
-                            <input
-                              type="text"
-                              value={step.label}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setEditDraft((prev) => ({
-                                  ...prev,
-                                  checklistSteps: prev.checklistSteps.map((s, i) =>
-                                    i === idx ? { ...s, label: val } : s
-                                  ),
-                                }));
-                              }}
-                              className="flex-1 rounded border border-outline-variant bg-surface px-gutter-sm py-1 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              aria-label="Remove checklist step"
-                              onClick={() =>
-                                setEditDraft((prev) => ({
-                                  ...prev,
-                                  checklistSteps: prev.checklistSteps.filter((_, i) => i !== idx),
-                                }))
-                              }
-                              className="p-1.5 rounded text-on-surface-variant hover:text-error hover:bg-error-container/30"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <input
-                        type="text"
-                        value={newStepLabel}
-                        onChange={(e) => setNewStepLabel(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addInlineChecklistStep();
-                          }
-                        }}
-                        placeholder="Add checklist step..."
-                        className="flex-1 rounded border border-outline-variant bg-surface px-gutter-sm py-1 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-                      />
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={addInlineChecklistStep}
-                        disabled={!newStepLabel.trim()}
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Step</span>
-                      </Button>
-                    </div>
-
-                    <div className="flex justify-end gap-gutter-sm pt-2 border-t border-outline-variant">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setIsEditingTask(false)}
-                        disabled={savingTaskEdit}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        loading={savingTaskEdit}
-                        onClick={() => handleSaveInlineTaskEdit()}
-                      >
-                        Save Changes
-                      </Button>
-                    </div>
-                  </div>
-                ) : totalChecklist > 0 ? (
+                {totalChecklist > 0 ? (
                   <ul className="divide-y divide-outline-variant border border-outline-variant rounded">
                     {task.checklist.map((item) => (
                       <li
@@ -1093,7 +785,7 @@ export function TaskDetailsView({
                   </p>
                 )}
 
-                {canEdit && !isCompleted && !isEditingTask && (
+                {canEdit && !isCompleted && (
                   <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs">
                     <span className="inline-flex items-center gap-gutter-xs font-body text-body-sm text-on-surface-variant">
                       {checklistGateOpen ? (
@@ -1328,6 +1020,13 @@ export function TaskDetailsView({
         onHandoverNoteChange={setHandoverNote}
         handoverError={handoverError}
         onReleaseSubmit={handleRelease}
+        progressOpen={progressOpen}
+        onProgressOpenChange={setProgressOpen}
+        progressPercent={progressPercent}
+        onProgressPercentChange={setProgressPercent}
+        progressNote={progressNote}
+        onProgressNoteChange={setProgressNote}
+        onProgressSubmit={handleProgressSubmit}
         reassignOpen={reassignOpen}
         onReassignOpenChange={setReassignOpen}
         targetOwnerId={targetOwnerId}

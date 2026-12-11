@@ -3,7 +3,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { Select, Textarea } from '@/components/ui/FormControls';
+import { Input, Select, Textarea } from '@/components/ui/FormControls';
 
 export function TaskDetailsModals({
   taskCode,
@@ -17,6 +17,13 @@ export function TaskDetailsModals({
   onHandoverNoteChange,
   handoverError,
   onReleaseSubmit,
+  progressOpen,
+  onProgressOpenChange,
+  progressPercent,
+  onProgressPercentChange,
+  progressNote,
+  onProgressNoteChange,
+  onProgressSubmit,
   reassignOpen,
   onReassignOpenChange,
   targetOwnerId,
@@ -36,6 +43,13 @@ export function TaskDetailsModals({
   onHandoverNoteChange: (val: string) => void;
   handoverError: string;
   onReleaseSubmit: (e: React.FormEvent) => void;
+  progressOpen: boolean;
+  onProgressOpenChange: (open: boolean) => void;
+  progressPercent: number;
+  onProgressPercentChange: (val: number) => void;
+  progressNote: string;
+  onProgressNoteChange: (val: string) => void;
+  onProgressSubmit: (e: React.FormEvent) => void;
   reassignOpen: boolean;
   onReassignOpenChange: (open: boolean) => void;
   targetOwnerId: string;
@@ -76,6 +90,40 @@ export function TaskDetailsModals({
         </form>
       </Modal>
 
+      <Modal open={progressOpen} onOpenChange={onProgressOpenChange} title="Add Progress Update">
+        <form onSubmit={onProgressSubmit} className="space-y-gutter-lg">
+          <div className="space-y-gutter-xs">
+            <label className="block font-label text-label-md text-on-surface">Completion (%)</label>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              value={progressPercent}
+              onChange={(e) => onProgressPercentChange(Number(e.target.value))}
+              className="tabular-nums"
+            />
+          </div>
+          <div className="space-y-gutter-xs">
+            <label className="block font-label text-label-md text-on-surface">Progress Note</label>
+            <Textarea
+              rows={3}
+              required
+              value={progressNote}
+              onChange={(e) => onProgressNoteChange(e.target.value)}
+              placeholder="Describe what was completed..."
+            />
+          </div>
+          <div className="flex justify-end gap-gutter-sm">
+            <Button type="button" variant="secondary" onClick={() => onProgressOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Save Update
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal
         open={reassignOpen}
         onOpenChange={onReassignOpenChange}
@@ -98,13 +146,13 @@ export function TaskDetailsModals({
           </div>
           <div className="space-y-gutter-xs">
             <label className="block font-label text-label-md text-on-surface">
-              Assignment Note (optional)
+              Note (optional)
             </label>
-            <Textarea
-              rows={3}
+            <Input
+              type="text"
               value={reassignNote}
               onChange={(e) => onReassignNoteChange(e.target.value)}
-              placeholder="Optional context for the incoming owner..."
+              placeholder="Context for new owner..."
             />
           </div>
           <div className="flex justify-end gap-gutter-sm">
@@ -112,7 +160,7 @@ export function TaskDetailsModals({
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              Confirm Assignment
+              Confirm Transfer
             </Button>
           </div>
         </form>
