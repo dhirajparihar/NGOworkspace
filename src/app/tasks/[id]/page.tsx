@@ -21,7 +21,7 @@ export default async function TaskDetailPage({
   await connectDB();
 
   const task = await Task.findById(id)
-    .populate('clientId', 'name')
+    .populate('clientId', 'name contactPerson phone')
     .populate('serviceCategoryId', 'name price durationDays requiredDocuments')
     .populate('currentOwnerId', 'name')
     .populate('createdById', 'name')
@@ -59,7 +59,11 @@ export default async function TaskDetailPage({
           code: task.code,
           description: task.description,
           clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
-          clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',
+          clientName:
+            (task.clientId as unknown as { name?: string; contactPerson?: string })?.name ||
+            (task.clientId as unknown as { contactPerson?: string })?.contactPerson ||
+            'NGO Client',
+          clientPhone: (task.clientId as unknown as { phone?: string })?.phone || '',
           serviceName: serviceObj?.name || 'General',
           servicePrice: serviceObj?.price ?? null,
           serviceDurationDays: serviceObj?.durationDays ?? null,

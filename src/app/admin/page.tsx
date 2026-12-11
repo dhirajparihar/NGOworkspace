@@ -8,6 +8,7 @@ import { Client, CLIENT_TYPE_LABELS, MONTH_OPTIONS, Task, TaskActivity, User } f
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/Badge';
+import { LeadFollowUpsCard } from '@/components/clients/LeadFollowUpsCard';
 import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
 
@@ -53,6 +54,7 @@ export default async function AdminDashboardPage({
     employees,
     recentActivities,
     monthAnniversaries,
+    leadFollowUps,
   ] = await Promise.all([
     getShellCounts(user),
     Task.aggregate([
@@ -164,6 +166,15 @@ export default async function AdminDashboardPage({
       .sort({ name: 1 })
       .limit(6)
       .select('name clientType city organizationRegDate')
+      .lean(),
+    Client.find({
+      clientType: 'LEAD',
+      status: 'ACTIVE',
+      leadFollowUpDate: { $ne: null },
+    })
+      .sort({ leadFollowUpDate: 1 })
+      .limit(6)
+      .select('name contactPerson phone city leadFollowUpDate')
       .lean(),
   ]);
 
@@ -578,6 +589,20 @@ export default async function AdminDashboardPage({
               )}
             </section>
 
+            <LeadFollowUpsCard
+              basePath="/admin/clients"
+              initialLeads={leadFollowUps.map((l) => ({
+                id: String(l._id),
+                name: l.name || '',
+                contactPerson: l.contactPerson || '',
+                phone: l.phone || '',
+                city: l.city || '',
+                leadFollowUpDate: l.leadFollowUpDate
+                  ? new Date(l.leadFollowUpDate).toISOString()
+                  : null,
+              }))}
+            />
+
             <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-headline text-headline-sm text-on-surface">
@@ -605,7 +630,7 @@ export default async function AdminDashboardPage({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="font-label text-label-md text-on-surface group-hover:text-primary truncate">
-                              {c.name}
+                              {c.name || 'Unnamed Lead'}
                             </span>
                             <span
                               className={cn(

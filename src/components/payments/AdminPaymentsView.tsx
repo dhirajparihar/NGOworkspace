@@ -32,6 +32,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { NumericBadge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SortableTableHeader, TableSortDirection } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import {
@@ -88,6 +89,10 @@ export function AdminPaymentsView({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortBy, setSortBy] = useState<PaymentSortOption>('created_desc');
+  const [colSort, setColSort] = useState<{
+    key: 'code' | 'client' | 'task' | 'billed' | 'paid' | 'balance' | 'status' | 'dueDate';
+    dir: TableSortDirection;
+  } | null>(null);
   const [page, setPage] = useState(1);
   const [loadingList, setLoadingList] = useState(false);
 
@@ -147,6 +152,47 @@ export function AdminPaymentsView({
     fetchPaymentsPage(controller.signal);
     return () => controller.abort();
   }, [fetchPaymentsPage]);
+
+  const displayedPayments = useMemo(() => {
+    if (!colSort) return payments;
+    const sign = colSort.dir === 'asc' ? 1 : -1;
+    return [...payments].sort((a, b) => {
+      switch (colSort.key) {
+        case 'code':
+          return `${a.code} ${a.title}`.localeCompare(`${b.code} ${b.title}`) * sign;
+        case 'client':
+          return a.clientName.localeCompare(b.clientName) * sign;
+        case 'task':
+          return (a.taskCode || 'General').localeCompare(b.taskCode || 'General') * sign;
+        case 'billed':
+          return (a.billedAmount - b.billedAmount) * sign;
+        case 'paid':
+          return (a.paidAmount - b.paidAmount) * sign;
+        case 'balance':
+          return (a.balanceAmount - b.balanceAmount) * sign;
+        case 'status':
+          return a.status.localeCompare(b.status) * sign;
+        case 'dueDate': {
+          const ta = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+          const tb = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+          return (ta - tb) * sign;
+        }
+      }
+    });
+  }, [payments, colSort]);
+
+  function handleColSort(
+    key: 'code' | 'client' | 'task' | 'billed' | 'paid' | 'balance' | 'status' | 'dueDate'
+  ) {
+    setColSort((prev) => {
+      if (prev?.key === key) {
+        return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
+      }
+      const defaultDir: TableSortDirection =
+        key === 'billed' || key === 'paid' || key === 'balance' ? 'desc' : 'asc';
+      return { key, dir: defaultDir };
+    });
+  }
 
   const drawerPayment = useMemo(
     () => payments.find((p) => p.id === drawerPaymentId) || null,
@@ -407,19 +453,78 @@ export function AdminPaymentsView({
             <table className="w-full text-left border-collapse min-w-[920px]">
               <thead className="sticky top-0 z-10 bg-surface-container-low border-b border-outline-variant">
                 <tr className="font-label text-label-sm text-outline uppercase">
-                  <th className="py-2.5 px-gutter-md">Invoice &amp; Charge</th>
-                  <th className="py-2.5 px-gutter-md">Client</th>
-                  <th className="py-2.5 px-gutter-md">Linked Task</th>
-                  <th className="py-2.5 px-gutter-md text-right">Billed</th>
-                  <th className="py-2.5 px-gutter-md text-right">Paid</th>
-                  <th className="py-2.5 px-gutter-md text-right">Balance</th>
-                  <th className="py-2.5 px-gutter-md">Status</th>
-                  <th className="py-2.5 px-gutter-md">Due Date</th>
+                  <SortableTableHeader
+                    label="Invoice & Charge"
+                    sortKey="code"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'asc'}
+                    onSort={handleColSort}
+                    className="py-2.5 px-gutter-md"
+                  />
+                  <SortableTableHeader
+                    label="Client"
+                    sortKey="client"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'asc'}
+                    onSort={handleColSort}
+                    className="py-2.5 px-gutter-md"
+                  />
+                  <SortableTableHeader
+                    label="Linked Task"
+                    sortKey="task"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'asc'}
+                    onSort={handleColSort}
+                    className="py-2.5 px-gutter-md"
+                  />
+                  <SortableTableHeader
+                    label="Billed"
+                    sortKey="billed"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'desc'}
+                    onSort={handleColSort}
+                    align="right"
+                    className="py-2.5 px-gutter-md"
+                  />
+                  <SortableTableHeader
+                    label="Paid"
+                    sortKey="paid"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'desc'}
+                    onSort={handleColSort}
+                    align="right"
+                    className="py-2.5 px-gutter-md"
+                  />
+                  <SortableTableHeader
+                    label="Balance"
+                    sortKey="balance"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'desc'}
+                    onSort={handleColSort}
+                    align="right"
+                    className="py-2.5 px-gutter-md"
+                  />
+                  <SortableTableHeader
+                    label="Status"
+                    sortKey="status"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'asc'}
+                    onSort={handleColSort}
+                    className="py-2.5 px-gutter-md"
+                  />
+                  <SortableTableHeader
+                    label="Due Date"
+                    sortKey="dueDate"
+                    activeSortKey={colSort?.key ?? null}
+                    sortDir={colSort?.dir ?? 'asc'}
+                    onSort={handleColSort}
+                    className="py-2.5 px-gutter-md"
+                  />
                   <th className="py-2.5 px-gutter-md text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
-                {payments.map((p) => (
+                {displayedPayments.map((p) => (
                   <tr
                     key={p.id}
                     tabIndex={0}

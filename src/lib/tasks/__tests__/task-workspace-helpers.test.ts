@@ -110,4 +110,36 @@ describe('Task workspace helpers', () => {
     expect(csv).toContain('2026-12-06');
     expect(csv).toContain('Dhiraj: Verified PAN');
   });
+
+  it('supports directional sorting across service, client, owner, and status columns', () => {
+    const items = [
+      {
+        id: 'a',
+        dueDate: '2026-12-10T00:00:00.000Z',
+        priority: 'MEDIUM' as TaskPriority,
+        lastUpdatedAt: '2026-12-05T10:00:00.000Z',
+        progressPercent: 50,
+        status: 'IN_PROGRESS' as TaskStatus,
+        serviceName: 'Permanent 12A',
+        clientName: 'Zoya Trust',
+        ownerName: 'Dhiraj',
+      },
+      {
+        id: 'b',
+        dueDate: '2026-12-08T00:00:00.000Z',
+        priority: 'HIGH' as TaskPriority,
+        lastUpdatedAt: '2026-12-06T10:00:00.000Z',
+        progressPercent: 0,
+        status: 'AVAILABLE' as TaskStatus,
+        serviceName: '80G Registration',
+        clientName: 'Asha Samiti',
+        ownerName: null,
+      },
+    ];
+
+    expect(sortTasks(items, 'service', 'asc').map((t) => t.id)).toEqual(['b', 'a']);
+    expect(sortTasks(items, 'service', 'desc').map((t) => t.id)).toEqual(['a', 'b']);
+    expect(sortTasks(items, 'client', 'asc').map((t) => t.id)).toEqual(['b', 'a']);
+    expect(sortTasks(items, 'owner', 'asc').map((t) => t.id)).toEqual(['a', 'b']);
+  });
 });

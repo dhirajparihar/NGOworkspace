@@ -25,6 +25,7 @@ import { cn, formatDate, formatInr, handleRowKeyDown } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { NumericBadge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SortableTableHeader, TableSortDirection } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
 import { QuotationStatusBadge } from './QuotationStatusBadge';
 import {
@@ -84,6 +85,10 @@ export function QuotationsWorkspaceView({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortBy, setSortBy] = useState<QuotationSortOption>('created_desc');
+  const [colSort, setColSort] = useState<{
+    key: 'code' | 'client' | 'items' | 'total' | 'status' | 'validUntil';
+    dir: TableSortDirection;
+  } | null>(null);
   const [page, setPage] = useState(1);
   const [loadingList, setLoadingList] = useState(false);
 
@@ -144,6 +149,42 @@ export function QuotationsWorkspaceView({
     fetchQuotationsPage(controller.signal);
     return () => controller.abort();
   }, [fetchQuotationsPage]);
+
+  const displayedQuotations = useMemo(() => {
+    if (!colSort) return quotations;
+    const sign = colSort.dir === 'asc' ? 1 : -1;
+    return [...quotations].sort((a, b) => {
+      switch (colSort.key) {
+        case 'code':
+          return `${a.code} ${a.title}`.localeCompare(`${b.code} ${b.title}`) * sign;
+        case 'client':
+          return a.clientName.localeCompare(b.clientName) * sign;
+        case 'items':
+          return (a.lineItems.length - b.lineItems.length) * sign;
+        case 'total':
+          return (a.totalAmount - b.totalAmount) * sign;
+        case 'status':
+          return a.status.localeCompare(b.status) * sign;
+        case 'validUntil': {
+          const ta = a.validUntil ? new Date(a.validUntil).getTime() : Number.MAX_SAFE_INTEGER;
+          const tb = b.validUntil ? new Date(b.validUntil).getTime() : Number.MAX_SAFE_INTEGER;
+          return (ta - tb) * sign;
+        }
+      }
+    });
+  }, [quotations, colSort]);
+
+  function handleColSort(
+    key: 'code' | 'client' | 'items' | 'total' | 'status' | 'validUntil'
+  ) {
+    setColSort((prev) => {
+      if (prev?.key === key) {
+        return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
+      }
+      const defaultDir: TableSortDirection = key === 'total' || key === 'items' ? 'desc' : 'asc';
+      return { key, dir: defaultDir };
+    });
+  }
 
   const drawerQuotation = useMemo(
     () => quotations.find((q) => q.id === drawerQuotationId) || null,
@@ -398,17 +439,61 @@ export function QuotationsWorkspaceView({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface-variant">
-                    <th className="px-gutter-md py-gutter-sm">Quote &amp; Proposal</th>
-                    <th className="px-gutter-md py-gutter-sm">Client / Lead</th>
-                    <th className="px-gutter-md py-gutter-sm text-center">Items</th>
-                    <th className="px-gutter-md py-gutter-sm text-right">Total</th>
-                    <th className="px-gutter-md py-gutter-sm">Status</th>
-                    <th className="px-gutter-md py-gutter-sm">Valid Until</th>
+                    <SortableTableHeader
+                      label="Quote & Proposal"
+                      sortKey="code"
+                      activeSortKey={colSort?.key ?? null}
+                      sortDir={colSort?.dir ?? 'asc'}
+                      onSort={handleColSort}
+                      className="px-gutter-md py-gutter-sm"
+                    />
+                    <SortableTableHeader
+                      label="Client / Lead"
+                      sortKey="client"
+                      activeSortKey={colSort?.key ?? null}
+                      sortDir={colSort?.dir ?? 'asc'}
+                      onSort={handleColSort}
+                      className="px-gutter-md py-gutter-sm"
+                    />
+                    <SortableTableHeader
+                      label="Items"
+                      sortKey="items"
+                      activeSortKey={colSort?.key ?? null}
+                      sortDir={colSort?.dir ?? 'desc'}
+                      onSort={handleColSort}
+                      align="center"
+                      className="px-gutter-md py-gutter-sm"
+                    />
+                    <SortableTableHeader
+                      label="Total"
+                      sortKey="total"
+                      activeSortKey={colSort?.key ?? null}
+                      sortDir={colSort?.dir ?? 'desc'}
+                      onSort={handleColSort}
+                      align="right"
+                      className="px-gutter-md py-gutter-sm"
+                    />
+                    <SortableTableHeader
+                      label="Status"
+                      sortKey="status"
+                      activeSortKey={colSort?.key ?? null}
+                      sortDir={colSort?.dir ?? 'asc'}
+                      onSort={handleColSort}
+                      className="px-gutter-md py-gutter-sm"
+                    />
+                    <SortableTableHeader
+                      label="Valid Until"
+                      sortKey="validUntil"
+                      activeSortKey={colSort?.key ?? null}
+                      sortDir={colSort?.dir ?? 'asc'}
+                      onSort={handleColSort}
+                      className="px-gutter-md py-gutter-sm"
+                    />
                     <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
-                  {quotations.map((q) => (
+                  {displayedQuotations.map((q) => (
                     <tr
                       key={q.id}
                       tabIndex={0}

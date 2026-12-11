@@ -3,11 +3,12 @@ import { ArrowRight, ListChecks, Plus } from 'lucide-react';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
-import { Task, TaskActivity } from '@/models';
+import { Client, Task, TaskActivity } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { EmployeePoolCards } from '@/components/tasks/EmployeePoolCards';
+import { LeadFollowUpsCard } from '@/components/clients/LeadFollowUpsCard';
 import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
 
@@ -34,6 +35,7 @@ export default async function EmployeeWorkspacePage() {
     totalPoolCount,
     completedByMe,
     recentActivities,
+    leadFollowUps,
   ] = await Promise.all([
     getShellCounts(user),
     Task.countDocuments({
@@ -74,6 +76,15 @@ export default async function EmployeeWorkspacePage() {
       .populate('taskId', 'code')
       .sort({ createdAt: -1 })
       .limit(8)
+      .lean(),
+    Client.find({
+      clientType: 'LEAD',
+      status: 'ACTIVE',
+      leadFollowUpDate: { $ne: null },
+    })
+      .sort({ leadFollowUpDate: 1 })
+      .limit(6)
+      .select('name contactPerson phone city leadFollowUpDate')
       .lean(),
   ]);
 
@@ -299,49 +310,65 @@ export default async function EmployeeWorkspacePage() {
             </section>
           </div>
 
-          {/* Right Column: Recent Activity */}
-          <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
-            <div className="flex items-center justify-between">
-              <h2 className="font-headline text-headline-sm text-on-surface">Recent Activity</h2>
-              <Link
-                href="/workspace/history"
-                className="font-label text-label-md text-primary hover:underline"
-              >
-                Full history
-              </Link>
-            </div>
-            {recentActivities.length === 0 ? (
-              <p className="font-body text-body-sm text-on-surface-variant">
-                Your recent updates will appear here.
-              </p>
-            ) : (
-              <ol className="space-y-gutter-md border-l border-outline-variant ml-2 pl-gutter-md">
-                {recentActivities.map((a) => {
-                  const t = a.taskId as unknown as { _id?: unknown; code?: string } | null;
-                  return (
-                    <li key={String(a._id)} className="text-body-sm">
-                      <div className="flex items-center justify-between gap-2">
-                        {t?.code ? (
-                          <Link
-                            href={`/tasks/${t._id}`}
-                            className="font-mono text-mono-sm text-primary hover:underline"
-                          >
-                            {t.code}
-                          </Link>
-                        ) : (
-                          <span className="font-label text-label-sm text-on-surface">Update</span>
-                        )}
-                        <span className="text-outline tabular-nums">
-                          {formatRelativeTime(a.createdAt)}
-                        </span>
-                      </div>
-                      <p className="text-on-surface-variant mt-0.5">{a.note}</p>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
+          {/* Right Column: Lead Follow-Ups & Recent Activity */}
+          <div className="space-y-gutter-lg">
+            <LeadFollowUpsCard
+              basePath="/workspace/clients"
+              initialLeads={leadFollowUps.map((l) => ({
+                id: String(l._id),
+                name: l.name || '',
+                contactPerson: l.contactPerson || '',
+                phone: l.phone || '',
+                city: l.city || '',
+                leadFollowUpDate: l.leadFollowUpDate
+                  ? new Date(l.leadFollowUpDate).toISOString()
+                  : null,
+              }))}
+            />
+
+            <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-headline-sm text-on-surface">Recent Activity</h2>
+                <Link
+                  href="/workspace/history"
+                  className="font-label text-label-md text-primary hover:underline"
+                >
+                  Full history
+                </Link>
+              </div>
+              {recentActivities.length === 0 ? (
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  Your recent updates will appear here.
+                </p>
+              ) : (
+                <ol className="space-y-gutter-md border-l border-outline-variant ml-2 pl-gutter-md">
+                  {recentActivities.map((a) => {
+                    const t = a.taskId as unknown as { _id?: unknown; code?: string } | null;
+                    return (
+                      <li key={String(a._id)} className="text-body-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          {t?.code ? (
+                            <Link
+                              href={`/tasks/${t._id}`}
+                              className="font-mono text-mono-sm text-primary hover:underline"
+                            >
+                              {t.code}
+                            </Link>
+                          ) : (
+                            <span className="font-label text-label-sm text-on-surface">Update</span>
+                          )}
+                          <span className="text-outline tabular-nums">
+                            {formatRelativeTime(a.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-on-surface-variant mt-0.5">{a.note}</p>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+          </div>
         </div>
       </main>
     </AppShell>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn, formatDate, formatUtcDate } from '../utils';
+import { buildWhatsAppDocsUrl, cn, formatDate, formatUtcDate } from '../utils';
 
 describe('cn tailwind-merge custom token support', () => {
   it('preserves custom font-size tokens alongside semantic text-color tokens', () => {
@@ -30,5 +30,19 @@ describe('cn tailwind-merge custom token support', () => {
     const utcNight = '2026-12-05T20:00:00.000Z';
     expect(formatDate(utcNight)).toBe('Dec 06, 2026');
     expect(formatUtcDate(utcNight)).toBe('Dec 05, 2026');
+  });
+
+  it('builds WhatsApp required docs URL with normalized Indian phone number', () => {
+    const res = buildWhatsAppDocsUrl({
+      phone: '9826012345',
+      clientName: 'Narmada Trust',
+      serviceName: 'Permanent 12A',
+      docs: ['Trust Deed', 'PAN Card'],
+    });
+    expect(res.hasPhone).toBe(true);
+    expect(res.url).toContain('https://wa.me/919826012345?text=');
+    expect(res.message).toContain('Hello Narmada Trust');
+    expect(res.message).toContain('1. Trust Deed');
+    expect(res.message).toContain('2. PAN Card');
   });
 });

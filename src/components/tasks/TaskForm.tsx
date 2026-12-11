@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
 import {
   SelectOptionDTO,
@@ -23,7 +24,11 @@ import {
   MultiServiceOptionDTO,
   TaskMultiServiceSection,
 } from '@/components/tasks/TaskMultiServiceSection';
-import { calculateDueDateFromDuration, getEffectiveDurationDays } from '@/lib/utils';
+import {
+  buildWhatsAppDocsUrl,
+  calculateDueDateFromDuration,
+  getEffectiveDurationDays,
+} from '@/lib/utils';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TaskPriority } from '@/models/constants';
 
 export type { SelectOptionDTO };
@@ -44,7 +49,11 @@ export interface TaskFormInitialData {
 interface CreatedTaskSummaryDTO {
   id: string;
   code: string;
+  serviceId?: string;
   serviceName: string;
+  requiredDocs: string[];
+  clientName: string;
+  clientPhone: string;
 }
 
 export function TaskForm({
@@ -55,6 +64,7 @@ export function TaskForm({
   owners,
   initialData,
   backHref,
+  activeTasksByClient = {},
 }: {
   mode: 'create' | 'edit';
   isAdmin?: boolean;
@@ -63,6 +73,7 @@ export function TaskForm({
   owners: SelectOptionDTO[];
   initialData: TaskFormInitialData;
   backHref: string;
+  activeTasksByClient?: Record<string, Record<string, string[]>>;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -96,6 +107,9 @@ export function TaskForm({
   const [saving, setSaving] = useState(false);
   const [creatingQuote, setCreatingQuote] = useState(false);
   const [createdTasks, setCreatedTasks] = useState<CreatedTaskSummaryDTO[]>([]);
+  const [activeByClientMap, setActiveByClientMap] = useState<
+    Record<string, Record<string, string[]>>
+  >(activeTasksByClient);
 
   const draftKey = 'ngo_draft:task:create';
   const draftReadyRef = useRef(false);
@@ -253,18 +267,52 @@ export function TaskForm({
           return;
         }
 
+        const chosenClient = clientOptions.find((c) => c.id === clientId);
+        const createdClientName =
+          chosenClient?.label || chosenClient?.contactPerson || 'Client';
+        const createdClientPhone = chosenClient?.phone || '';
+
         const createdList: CreatedTaskSummaryDTO[] = Array.isArray(data.tasks)
-          ? data.tasks.map((t: { id: string; code: string; serviceName?: string }) => ({
-              id: t.id,
-              code: t.code,
-              serviceName: t.serviceName || 'Deliverable',
-            }))
+          ? data.tasks.map(
+              (t: { id: string; code: string; serviceCategoryId?: string; serviceName?: string }) => {
+                const svc = services.find((s) => s.id === t.serviceCategoryId);
+                return {
+                  id: t.id,
+                  code: t.code,
+                  serviceId: t.serviceCategoryId,
+                  serviceName: t.serviceName || svc?.name || 'Deliverable',
+                  requiredDocs: svc?.requiredDocuments || [],
+                  clientName: createdClientName,
+                  clientPhone: createdClientPhone,
+                };
+              }
+            )
           : data.task
-            ? [{ id: data.task.id, code: data.task.code, serviceName: data.task.serviceName || 'Deliverable' }]
+            ? [
+                {
+                  id: data.task.id,
+                  code: data.task.code,
+                  serviceId: data.task.serviceCategoryId,
+                  serviceName: data.task.serviceName || 'Deliverable',
+                  requiredDocs:
+                    services.find((s) => s.id === data.task.serviceCategoryId)
+                      ?.requiredDocuments || [],
+                  clientName: createdClientName,
+                  clientPhone: createdClientPhone,
+                },
+              ]
             : [];
 
         clearDraft(draftKey);
         setCreatedTasks((prev) => [...createdList, ...prev]);
+        setActiveByClientMap((prev) => {
+          const nextClientMap = { ...(prev[clientId] || {}) };
+          for (const item of createdList) {
+            if (!item.serviceId) continue;
+            nextClientMap[item.serviceId] = [...(nextClientMap[item.serviceId] || []), item.code];
+          }
+          return { ...prev, [clientId]: nextClientMap };
+        });
         showToast(
           createdList.length === 1
             ? `Created ${createdList[0].code}`
@@ -433,6 +481,7 @@ export function TaskForm({
               <TaskMultiServiceSection
                 services={services}
                 selectedServiceIds={selectedServiceIds}
+                activeTaskCodesByService={clientId ? activeByClientMap[clientId] : undefined}
                 onToggleService={toggleCreateService}
                 onClearAll={() => setSelectedServiceIds([])}
               />
@@ -541,6 +590,30 @@ export function TaskForm({
                         <ExternalLink className="w-3 h-3 text-outline" />
                       </Link>
                     ))}
+                    {(() => {
+                      const docs = Array.from(
+                        new Set(createdTasks.flatMap((ct) => ct.requiredDocs))
+                      );
+                      if (docs.length === 0) return null;
+                      const latest = createdTasks[0];
+                      const waUrl = buildWhatsAppDocsUrl({
+                        phone: latest.clientPhone,
+                        clientName: latest.clientName,
+                        serviceName: createdTasks.map((ct) => ct.serviceName).join(', '),
+                        docs,
+                      }).url;
+                      return (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-success bg-surface text-success hover:bg-success hover:text-on-success font-label text-label-sm transition-colors"
+                        >
+                          <WhatsAppIcon className="w-3.5 h-3.5" />
+                          <span>WhatsApp Docs ({docs.length})</span>
+                        </a>
+                      );
+                    })()}
                   </div>
                   <button
                     type="button"

@@ -19,12 +19,14 @@ import { Button } from '@/components/ui/Button';
 import { StatusBadge, PriorityIndicator } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
   cn,
   formatDate,
   formatRelativeTime,
   formatUtcDate,
   handleRowKeyDown,
+  normalizeWhatsAppPhone,
 } from '@/lib/utils';
 import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import {
@@ -135,6 +137,40 @@ export function ClientDetailsView({
   const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
   const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
   const [convertingLead, setConvertingLead] = useState(false);
+  const [activeTab, setActiveTab] = useState('tasks');
+  const [quoteCreateTrigger, setQuoteCreateTrigger] = useState(0);
+  const [savingFollowUp, setSavingFollowUp] = useState(false);
+
+  const displayName = client.name || client.contactPerson || client.phone || 'Unnamed Record';
+  const waPhone = normalizeWhatsAppPhone(client.phone);
+  const waHref = waPhone
+    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
+        `Hello ${displayName}, reaching out from NGOJankari.`
+      )}`
+    : null;
+
+  async function handleQuickFollowUpChange(nextDate: string) {
+    setSavingFollowUp(true);
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadFollowUpDate: nextDate || null }),
+      });
+      if (!res.ok) {
+        showToast('Failed to update follow-up date.', 'error');
+        return;
+      }
+      const nextIso = nextDate ? `${nextDate}T00:00:00.000Z` : null;
+      setClient((prev) => ({ ...prev, leadFollowUpDate: nextIso }));
+      showToast(nextDate ? `Follow-up set to ${formatUtcDate(nextIso)}.` : 'Follow-up date cleared.');
+      router.refresh();
+    } catch {
+      showToast('Network error updating follow-up date.', 'error');
+    } finally {
+      setSavingFollowUp(false);
+    }
+  }
 
   // Edit modal
   const [editOpen, setEditOpen] = useState(false);
@@ -302,10 +338,10 @@ export function ClientDetailsView({
               Clients
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
-            <span className="font-label text-label-md text-on-surface truncate">{client.name}</span>
+            <span className="font-label text-label-md text-on-surface truncate">{displayName}</span>
           </nav>
           <div className="flex flex-wrap items-center gap-gutter-sm">
-            <h1 className="font-headline text-headline-lg text-on-surface">{client.name}</h1>
+            <h1 className="font-headline text-headline-lg text-on-surface">{displayName}</h1>
             <span
               className={cn(
                 'inline-flex items-center px-gutter-sm py-0.5 rounded font-label text-label-sm border',
@@ -330,11 +366,32 @@ export function ClientDetailsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-gutter-sm">
+          {waHref && (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded border border-success bg-success-container text-on-success-container hover:bg-success hover:text-on-success font-label text-label-md transition-colors"
+            >
+              <WhatsAppIcon className="w-4 h-4" />
+              <span>WhatsApp</span>
+            </a>
+          )}
           <Button variant="secondary" onClick={openEditModal}>
             <Edit className="w-4 h-4 text-on-surface-variant" />
             <span>Edit Details</span>
           </Button>
-          {(client.clientType || 'CLIENT') === 'CLIENT' ? (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setActiveTab('quotations');
+              setQuoteCreateTrigger((n) => n + 1);
+            }}
+          >
+            <Plus className="w-4 h-4 text-tertiary" aria-hidden="true" />
+            <span>Create Quote</span>
+          </Button>
+          {client.status === 'ACTIVE' && (
             <Link
               href={`/tasks/new?clientId=${client.id}`}
               className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90"
@@ -342,9 +399,10 @@ export function ClientDetailsView({
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Create Task</span>
             </Link>
-          ) : (
-            <Button onClick={handleConvertToClient} loading={convertingLead}>
-              <UserCheck className="w-4 h-4" aria-hidden="true" />
+          )}
+          {(client.clientType || 'CLIENT') === 'LEAD' && (
+            <Button onClick={handleConvertToClient} loading={convertingLead} variant="secondary">
+              <UserCheck className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>Convert to Client</span>
             </Button>
           )}
@@ -387,7 +445,7 @@ export function ClientDetailsView({
               </dd>
             </div>
             <div>
-              <dt className="font-label text-label-sm text-on-surface-variant">City (MP)</dt>
+              <dt className="font-label text-label-sm text-on-surface-variant">City</dt>
               <dd className="mt-0.5 font-body text-body-md text-on-surface">
                 {client.city || '—'}
               </dd>
@@ -413,8 +471,25 @@ export function ClientDetailsView({
                 <dt className="font-label text-label-sm text-on-surface-variant">
                   Lead Follow-Up Date
                 </dt>
-                <dd className="mt-0.5 font-body text-body-md text-on-surface tabular-nums">
-                  {formatUtcDate(client.leadFollowUpDate)}
+                <dd className="mt-1 flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    aria-label="Lead follow-up date"
+                    disabled={savingFollowUp}
+                    value={client.leadFollowUpDate ? client.leadFollowUpDate.slice(0, 10) : ''}
+                    onChange={(e) => handleQuickFollowUpChange(e.target.value)}
+                    className="px-2 py-1 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-sm tabular-nums focus:border-primary focus:outline-none"
+                  />
+                  {client.leadFollowUpDate && (
+                    <button
+                      type="button"
+                      disabled={savingFollowUp}
+                      onClick={() => handleQuickFollowUpChange('')}
+                      className="font-label text-label-sm text-outline hover:text-error"
+                    >
+                      Clear
+                    </button>
+                  )}
                 </dd>
               </div>
             )}
@@ -572,7 +647,8 @@ export function ClientDetailsView({
 
         {/* Content Tabs */}
         <Tabs.Root
-          defaultValue="tasks"
+          value={activeTab}
+          onValueChange={setActiveTab}
           className="border border-outline-variant rounded-md bg-surface overflow-hidden"
         >
           <Tabs.List className="px-gutter-lg border-b border-outline-variant bg-surface-container-low flex items-center gap-gutter-lg">
@@ -758,6 +834,7 @@ export function ClientDetailsView({
               employees={employees}
               billingProfile={billingProfile}
               isAdmin={isAdmin}
+              createTrigger={quoteCreateTrigger}
             />
           </Tabs.Content>
 

@@ -1,7 +1,20 @@
-import { TaskPriority, TaskStatus } from '@/models/constants';
+import { TASK_STATUS_LABELS, TaskPriority, TaskStatus } from '@/models/constants';
 
-export type TaskSortOption = 'due_asc' | 'priority_desc' | 'updated_desc' | 'progress_asc';
+export type TaskSortOption =
+  | 'due_asc'
+  | 'priority_desc'
+  | 'updated_desc'
+  | 'progress_asc'
+  | 'service'
+  | 'client'
+  | 'owner'
+  | 'status';
+export type TaskSortDirection = 'asc' | 'desc';
 export type TaskViewMode = 'list' | 'board';
+
+export function getDefaultTaskSortDirection(sortBy: TaskSortOption): TaskSortDirection {
+  return sortBy === 'priority_desc' || sortBy === 'updated_desc' ? 'desc' : 'asc';
+}
 
 export interface TaskWorkspaceInitialFilters {
   scope?: string;
@@ -18,7 +31,11 @@ export function parseTaskSort(value?: string): TaskSortOption {
     value === 'due_asc' ||
     value === 'priority_desc' ||
     value === 'updated_desc' ||
-    value === 'progress_asc'
+    value === 'progress_asc' ||
+    value === 'service' ||
+    value === 'client' ||
+    value === 'owner' ||
+    value === 'status'
   ) {
     return value;
   }
@@ -117,39 +134,86 @@ export function sortTasks<
     lastUpdatedAt: string;
     progressPercent: number;
     status: TaskStatus;
+    serviceName?: string;
+    clientName?: string;
+    ownerName?: string | null;
   },
->(tasks: T[], sortBy: TaskSortOption): T[] {
+>(tasks: T[], sortBy: TaskSortOption, sortDir?: TaskSortDirection): T[] {
+  const dir = sortDir ?? getDefaultTaskSortDirection(sortBy);
+  const sign = dir === 'asc' ? 1 : -1;
   const copy = [...tasks];
+
+  if (sortBy === 'service') {
+    return copy.sort((a, b) => {
+      const sa = (a.serviceName || '').trim();
+      const sb = (b.serviceName || '').trim();
+      return sa.localeCompare(sb, undefined, { sensitivity: 'base' }) * sign;
+    });
+  }
+
+  if (sortBy === 'client') {
+    return copy.sort((a, b) => {
+      const ca = (a.clientName || '').trim();
+      const cb = (b.clientName || '').trim();
+      return ca.localeCompare(cb, undefined, { sensitivity: 'base' }) * sign;
+    });
+  }
+
+  if (sortBy === 'owner') {
+    return copy.sort((a, b) => {
+      const oa = (a.ownerName || '').trim();
+      const ob = (b.ownerName || '').trim();
+      if (!oa && !ob) return 0;
+      if (!oa) return 1;
+      if (!ob) return -1;
+      return oa.localeCompare(ob, undefined, { sensitivity: 'base' }) * sign;
+    });
+  }
+
+  if (sortBy === 'status') {
+    return copy.sort((a, b) => {
+      const la = TASK_STATUS_LABELS[a.status] || a.status;
+      const lb = TASK_STATUS_LABELS[b.status] || b.status;
+      return la.localeCompare(lb, undefined, { sensitivity: 'base' }) * sign;
+    });
+  }
+
   if (sortBy === 'priority_desc') {
+    // Note: PRIORITY_RANK is 0 = URGENT, 3 = LOW, so 'desc' (high-to-low) puts 0 before 3
+    const prioritySign = dir === 'desc' ? 1 : -1;
     return copy.sort(
       (a, b) =>
-        PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+        (PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]) * prioritySign ||
         new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
     );
   }
+
   if (sortBy === 'updated_desc') {
-    return copy.sort(
-      (a, b) => new Date(b.lastUpdatedAt).getTime() - new Date(a.lastUpdatedAt).getTime()
-    );
+    return copy.sort((a, b) => {
+      const diff = new Date(a.lastUpdatedAt).getTime() - new Date(b.lastUpdatedAt).getTime();
+      return dir === 'desc' ? -diff : diff;
+    });
   }
+
   if (sortBy === 'progress_asc') {
     return copy.sort((a, b) => {
       const aDone = a.status === 'COMPLETED' ? 1 : 0;
       const bDone = b.status === 'COMPLETED' ? 1 : 0;
       if (aDone !== bDone) return aDone - bDone;
       return (
-        a.progressPercent - b.progressPercent ||
+        (a.progressPercent - b.progressPercent) * sign ||
         new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
       );
     });
   }
-  // Default: due_asc (incomplete tasks ordered by earliest dueDate, completed at bottom)
+
+  // Default: due_asc (incomplete tasks ordered by dueDate, completed at bottom)
   return copy.sort((a, b) => {
     const aDone = a.status === 'COMPLETED' ? 1 : 0;
     const bDone = b.status === 'COMPLETED' ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
     return (
-      new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime() ||
+      (new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()) * sign ||
       PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
     );
   });

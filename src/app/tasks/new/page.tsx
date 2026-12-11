@@ -1,7 +1,7 @@
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
-import { Client, ServiceCategory, User, WorkspaceSettings } from '@/models';
+import { Client, ServiceCategory, Task, User, WorkspaceSettings } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { TaskForm } from '@/components/tasks/TaskForm';
 import { calculateDueDateFromDuration } from '@/lib/utils';
@@ -15,13 +15,25 @@ export default async function NewTaskPage({
   const sp = await searchParams;
   await connectDB();
 
-  const [counts, clients, services, users, settings] = await Promise.all([
+  const [counts, clients, services, users, settings, activeTasks] = await Promise.all([
     getShellCounts(user),
     Client.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
     ServiceCategory.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).lean(),
     WorkspaceSettings.findOne({ key: 'default' }).lean(),
+    Task.find({ status: { $nin: ['COMPLETED', 'ARCHIVED'] } })
+      .select('clientId serviceCategoryId code')
+      .lean(),
   ]);
+
+  const activeTasksByClient: Record<string, Record<string, string[]>> = {};
+  for (const t of activeTasks) {
+    const cid = String(t.clientId);
+    const sid = String(t.serviceCategoryId);
+    if (!activeTasksByClient[cid]) activeTasksByClient[cid] = {};
+    if (!activeTasksByClient[cid][sid]) activeTasksByClient[cid][sid] = [];
+    activeTasksByClient[cid][sid].push(t.code);
+  }
 
   const preselectedService = sp.serviceId
     ? services.find((s) => String(s._id) === sp.serviceId)
@@ -35,6 +47,7 @@ export default async function NewTaskPage({
       <TaskForm
         mode="create"
         isAdmin={user.role === 'ADMIN'}
+        activeTasksByClient={activeTasksByClient}
         clients={clients.map((c) => ({
           id: String(c._id),
           label: c.name,

@@ -21,14 +21,17 @@ import { Button } from '@/components/ui/Button';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/FormControls';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SortableTableHeader } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
 import { QuickServiceOption, TaskQuickModals } from './TaskQuickModals';
 import { TaskBoardView } from './TaskBoardView';
 import {
   DUE_URGENCY_BADGE_CLASSES,
+  TaskSortDirection,
   TaskSortOption,
   TaskViewMode,
   TaskWorkspaceInitialFilters,
+  getDefaultTaskSortDirection,
   getDueUrgency,
   getIstTodayKey,
   parseTaskSort,
@@ -45,7 +48,7 @@ import {
   triggerCsvDownload,
 } from '@/lib/utils';
 import { formatTasksCsv } from '@/lib/utils/task-csv';
-import { TaskPriority, TaskStatus } from '@/models/constants';
+import { TASK_STATUS_LABELS, TaskPriority, TaskStatus } from '@/models/constants';
 
 export interface TaskRowDTO {
   id: string;
@@ -69,6 +72,16 @@ export interface TaskRowDTO {
 }
 
 const TASKS_VIEW_STORAGE_KEY = 'ngo_tasks_view_mode';
+
+const INLINE_STATUS_CLASSES: Record<TaskStatus, string> = {
+  AVAILABLE: 'bg-success-container text-on-success-container border-transparent',
+  IN_PROGRESS: 'bg-info-container text-on-info-container border-transparent',
+  AWAITING_CLIENT: 'bg-warning-container text-on-warning-container border-transparent',
+  RELEASED: 'bg-warning-container text-on-warning-container border-outline-variant',
+  PENDING_APPROVAL: 'bg-primary-container text-on-primary-container border-transparent',
+  COMPLETED: 'bg-tertiary-container text-on-tertiary-container border-transparent',
+  ARCHIVED: 'bg-surface-container text-on-surface-variant border-outline-variant',
+};
 
 export function TaskWorkspaceView({
   mode,
@@ -118,7 +131,11 @@ export function TaskWorkspaceView({
   const [search, setSearch] = useState(initialFilters?.q || '');
   const [ownerFilter, setOwnerFilter] = useState<string>(initialFilters?.owner || 'all');
   const [serviceFilter, setServiceFilter] = useState<string>(initialFilters?.service || 'all');
-  const [sortBy, setSortBy] = useState<TaskSortOption>(() => parseTaskSort(initialFilters?.sort));
+  const initialSort = parseTaskSort(initialFilters?.sort);
+  const [sortBy, setSortBy] = useState<TaskSortOption>(initialSort);
+  const [sortDir, setSortDir] = useState<TaskSortDirection>(() =>
+    getDefaultTaskSortDirection(initialSort)
+  );
   const [viewMode, setViewMode] = useState<TaskViewMode>(
     () => parseTaskViewMode(initialFilters?.view) || 'list'
   );
@@ -280,7 +297,7 @@ export function TaskWorkspaceView({
       return true;
     });
 
-    return sortTasks(list, sortBy);
+    return sortTasks(list, sortBy, sortDir);
   }, [
     tasks,
     scope,
@@ -289,10 +306,20 @@ export function TaskWorkspaceView({
     serviceFilter,
     services,
     sortBy,
+    sortDir,
     currentUser.id,
     nowMs,
     todayKey,
   ]);
+
+  function handleColumnSort(col: TaskSortOption) {
+    if (sortBy === col) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir(getDefaultTaskSortDirection(col));
+    }
+  }
 
   const hasActiveFilters =
     scope !== 'all' || search.trim() !== '' || ownerFilter !== 'all' || serviceFilter !== 'all';
@@ -652,13 +679,21 @@ export function TaskWorkspaceView({
             <select
               aria-label="Sort tasks"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as TaskSortOption)}
+              onChange={(e) => {
+                const next = e.target.value as TaskSortOption;
+                setSortBy(next);
+                setSortDir(getDefaultTaskSortDirection(next));
+              }}
               className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
             >
-              <option value="due_asc">Sort: Due Date (Earliest)</option>
-              <option value="priority_desc">Sort: Priority (High → Low)</option>
+              <option value="due_asc">Sort: Due Date</option>
+              <option value="priority_desc">Sort: Priority</option>
+              <option value="service">Sort: Service Type</option>
+              <option value="client">Sort: Client</option>
+              <option value="owner">Sort: Owner</option>
+              <option value="status">Sort: Status</option>
+              <option value="progress_asc">Sort: Progress</option>
               <option value="updated_desc">Sort: Recently Updated</option>
-              <option value="progress_asc">Sort: Progress (Least First)</option>
             </select>
 
             {hasActiveFilters && (
@@ -804,27 +839,62 @@ export function TaskWorkspaceView({
                       className="w-4 h-4 rounded border-outline bg-surface text-primary focus:ring-primary"
                     />
                   </th>
-                  <th className="min-w-[200px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant">
-                    Service Type
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell">
-                    Client
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
-                    Owner
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell">
-                    Progress
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant">
-                    Status
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell">
-                    Priority
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell">
-                    Due Date
-                  </th>
+                  <SortableTableHeader
+                    label="Service Type"
+                    sortKey="service"
+                    activeSortKey={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="min-w-[200px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant"
+                  />
+                  <SortableTableHeader
+                    label="Client"
+                    sortKey="client"
+                    activeSortKey={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden md:table-cell"
+                  />
+                  <SortableTableHeader
+                    label="Owner"
+                    sortKey="owner"
+                    activeSortKey={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell"
+                  />
+                  <SortableTableHeader
+                    label="Progress"
+                    sortKey="progress_asc"
+                    activeSortKey={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell"
+                  />
+                  <SortableTableHeader
+                    label="Status"
+                    sortKey="status"
+                    activeSortKey={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant"
+                  />
+                  <SortableTableHeader
+                    label="Priority"
+                    sortKey="priority_desc"
+                    activeSortKey={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden xl:table-cell"
+                  />
+                  <SortableTableHeader
+                    label="Due Date"
+                    sortKey="due_asc"
+                    activeSortKey={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant hidden sm:table-cell"
+                  />
                   <th className="px-gutter-xs py-2.5 text-right w-9">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -957,8 +1027,35 @@ export function TaskWorkspaceView({
                           </span>
                         </div>
                       </td>
-                      <td className="px-gutter-sm py-2.5 whitespace-nowrap">
-                        <StatusBadge status={t.status} />
+                      <td
+                        className="px-gutter-sm py-2.5 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isUnassignedPool || t.status === 'ARCHIVED' ? (
+                          <StatusBadge status={t.status} />
+                        ) : (
+                          <select
+                            aria-label={`Change status for ${t.code}`}
+                            disabled={busy}
+                            value={t.status}
+                            onChange={(e) => handleInlineStatus(t.id, e.target.value as TaskStatus)}
+                            className={cn(
+                              'rounded-full pl-2.5 pr-6 py-0.5 border font-label text-label-sm cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60',
+                              INLINE_STATUS_CLASSES[t.status]
+                            )}
+                          >
+                            {t.status === 'PENDING_APPROVAL' && (
+                              <option value="PENDING_APPROVAL">
+                                {TASK_STATUS_LABELS.PENDING_APPROVAL}
+                              </option>
+                            )}
+                            <option value="IN_PROGRESS">{TASK_STATUS_LABELS.IN_PROGRESS}</option>
+                            <option value="AWAITING_CLIENT">
+                              {TASK_STATUS_LABELS.AWAITING_CLIENT}
+                            </option>
+                            <option value="COMPLETED">{TASK_STATUS_LABELS.COMPLETED}</option>
+                          </select>
+                        )}
                       </td>
                       <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden xl:table-cell">
                         <PriorityIndicator priority={t.priority} />

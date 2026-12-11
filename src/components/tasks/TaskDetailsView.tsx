@@ -24,11 +24,13 @@ import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
 import { TaskDetailsModals } from './TaskDetailsModals';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { TaskPaymentsSection } from '@/components/payments/TaskPaymentsSection';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
 import {
+  buildWhatsAppDocsUrl,
   cn,
   formatDate,
   formatInr,
@@ -54,6 +56,7 @@ export interface TaskDetailFullDTO {
   description: string;
   clientId: string;
   clientName: string;
+  clientPhone?: string;
   serviceName: string;
   servicePrice?: number | null;
   serviceDurationDays?: number | null;
@@ -660,23 +663,41 @@ export function TaskDetailsView({
                         Required Client Documents ({task.serviceRequiredDocuments.length})
                       </h2>
                     </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={async () => {
-                        await navigator.clipboard.writeText(
-                          formatRequiredDocsMessage(
-                            task.serviceName,
-                            task.serviceRequiredDocuments || []
-                          )
-                        );
-                        showToast('Required documents list copied to clipboard.');
-                      }}
-                    >
-                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Copy Docs List</span>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-gutter-xs">
+                      <a
+                        href={
+                          buildWhatsAppDocsUrl({
+                            phone: task.clientPhone,
+                            clientName: task.clientName,
+                            serviceName: task.serviceName,
+                            docs: task.serviceRequiredDocuments || [],
+                          }).url
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-success bg-success-container text-on-success-container hover:bg-success hover:text-on-success font-label text-label-md transition-colors"
+                      >
+                        <WhatsAppIcon className="w-3.5 h-3.5" />
+                        <span>WhatsApp Docs</span>
+                      </a>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(
+                            formatRequiredDocsMessage(
+                              task.serviceName,
+                              task.serviceRequiredDocuments || []
+                            )
+                          );
+                          showToast('Required documents list copied to clipboard.');
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Copy Docs List</span>
+                      </Button>
+                    </div>
                   </div>
                   <ol className="divide-y divide-outline-variant border border-outline-variant rounded">
                     {task.serviceRequiredDocuments.map((doc, idx) => (

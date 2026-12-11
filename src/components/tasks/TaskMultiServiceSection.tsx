@@ -17,11 +17,13 @@ export interface MultiServiceOptionDTO {
 export function TaskMultiServiceSection({
   services,
   selectedServiceIds,
+  activeTaskCodesByService,
   onToggleService,
   onClearAll,
 }: {
   services: MultiServiceOptionDTO[];
   selectedServiceIds: string[];
+  activeTaskCodesByService?: Record<string, string[]>;
   onToggleService: (serviceId: string) => void;
   onClearAll: () => void;
 }) {
@@ -132,6 +134,7 @@ export function TaskMultiServiceSection({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[216px] overflow-y-auto pr-1">
           {filteredServices.map((svc) => {
             const checked = selectedServiceIds.includes(svc.id);
+            const activeCodes = activeTaskCodesByService?.[svc.id] || [];
             return (
               <label
                 key={svc.id}
@@ -148,9 +151,20 @@ export function TaskMultiServiceSection({
                   onChange={() => onToggleService(svc.id)}
                   className="w-4 h-4 rounded border-outline bg-surface text-primary focus:ring-primary shrink-0"
                 />
-                <span className="font-label text-label-md text-on-surface truncate flex-1">
-                  {svc.name}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="font-label text-label-md text-on-surface truncate block">
+                    {svc.name}
+                  </span>
+                  {activeCodes.length > 0 && (
+                    <span
+                      title={`Client already has active task(s): ${activeCodes.join(', ')}`}
+                      className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-warning-container text-on-warning-container font-mono text-[10px] leading-tight"
+                    >
+                      Active: {activeCodes[0]}
+                      {activeCodes.length > 1 ? ` +${activeCodes.length - 1}` : ''}
+                    </span>
+                  )}
+                </div>
                 {svc.price !== null && svc.price !== undefined && (
                   <span className="font-body text-body-sm text-outline tabular-nums shrink-0">
                     {formatInr(svc.price)}

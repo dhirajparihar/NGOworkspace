@@ -28,6 +28,7 @@ export function ClientQuotationsTab({
   employees,
   billingProfile,
   isAdmin = true,
+  createTrigger = 0,
 }: {
   client: QuotationClientOption;
   initialQuotations: QuotationDTO[];
@@ -35,6 +36,7 @@ export function ClientQuotationsTab({
   employees: QuotationEmployeeOption[];
   billingProfile: BillingProfileDTO;
   isAdmin?: boolean;
+  createTrigger?: number;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -47,6 +49,13 @@ export function ClientQuotationsTab({
   const [editingTarget, setEditingTarget] = useState<QuotationDTO | null>(null);
   const [convertTarget, setConvertTarget] = useState<QuotationDTO | null>(null);
   const [drawerQuotationId, setDrawerQuotationId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (createTrigger > 0) {
+      setEditingTarget(null);
+      setBuilderOpen(true);
+    }
+  }, [createTrigger]);
 
   const drawerQuotation = useMemo(
     () => quotations.find((q) => q.id === drawerQuotationId) || null,

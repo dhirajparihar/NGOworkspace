@@ -4,9 +4,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   Building2,
   Download,
   MoreHorizontal,
@@ -20,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/FormControls';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
+import { SortableTableHeader } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
@@ -122,6 +120,8 @@ export function AdminClientsView({
 
   // Add Client / Lead Drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingFollowUpId, setEditingFollowUpId] = useState<string | null>(null);
+  const [savingFollowUpId, setSavingFollowUpId] = useState<string | null>(null);
 
   const todayIst = useMemo(() => getTodayIstDayString(), []);
   const counts = useMemo(() => getClientDirectoryCounts(clients), [clients]);
@@ -246,6 +246,37 @@ export function AdminClientsView({
       router.refresh();
     } catch {
       showToast('Network error converting lead.', 'error');
+    }
+  }
+
+  async function handleQuickFollowUpUpdate(client: ClientRowDTO, nextDate: string | null) {
+    const displayName = getClientDisplayTitle(client);
+    setSavingFollowUpId(client.id);
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadFollowUpDate: nextDate || null }),
+      });
+      if (!res.ok) {
+        showToast('Failed to update follow-up date.', 'error');
+        return;
+      }
+      const nextIso = nextDate ? `${nextDate}T00:00:00.000Z` : null;
+      setClients((prev) =>
+        prev.map((c) => (c.id === client.id ? { ...c, leadFollowUpDate: nextIso } : c))
+      );
+      setEditingFollowUpId(null);
+      showToast(
+        nextIso
+          ? `Follow-up for ${displayName} set to ${formatUtcDate(nextIso)}.`
+          : `Cleared follow-up for ${displayName}.`
+      );
+      router.refresh();
+    } catch {
+      showToast('Network error updating follow-up date.', 'error');
+    } finally {
+      setSavingFollowUpId(null);
     }
   }
 
@@ -769,26 +800,76 @@ export function AdminClientsView({
                             </span>
                           </td>
 
-                          {/* Lead Follow-Up */}
-                          <td className="px-gutter-sm py-2.5 whitespace-nowrap tabular-nums">
-                            {client.leadFollowUpDate ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <span className="font-body text-body-md text-on-surface">
-                                  {formatUtcDate(client.leadFollowUpDate)}
-                                </span>
-                                {followUpState === 'overdue' && (
-                                  <span className="px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-label text-label-sm">
-                                    Overdue
-                                  </span>
+                          {/* Lead Follow-Up (inline quick date editor) */}
+                          <td
+                            className="px-gutter-sm py-2.5 whitespace-nowrap tabular-nums"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {editingFollowUpId === client.id ? (
+                              <div className="inline-flex items-center gap-1">
+                                <input
+                                  type="date"
+                                  autoFocus
+                                  disabled={savingFollowUpId === client.id}
+                                  defaultValue={
+                                    client.leadFollowUpDate
+                                      ? client.leadFollowUpDate.slice(0, 10)
+                                      : todayIst
+                                  }
+                                  onChange={(e) => {
+                                    if (e.target.value) {
+                                      handleQuickFollowUpUpdate(client, e.target.value);
+                                    }
+                                  }}
+                                  className="px-1.5 py-0.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-sm"
+                                />
+                                {client.leadFollowUpDate && (
+                                  <button
+                                    type="button"
+                                    disabled={savingFollowUpId === client.id}
+                                    onClick={() => handleQuickFollowUpUpdate(client, null)}
+                                    className="font-label text-label-sm text-outline hover:text-error px-1"
+                                  >
+                                    Clear
+                                  </button>
                                 )}
-                                {followUpState === 'today' && (
-                                  <span className="px-1.5 py-0.5 rounded bg-warning-container text-on-warning-container font-label text-label-sm">
-                                    Today
-                                  </span>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingFollowUpId(null)}
+                                  className="font-label text-label-sm text-outline hover:text-on-surface px-1"
+                                >
+                                  Done
+                                </button>
                               </div>
                             ) : (
-                              <span className="font-body text-body-sm text-outline">Not set</span>
+                              <button
+                                type="button"
+                                onClick={() => setEditingFollowUpId(client.id)}
+                                title="Click to set or reschedule follow-up date"
+                                className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 -ml-1 hover:bg-surface-container transition-colors"
+                              >
+                                {client.leadFollowUpDate ? (
+                                  <>
+                                    <span className="font-body text-body-md text-on-surface">
+                                      {formatUtcDate(client.leadFollowUpDate)}
+                                    </span>
+                                    {followUpState === 'overdue' && (
+                                      <span className="px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-label text-label-sm">
+                                        Overdue
+                                      </span>
+                                    )}
+                                    {followUpState === 'today' && (
+                                      <span className="px-1.5 py-0.5 rounded bg-warning-container text-on-warning-container font-label text-label-sm">
+                                        Today
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="font-body text-body-sm text-outline hover:text-primary">
+                                    + Set date
+                                  </span>
+                                )}
+                              </button>
                             )}
                           </td>
 
@@ -1035,44 +1116,21 @@ function SortableHeader({
   onSort,
   className,
 }: {
-  label: string;
+  label: ClientSortBy extends string ? string : never;
   sortKey: ClientSortBy;
   activeSortBy: ClientSortBy;
   sortDir: SortDirection;
   onSort: (key: ClientSortBy) => void;
   className?: string;
 }) {
-  const isActive = activeSortBy === sortKey;
   return (
-    <th
-      aria-sort={isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={cn(
-        'px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap select-none',
-        className
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className={cn(
-          'group inline-flex items-center gap-1 text-left transition-colors focus-visible:outline-none focus-visible:text-primary',
-          isActive ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
-        )}
-      >
-        <span>{label}</span>
-        {isActive ? (
-          sortDir === 'asc' ? (
-            <ArrowUp className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
-          ) : (
-            <ArrowDown className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
-          )
-        ) : (
-          <ArrowUpDown
-            className="w-3 h-3 opacity-35 group-hover:opacity-90 shrink-0 transition-opacity"
-            aria-hidden="true"
-          />
-        )}
-      </button>
-    </th>
+    <SortableTableHeader
+      label={label}
+      sortKey={sortKey}
+      activeSortKey={activeSortBy}
+      sortDir={sortDir}
+      onSort={onSort}
+      className={cn('px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant', className)}
+    />
   );
 }

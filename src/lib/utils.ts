@@ -85,6 +85,24 @@ export function formatRequiredDocsMessage(serviceName: string, docs: string[]): 
   return `Required documents for ${serviceName}:\n${lines.join('\n')}`;
 }
 
+export function buildWhatsAppDocsUrl(params: {
+  phone?: string | null;
+  clientName?: string | null;
+  serviceName: string;
+  docs: string[];
+}): { url: string; hasPhone: boolean; message: string } {
+  const greeting = params.clientName?.trim() ? `Hello ${params.clientName.trim()},\n\n` : '';
+  const body = formatRequiredDocsMessage(params.serviceName, params.docs);
+  const message = `${greeting}${body}`;
+  const normalizedPhone = normalizeWhatsAppPhone(params.phone);
+  const base = normalizedPhone ? `https://wa.me/${normalizedPhone}` : 'https://wa.me/';
+  return {
+    url: `${base}?text=${encodeURIComponent(message)}`,
+    hasPhone: Boolean(normalizedPhone),
+    message,
+  };
+}
+
 export function formatPaymentReminderMessage(params: {
   clientName: string;
   invoiceCode?: string | null;
