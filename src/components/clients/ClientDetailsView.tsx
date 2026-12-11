@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -14,10 +14,10 @@ import {
   Plus,
   Search,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge, PriorityIndicator } from '@/components/ui/Badge';
-import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import {
@@ -172,9 +172,10 @@ export function ClientDetailsView({
     }
   }
 
-  // Edit modal
-  const [editOpen, setEditOpen] = useState(false);
+  // Inline page editor
+  const [isEditing, setIsEditing] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+  const infoSectionRef = useRef<HTMLElement | null>(null);
 
   function toCredentialDrafts(c: ClientDetailDTO): CredentialDraftItem[] {
     if (c.credentials && c.credentials.length > 0) {
@@ -213,7 +214,7 @@ export function ClientDetailsView({
     notes: client.notes,
   });
 
-  function openEditModal() {
+  function startInlineEdit() {
     setEditForm({
       name: client.name,
       clientType: client.clientType || 'CLIENT',
@@ -230,7 +231,8 @@ export function ClientDetailsView({
       credentials: toCredentialDrafts(client),
       notes: client.notes,
     });
-    setEditOpen(true);
+    setIsEditing(true);
+    infoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -289,6 +291,14 @@ export function ClientDetailsView({
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
+    if (editForm.clientType === 'CLIENT' && !editForm.name.trim()) {
+      showToast('Organization name is required for Clients.', 'error');
+      return;
+    }
+    if (editForm.clientType === 'LEAD' && !editForm.contactPerson.trim() && !editForm.name.trim()) {
+      showToast('Enter Contact Person or Organization Name for a Lead.', 'error');
+      return;
+    }
     setSavingEdit(true);
     try {
       const cleanedCreds = editForm.credentials.filter(
@@ -321,8 +331,8 @@ export function ClientDetailsView({
         return;
       }
       setClient((prev) => ({ ...prev, ...data.client }));
-      setEditOpen(false);
-      showToast('Client details updated.');
+      setIsEditing(false);
+      showToast('Details saved.');
       router.refresh();
     } finally {
       setSavingEdit(false);
@@ -377,9 +387,21 @@ export function ClientDetailsView({
               <span>WhatsApp</span>
             </a>
           )}
-          <Button variant="secondary" onClick={openEditModal}>
-            <Edit className="w-4 h-4 text-on-surface-variant" />
-            <span>Edit Details</span>
+          <Button
+            variant="secondary"
+            onClick={() => (isEditing ? setIsEditing(false) : startInlineEdit())}
+          >
+            {isEditing ? (
+              <>
+                <X className="w-4 h-4 text-on-surface-variant" />
+                <span>Cancel Edit</span>
+              </>
+            ) : (
+              <>
+                <Edit className="w-4 h-4 text-on-surface-variant" />
+                <span>Edit Details</span>
+              </>
+            )}
           </Button>
           <Button
             variant="secondary"
@@ -410,12 +432,219 @@ export function ClientDetailsView({
       </header>
 
       <main className="flex-1 p-gutter-lg lg:p-gutter-xl space-y-gutter-lg overflow-y-auto">
-        {/* Client Info */}
+        {/* Client / Lead Info (Inline View or On-Page Edit) */}
         <section
+          ref={infoSectionRef}
           aria-label="Client information"
           className="border border-outline-variant rounded-md bg-surface px-gutter-lg py-gutter-md space-y-gutter-md"
         >
-          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-gutter-xl gap-y-gutter-md">
+          {isEditing ? (
+            <form onSubmit={handleSaveEdit} className="space-y-gutter-md">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline-variant">
+                <div>
+                  <h2 className="font-headline text-headline-sm text-on-surface">
+                    Edit Client / Lead Details
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Update profile details, portal logins, or notes right on this page.
+                  </p>
+                </div>
+                <div className="flex items-center gap-gutter-sm">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setIsEditing(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" loading={savingEdit}>
+                    Save Changes
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    NGO / Organization Name{' '}
+                    {editForm.clientType === 'CLIENT' ? (
+                      <span className="text-error">*</span>
+                    ) : (
+                      <span className="text-outline">(Optional for Lead)</span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    required={editForm.clientType === 'CLIENT'}
+                    value={editForm.name}
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    placeholder="e.g. Narmada Seva Trust"
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Client Type
+                  </label>
+                  <select
+                    value={editForm.clientType}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, clientType: e.target.value as ClientType })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  >
+                    {CLIENT_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {CLIENT_TYPE_LABELS[t]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Organization Type
+                  </label>
+                  <select
+                    value={editForm.orgType}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, orgType: e.target.value as '' | OrgType })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  >
+                    <option value="">Not specified</option>
+                    {ORG_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {ORG_TYPE_LABELS[t]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Contact Person
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.contactPerson}
+                    onChange={(e) => setEditForm({ ...editForm, contactPerson: e.target.value })}
+                    placeholder="Full name"
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                    placeholder="10-digit mobile"
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    City
+                  </label>
+                  <MpCityCombobox
+                    value={editForm.city}
+                    onChange={(city) => setEditForm({ ...editForm, city })}
+                    placeholder="Search & select city..."
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                    placeholder="email@ngo.org"
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Registration Number
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.registrationNumber}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, registrationNumber: e.target.value })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-label text-label-sm text-on-surface-variant">
+                    Organization Reg. Date
+                  </label>
+                  <input
+                    type="date"
+                    value={editForm.organizationRegDate}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, organizationRegDate: e.target.value })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                {editForm.clientType === 'LEAD' && (
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-sm text-on-surface-variant">
+                      Lead Follow-Up Date
+                    </label>
+                    <input
+                      type="date"
+                      value={editForm.leadFollowUpDate}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, leadFollowUpDate: e.target.value })
+                      }
+                      className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-gutter-sm border-t border-outline-variant">
+                <ClientCredentialsEditor
+                  credentials={editForm.credentials}
+                  onChange={(credentials) => setEditForm({ ...editForm, credentials })}
+                />
+              </div>
+
+              <div className="pt-gutter-sm border-t border-outline-variant space-y-1">
+                <label className="block font-label text-label-sm text-on-surface-variant">
+                  Additional Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={editForm.notes}
+                  onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                  placeholder="Optional internal notes or background..."
+                  className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-gutter-sm pt-gutter-xs">
+                <Button type="button" variant="secondary" onClick={() => setIsEditing(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={savingEdit}>
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-gutter-xl gap-y-gutter-md">
             <div>
               <dt className="font-label text-label-sm text-on-surface-variant">Client Type</dt>
               <dd className="mt-0.5 font-body text-body-md text-on-surface">
@@ -605,6 +834,8 @@ export function ClientDetailsView({
                 {client.notes}
               </dd>
             </div>
+          )}
+            </>
           )}
         </section>
 
@@ -857,163 +1088,6 @@ export function ClientDetailsView({
           </Tabs.Content>
         </Tabs.Root>
       </main>
-
-      <Modal open={editOpen} onOpenChange={setEditOpen} title="Edit Client Details">
-        <form onSubmit={handleSaveEdit} className="space-y-gutter-md">
-          <div className="space-y-1">
-            <label className="block font-label text-label-md text-on-surface">
-              Organization Name
-            </label>
-            <input
-              type="text"
-              required
-              value={editForm.name}
-              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-              className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-gutter-md">
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">Client Type</label>
-              <select
-                value={editForm.clientType}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, clientType: e.target.value as ClientType })
-                }
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-              >
-                {CLIENT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {CLIENT_TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                Organization Type
-              </label>
-              <select
-                value={editForm.orgType}
-                onChange={(e) => setEditForm({ ...editForm, orgType: e.target.value as '' | OrgType })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-              >
-                <option value="">Not specified</option>
-                {ORG_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {ORG_TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          {editForm.clientType === 'LEAD' && (
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                Lead Follow-Up Date
-              </label>
-              <input
-                type="date"
-                value={editForm.leadFollowUpDate}
-                onChange={(e) => setEditForm({ ...editForm, leadFollowUpDate: e.target.value })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-              />
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-gutter-md">
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                City
-              </label>
-              <MpCityCombobox
-                value={editForm.city}
-                onChange={(city) => setEditForm({ ...editForm, city })}
-                placeholder="Search & select city (optional)"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                Org. Reg. Date
-              </label>
-              <input
-                type="date"
-                value={editForm.organizationRegDate}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, organizationRegDate: e.target.value })
-                }
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-gutter-md">
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">Reg. No.</label>
-              <input
-                type="text"
-                value={editForm.registrationNumber}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, registrationNumber: e.target.value })
-                }
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-mono text-mono-sm text-on-surface"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                Contact Person
-              </label>
-              <input
-                type="text"
-                value={editForm.contactPerson}
-                onChange={(e) => setEditForm({ ...editForm, contactPerson: e.target.value })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-gutter-md">
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">Phone</label>
-              <input
-                type="tel"
-                value={editForm.phone}
-                onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">Email</label>
-              <input
-                type="email"
-                value={editForm.email}
-                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-              />
-            </div>
-          </div>
-          <ClientCredentialsEditor
-            credentials={editForm.credentials}
-            onChange={(credentials) => setEditForm({ ...editForm, credentials })}
-          />
-          <div className="space-y-1">
-            <label className="block font-label text-label-md text-on-surface">
-              Additional Notes
-            </label>
-            <textarea
-              rows={2}
-              value={editForm.notes}
-              onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
-              className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface"
-            />
-          </div>
-          <div className="flex justify-end gap-gutter-sm pt-gutter-sm">
-            <Button type="button" variant="secondary" onClick={() => setEditOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={savingEdit}>
-              Save Changes
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </>
   );
 }
