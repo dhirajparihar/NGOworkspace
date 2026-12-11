@@ -111,7 +111,7 @@ function ChangePasswordContent() {
                     <Layers className="w-[18px] h-[18px]" aria-hidden="true" />
                   </div>
                   <span className="font-headline text-headline-md text-on-surface">
-                    NJmanager
+                    NJI Manager
                   </span>
                 </div>
                 {mustChangePassword && !resetToken && (
@@ -131,7 +131,7 @@ function ChangePasswordContent() {
                 </h1>
                 <p className="font-body text-body-lg text-on-surface-variant">
                   {resetToken
-                    ? 'Create a new password for your NJmanager account.'
+                    ? 'Create a new password for your NJI Manager account.'
                     : mustChangePassword
                       ? 'You are using a temporary password. Create a new password before accessing your workspace.'
                       : 'Update your account password to keep your workspace secure.'}

@@ -16,7 +16,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'NJmanager — NGO Consultancy Task, Billing & Compliance',
+  title: 'NJI Manager — NGO Consultancy Task, Billing & Compliance',
   description:
     'Operational task, quotation, billing, and compliance management platform for NGOJankari.',
 };

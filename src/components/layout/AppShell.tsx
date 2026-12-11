@@ -266,7 +266,7 @@ export function AppShell({
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
             <span className="font-headline text-headline-sm text-on-surface whitespace-nowrap truncate">
-              NJmanager
+              NJI Manager
             </span>
           </Link>
           <div className="flex items-center gap-gutter-xs shrink-0">
@@ -394,7 +394,7 @@ export function AppShell({
             <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary">
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
-            <span className="font-headline text-headline-sm text-on-surface">NJmanager</span>
+            <span className="font-headline text-headline-sm text-on-surface">NJI Manager</span>
           </div>
         </div>
         <span className="px-gutter-sm py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">
