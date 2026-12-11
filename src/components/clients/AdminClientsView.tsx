@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Building2,
   Download,
   MoreHorizontal,
@@ -23,9 +26,11 @@ import {
   ClientSortBy,
   ClientTabScope,
   FollowUpFilter,
+  SortDirection,
   filterAndSortClients,
   getClientDirectoryCounts,
   getClientDisplayTitle,
+  getDefaultSortDirection,
   getFollowUpState,
   getTodayIstDayString,
 } from '@/lib/clients/client-directory-helpers';
@@ -104,9 +109,9 @@ export function AdminClientsView({
   const [regMonthFilter, setRegMonthFilter] = useState<'all' | string>(initialRegMonth);
   const [followUpFilter, setFollowUpFilter] = useState<FollowUpFilter>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus>('all');
-  const [sortBy, setSortBy] = useState<ClientSortBy>(
-    initialClientType === 'LEAD' ? 'followUp' : 'name'
-  );
+  const initialSort: ClientSortBy = initialClientType === 'LEAD' ? 'followUp' : 'name';
+  const [sortBy, setSortBy] = useState<ClientSortBy>(initialSort);
+  const [sortDir, setSortDir] = useState<SortDirection>(() => getDefaultSortDirection(initialSort));
 
   useEffect(() => {
     setCityFilter(initialCity);
@@ -134,6 +139,7 @@ export function AdminClientsView({
           followUp: followUpFilter,
           status: statusFilter,
           sortBy,
+          sortDir,
         },
         todayIst
       ),
@@ -147,9 +153,19 @@ export function AdminClientsView({
       followUpFilter,
       statusFilter,
       sortBy,
+      sortDir,
       todayIst,
     ]
   );
+
+  function handleColumnSort(col: ClientSortBy) {
+    if (sortBy === col) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir(getDefaultSortDirection(col));
+    }
+  }
 
   function handleTabChange(nextTab: ClientTabScope) {
     setActiveTab(nextTab);
@@ -157,10 +173,16 @@ export function AdminClientsView({
     if (nextTab === 'LEAD') {
       setTypeFilter('all');
       setRegMonthFilter('all');
-      if (sortBy === 'regDate') setSortBy('followUp');
+      if (sortBy === 'regDate' || sortBy === 'orgType' || sortBy === 'contact') {
+        setSortBy('followUp');
+        setSortDir(getDefaultSortDirection('followUp'));
+      }
     } else {
       setFollowUpFilter('all');
-      if (sortBy === 'followUp') setSortBy('name');
+      if (sortBy === 'followUp' || sortBy === 'mobile' || sortBy === 'ngo') {
+        setSortBy('name');
+        setSortDir(getDefaultSortDirection('name'));
+      }
     }
 
     if (typeof window !== 'undefined') {
@@ -449,16 +471,30 @@ export function AdminClientsView({
               <select
                 aria-label="Sort directory"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as ClientSortBy)}
+                onChange={(e) => {
+                  const next = e.target.value as ClientSortBy;
+                  setSortBy(next);
+                  setSortDir(getDefaultSortDirection(next));
+                }}
                 className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
               >
-                <option value="name">Sort: Name (A–Z)</option>
+                <option value="name">Sort: Name</option>
                 {isLeadView ? (
-                  <option value="followUp">Sort: Follow-Up Date</option>
+                  <>
+                    <option value="mobile">Sort: Mobile / Email</option>
+                    <option value="city">Sort: City</option>
+                    <option value="followUp">Sort: Follow-Up Date</option>
+                    <option value="ngo">Sort: NGO / Type</option>
+                  </>
                 ) : (
-                  <option value="regDate">Sort: Reg. Date (Newest)</option>
+                  <>
+                    <option value="orgType">Sort: Type</option>
+                    <option value="city">Sort: City</option>
+                    <option value="regDate">Sort: Reg. Date</option>
+                    <option value="contact">Sort: Contact</option>
+                  </>
                 )}
-                <option value="active">Sort: Pending Tasks</option>
+                <option value="active">Sort: Tasks</option>
                 <option value="activity">Sort: Last Activity</option>
               </select>
 
@@ -515,46 +551,98 @@ export function AdminClientsView({
             <table className="w-full border-collapse text-left">
               <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
                 <tr>
-                  <th className="min-w-[190px] px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                    {isLeadView ? 'Lead / Contact Person' : 'NGO / Organization'}
-                  </th>
+                  <SortableHeader
+                    label={isLeadView ? 'Lead / Contact Person' : 'NGO / Organization'}
+                    sortKey="name"
+                    activeSortBy={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="min-w-[190px]"
+                  />
                   {isLeadView ? (
                     <>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell">
-                        Mobile / Email
-                      </th>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden lg:table-cell">
-                        City
-                      </th>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                        Follow-Up
-                      </th>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
-                        NGO / Type
-                      </th>
+                      <SortableHeader
+                        label="Mobile / Email"
+                        sortKey="mobile"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                        className="hidden md:table-cell"
+                      />
+                      <SortableHeader
+                        label="City"
+                        sortKey="city"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                        className="hidden lg:table-cell"
+                      />
+                      <SortableHeader
+                        label="Follow-Up"
+                        sortKey="followUp"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                      />
+                      <SortableHeader
+                        label="NGO / Type"
+                        sortKey="ngo"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                        className="hidden xl:table-cell"
+                      />
                     </>
                   ) : (
                     <>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                        Type
-                      </th>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
-                        City
-                      </th>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden lg:table-cell">
-                        Reg. Date
-                      </th>
-                      <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden md:table-cell">
-                        Contact
-                      </th>
+                      <SortableHeader
+                        label="Type"
+                        sortKey="orgType"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                      />
+                      <SortableHeader
+                        label="City"
+                        sortKey="city"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                        className="hidden xl:table-cell"
+                      />
+                      <SortableHeader
+                        label="Reg. Date"
+                        sortKey="regDate"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                        className="hidden lg:table-cell"
+                      />
+                      <SortableHeader
+                        label="Contact"
+                        sortKey="contact"
+                        activeSortBy={sortBy}
+                        sortDir={sortDir}
+                        onSort={handleColumnSort}
+                        className="hidden md:table-cell"
+                      />
                     </>
                   )}
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap">
-                    Tasks
-                  </th>
-                  <th className="px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap hidden xl:table-cell">
-                    Last Activity
-                  </th>
+                  <SortableHeader
+                    label="Tasks"
+                    sortKey="active"
+                    activeSortBy={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                  />
+                  <SortableHeader
+                    label="Last Activity"
+                    sortKey="activity"
+                    activeSortBy={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleColumnSort}
+                    className="hidden xl:table-cell"
+                  />
                   <th className="px-gutter-xs py-2.5 text-right w-28">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -936,5 +1024,55 @@ export function AdminClientsView({
         />
       </SlideOverDrawer>
     </>
+  );
+}
+
+function SortableHeader({
+  label,
+  sortKey,
+  activeSortBy,
+  sortDir,
+  onSort,
+  className,
+}: {
+  label: string;
+  sortKey: ClientSortBy;
+  activeSortBy: ClientSortBy;
+  sortDir: SortDirection;
+  onSort: (key: ClientSortBy) => void;
+  className?: string;
+}) {
+  const isActive = activeSortBy === sortKey;
+  return (
+    <th
+      aria-sort={isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={cn(
+        'px-gutter-sm py-2.5 font-label text-label-md text-on-surface-variant whitespace-nowrap select-none',
+        className
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className={cn(
+          'group inline-flex items-center gap-1 text-left transition-colors focus-visible:outline-none focus-visible:text-primary',
+          isActive ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
+        )}
+      >
+        <span>{label}</span>
+        {isActive ? (
+          sortDir === 'asc' ? (
+            <ArrowUp className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+          ) : (
+            <ArrowDown className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+          )
+        ) : (
+          <ArrowUpDown
+            className="w-3 h-3 opacity-35 group-hover:opacity-90 shrink-0 transition-opacity"
+            aria-hidden="true"
+          />
+        )}
+      </button>
+    </th>
   );
 }

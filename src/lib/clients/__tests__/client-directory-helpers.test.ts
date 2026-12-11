@@ -17,14 +17,31 @@ const SAMPLE_ITEMS: ClientDirectoryItem[] = [
     registrationNumber: 'MP/2020/101',
     organizationRegDate: '2020-05-10T00:00:00.000Z',
     leadFollowUpDate: null,
-    contactPerson: 'Aarav Sharma',
+    contactPerson: 'Zoya Khan',
     phone: '+91 98260 11111',
-    email: 'aarav@narmada.org',
+    email: 'zoya@narmada.org',
     city: 'Indore',
     status: 'ACTIVE',
     activeTasks: 3,
     completedTasks: 2,
     lastActivityAt: '2026-12-09T10:00:00.000Z',
+  },
+  {
+    id: 'c2',
+    name: 'Ananya Welfare Society',
+    clientType: 'CLIENT',
+    orgType: 'SOCIETY',
+    registrationNumber: 'MP/2023/202',
+    organizationRegDate: '2023-08-15T00:00:00.000Z',
+    leadFollowUpDate: null,
+    contactPerson: 'Aarav Verma',
+    phone: '9826022222',
+    email: 'aarav@ananya.org',
+    city: 'Bhopal',
+    status: 'ACTIVE',
+    activeTasks: 1,
+    completedTasks: 5,
+    lastActivityAt: '2026-12-11T09:00:00.000Z',
   },
   {
     id: 'l1',
@@ -65,18 +82,18 @@ const SAMPLE_ITEMS: ClientDirectoryItem[] = [
 describe('client-directory-helpers', () => {
   it('computes accurate Client, Lead, and All counts', () => {
     expect(getClientDirectoryCounts(SAMPLE_ITEMS)).toEqual({
-      clientCount: 1,
+      clientCount: 2,
       leadCount: 2,
-      allCount: 3,
+      allCount: 4,
     });
   });
 
   it('matches search queries across phone numbers (with or without spaces), NGO name, and person', () => {
     expect(matchesClientSearch(SAMPLE_ITEMS[0], '9826011111')).toBe(true);
-    expect(matchesClientSearch(SAMPLE_ITEMS[1], '9876543210')).toBe(true);
-    expect(matchesClientSearch(SAMPLE_ITEMS[1], 'rohit')).toBe(true);
-    expect(matchesClientSearch(SAMPLE_ITEMS[2], 'Gramin')).toBe(true);
-    expect(matchesClientSearch(SAMPLE_ITEMS[1], 'Mumbai')).toBe(false);
+    expect(matchesClientSearch(SAMPLE_ITEMS[2], '9876543210')).toBe(true);
+    expect(matchesClientSearch(SAMPLE_ITEMS[2], 'rohit')).toBe(true);
+    expect(matchesClientSearch(SAMPLE_ITEMS[3], 'Gramin')).toBe(true);
+    expect(matchesClientSearch(SAMPLE_ITEMS[2], 'Mumbai')).toBe(false);
   });
 
   it('classifies follow-up states relative to today IST date', () => {
@@ -86,9 +103,63 @@ describe('client-directory-helpers', () => {
     expect(getFollowUpState(null, '2026-12-11')).toBe('none');
   });
 
-  it('prefers contact person title for nameless Leads and filters/sorts per tab', () => {
-    expect(getClientDisplayTitle(SAMPLE_ITEMS[1])).toBe('Rohit Singh');
+  it('prefers contact person title for nameless Leads and filters/sorts per column with asc/desc', () => {
+    expect(getClientDisplayTitle(SAMPLE_ITEMS[2])).toBe('Rohit Singh');
     expect(getClientDisplayTitle(SAMPLE_ITEMS[0])).toBe('Narmada Seva Trust');
+
+    const baseClientFilter = {
+      tab: 'CLIENT' as const,
+      search: '',
+      orgType: 'all' as const,
+      city: 'all',
+      regMonth: 'all',
+      followUp: 'all' as const,
+      status: 'all' as const,
+    };
+
+    expect(
+      filterAndSortClients(SAMPLE_ITEMS, { ...baseClientFilter, sortBy: 'city', sortDir: 'asc' }).map(
+        (c) => c.city
+      )
+    ).toEqual(['Bhopal', 'Indore']);
+
+    expect(
+      filterAndSortClients(SAMPLE_ITEMS, { ...baseClientFilter, sortBy: 'city', sortDir: 'desc' }).map(
+        (c) => c.city
+      )
+    ).toEqual(['Indore', 'Bhopal']);
+
+    expect(
+      filterAndSortClients(SAMPLE_ITEMS, {
+        ...baseClientFilter,
+        sortBy: 'regDate',
+        sortDir: 'desc',
+      }).map((c) => c.id)
+    ).toEqual(['c2', 'c1']);
+
+    expect(
+      filterAndSortClients(SAMPLE_ITEMS, {
+        ...baseClientFilter,
+        sortBy: 'contact',
+        sortDir: 'asc',
+      }).map((c) => c.contactPerson)
+    ).toEqual(['Aarav Verma', 'Zoya Khan']);
+
+    expect(
+      filterAndSortClients(SAMPLE_ITEMS, {
+        ...baseClientFilter,
+        sortBy: 'active',
+        sortDir: 'desc',
+      }).map((c) => c.id)
+    ).toEqual(['c1', 'c2']);
+
+    expect(
+      filterAndSortClients(SAMPLE_ITEMS, {
+        ...baseClientFilter,
+        sortBy: 'activity',
+        sortDir: 'desc',
+      }).map((c) => c.id)
+    ).toEqual(['c2', 'c1']);
 
     const overdueLeads = filterAndSortClients(
       SAMPLE_ITEMS,
@@ -105,21 +176,5 @@ describe('client-directory-helpers', () => {
       '2026-12-11'
     );
     expect(overdueLeads.map((i) => i.id)).toEqual(['l1']);
-
-    const allSortedByName = filterAndSortClients(
-      SAMPLE_ITEMS,
-      {
-        tab: 'all',
-        search: '',
-        orgType: 'all',
-        city: 'all',
-        regMonth: 'all',
-        followUp: 'all',
-        status: 'all',
-        sortBy: 'name',
-      },
-      '2026-12-11'
-    );
-    expect(allSortedByName).toHaveLength(3);
   });
 });

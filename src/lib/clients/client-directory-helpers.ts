@@ -1,8 +1,19 @@
-import type { AccountStatus, ClientType, OrgType } from '@/models/constants';
+import { ORG_TYPE_LABELS, type AccountStatus, type ClientType, type OrgType } from '@/models/constants';
 
 export type ClientTabScope = 'CLIENT' | 'LEAD' | 'all';
 export type FollowUpFilter = 'all' | 'overdue' | 'today' | 'upcoming' | 'unscheduled';
-export type ClientSortBy = 'name' | 'active' | 'activity' | 'regDate' | 'followUp';
+export type SortDirection = 'asc' | 'desc';
+export type ClientSortBy =
+  | 'name'
+  | 'orgType'
+  | 'city'
+  | 'regDate'
+  | 'contact'
+  | 'mobile'
+  | 'followUp'
+  | 'ngo'
+  | 'active'
+  | 'activity';
 export type FollowUpState = 'overdue' | 'today' | 'upcoming' | 'none';
 
 export interface ClientDirectoryItem {
@@ -32,6 +43,11 @@ export interface ClientDirectoryFilterState {
   followUp: FollowUpFilter;
   status: 'all' | AccountStatus;
   sortBy: ClientSortBy;
+  sortDir?: SortDirection;
+}
+
+export function getDefaultSortDirection(sortBy: ClientSortBy): SortDirection {
+  return sortBy === 'regDate' || sortBy === 'active' || sortBy === 'activity' ? 'desc' : 'asc';
 }
 
 export function getTodayIstDayString(now: Date = new Date()): string {
@@ -107,6 +123,41 @@ export function matchesClientSearch(
   return false;
 }
 
+function compareOptionalStrings<T extends ClientDirectoryItem>(
+  a: T,
+  b: T,
+  getter: (item: T) => string,
+  dir: SortDirection
+): number {
+  const sa = getter(a).trim();
+  const sb = getter(b).trim();
+  if (!sa && !sb) return getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b));
+  if (!sa) return 1;
+  if (!sb) return -1;
+  const cmp = sa.localeCompare(sb, undefined, { sensitivity: 'base' });
+  if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+  return getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b));
+}
+
+function compareOptionalTimestamps<T extends ClientDirectoryItem>(
+  a: T,
+  b: T,
+  getter: (item: T) => string | null | undefined,
+  dir: SortDirection
+): number {
+  const rawA = getter(a);
+  const rawB = getter(b);
+  const ta = rawA ? new Date(rawA).getTime() : NaN;
+  const tb = rawB ? new Date(rawB).getTime() : NaN;
+  const validA = !Number.isNaN(ta);
+  const validB = !Number.isNaN(tb);
+  if (!validA && !validB) return getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b));
+  if (!validA) return 1;
+  if (!validB) return -1;
+  if (ta !== tb) return dir === 'asc' ? ta - tb : tb - ta;
+  return getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b));
+}
+
 export function filterAndSortClients<T extends ClientDirectoryItem>(
   clients: readonly T[],
   filters: ClientDirectoryFilterState,
@@ -140,39 +191,58 @@ export function filterAndSortClients<T extends ClientDirectoryItem>(
     return true;
   });
 
-  if (filters.sortBy === 'active') {
-    return [...list].sort(
-      (a, b) =>
-        b.activeTasks - a.activeTasks ||
-        getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b))
-    );
-  }
+  const dir = filters.sortDir ?? getDefaultSortDirection(filters.sortBy);
 
-  if (filters.sortBy === 'activity') {
-    return [...list].sort((a, b) => {
-      const ta = a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0;
-      const tb = b.lastActivityAt ? new Date(b.lastActivityAt).getTime() : 0;
-      return tb - ta;
-    });
+  switch (filters.sortBy) {
+    case 'name':
+      return [...list].sort((a, b) => {
+        const cmp = getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b), undefined, {
+          sensitivity: 'base',
+        });
+        return dir === 'asc' ? cmp : -cmp;
+      });
+    case 'orgType':
+      return [...list].sort((a, b) =>
+        compareOptionalStrings(a, b, (x) => (x.orgType ? ORG_TYPE_LABELS[x.orgType] : ''), dir)
+      );
+    case 'city':
+      return [...list].sort((a, b) => compareOptionalStrings(a, b, (x) => x.city || '', dir));
+    case 'regDate':
+      return [...list].sort((a, b) =>
+        compareOptionalTimestamps(a, b, (x) => x.organizationRegDate, dir)
+      );
+    case 'contact':
+      return [...list].sort((a, b) =>
+        compareOptionalStrings(a, b, (x) => x.contactPerson || x.phone || '', dir)
+      );
+    case 'mobile':
+      return [...list].sort((a, b) =>
+        compareOptionalStrings(a, b, (x) => x.phone || x.email || '', dir)
+      );
+    case 'followUp':
+      return [...list].sort((a, b) =>
+        compareOptionalTimestamps(a, b, (x) => x.leadFollowUpDate, dir)
+      );
+    case 'ngo':
+      return [...list].sort((a, b) =>
+        compareOptionalStrings(
+          a,
+          b,
+          (x) => x.name || (x.orgType ? ORG_TYPE_LABELS[x.orgType] : ''),
+          dir
+        )
+      );
+    case 'active':
+      return [...list].sort((a, b) => {
+        const diff = a.activeTasks - b.activeTasks;
+        if (diff !== 0) return dir === 'asc' ? diff : -diff;
+        const doneDiff = a.completedTasks - b.completedTasks;
+        if (doneDiff !== 0) return dir === 'asc' ? doneDiff : -doneDiff;
+        return getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b));
+      });
+    case 'activity':
+      return [...list].sort((a, b) =>
+        compareOptionalTimestamps(a, b, (x) => x.lastActivityAt, dir)
+      );
   }
-
-  if (filters.sortBy === 'regDate') {
-    return [...list].sort((a, b) => {
-      const ta = a.organizationRegDate ? new Date(a.organizationRegDate).getTime() : 0;
-      const tb = b.organizationRegDate ? new Date(b.organizationRegDate).getTime() : 0;
-      return tb - ta || getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b));
-    });
-  }
-
-  if (filters.sortBy === 'followUp') {
-    return [...list].sort((a, b) => {
-      const ta = a.leadFollowUpDate ? new Date(a.leadFollowUpDate).getTime() : Number.MAX_SAFE_INTEGER;
-      const tb = b.leadFollowUpDate ? new Date(b.leadFollowUpDate).getTime() : Number.MAX_SAFE_INTEGER;
-      return ta - tb || getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b));
-    });
-  }
-
-  return [...list].sort((a, b) =>
-    getClientDisplayTitle(a).localeCompare(getClientDisplayTitle(b))
-  );
 }
