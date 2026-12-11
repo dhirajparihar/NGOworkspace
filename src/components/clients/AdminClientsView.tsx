@@ -282,49 +282,52 @@ export function AdminClientsView({
   const defaultDrawerType: ClientType = isLeadView ? 'LEAD' : 'CLIENT';
 
   const headerTabs = (
-    <div
-      role="tablist"
-      aria-label="Client directory view"
-      className="inline-flex items-center p-0.5 rounded-lg bg-surface-container border border-outline-variant gap-0.5"
-    >
-      {(
-        [
-          { key: 'CLIENT' as const, label: 'Clients', count: counts.clientCount },
-          { key: 'LEAD' as const, label: 'Leads', count: counts.leadCount },
-          { key: 'all' as const, label: 'All', count: counts.allCount },
-        ] satisfies { key: ClientTabScope; label: string; count: number }[]
-      ).map((tab) => {
-        const selected = activeTab === tab.key;
-        return (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            onClick={() => handleTabChange(tab.key)}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-label text-label-md transition-colors whitespace-nowrap',
-              selected
-                ? 'bg-surface text-on-surface shadow-sm border border-outline-variant/60'
-                : 'text-on-surface-variant hover:text-on-surface'
-            )}
-          >
-            <span>{tab.label}</span>
-            <span
+    <div className="flex items-center">
+      <h1 className="sr-only">Clients and Leads Directory</h1>
+      <div
+        role="tablist"
+        aria-label="Client directory view"
+        className="inline-flex items-center p-1 rounded-lg bg-surface-container border border-outline-variant gap-1"
+      >
+        {(
+          [
+            { key: 'CLIENT' as const, label: 'Clients', count: counts.clientCount },
+            { key: 'LEAD' as const, label: 'Leads', count: counts.leadCount },
+            { key: 'all' as const, label: 'All', count: counts.allCount },
+          ] satisfies { key: ClientTabScope; label: string; count: number }[]
+        ).map((tab) => {
+          const selected = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => handleTabChange(tab.key)}
               className={cn(
-                'inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-full font-label text-label-sm tabular-nums',
+                'inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-label text-label-lg transition-colors whitespace-nowrap',
                 selected
-                  ? tab.key === 'LEAD'
-                    ? 'bg-warning-container text-on-warning-container'
-                    : 'bg-primary-container text-on-primary-container'
-                  : 'bg-surface-container-low text-outline'
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
               )}
             >
-              {tab.count}
-            </span>
-          </button>
-        );
-      })}
+              <span>{tab.label}</span>
+              <span
+                className={cn(
+                  'inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full font-label text-label-sm tabular-nums',
+                  selected
+                    ? 'bg-primary-container text-on-primary-container'
+                    : tab.key === 'LEAD' && tab.count > 0
+                      ? 'bg-warning-container text-on-warning-container'
+                      : 'bg-surface text-on-surface-variant border border-outline-variant'
+                )}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 
@@ -332,7 +335,6 @@ export function AdminClientsView({
     <>
       <div className="flex flex-col lg:shrink-0 lg:h-screen lg:max-h-screen lg:overflow-hidden">
         <PageHeader
-          title="Clients"
           tabs={headerTabs}
           actions={
             <div className="flex items-center gap-gutter-sm">

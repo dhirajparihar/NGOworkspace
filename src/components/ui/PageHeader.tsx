@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 interface PageHeaderProps {
-  title: React.ReactNode;
+  title?: React.ReactNode;
   subtitle?: React.ReactNode;
   badge?: React.ReactNode;
   tabs?: React.ReactNode;
@@ -30,7 +30,7 @@ export function PageHeader({
       <div className="min-w-0">
         {breadcrumb && <div className="mb-0.5">{breadcrumb}</div>}
         <div className="flex flex-wrap items-center gap-gutter-sm min-w-0">
-          <h1 className="font-headline text-headline-md text-on-surface truncate">{title}</h1>
+          {title && <h1 className="font-headline text-headline-md text-on-surface truncate">{title}</h1>}
           {badge}
           {tabs}
           {subtitle && (
