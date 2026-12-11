@@ -33,7 +33,6 @@ import { cn, formatInr, formatRequiredDocsMessage, handleRowKeyDown } from '@/li
 import { fetchJson } from '@/lib/fetch-json';
 import {
   QUOTATION_FEE_TYPE_LABELS,
-  QUOTATION_FEE_TYPES,
   QuotationFeeType,
 } from '@/models/constants';
 
@@ -1143,17 +1142,17 @@ export function ServicesWorkspaceView({
             />
           </div>
 
-          <div className="space-y-2 rounded-md border border-outline-variant bg-surface-container-low/60 p-gutter-md">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="block font-label text-label-md text-on-surface">
                   Fee Breakdown &amp; Total (₹ INR)
                 </span>
                 <p className="font-body text-body-sm text-on-surface-variant">
-                  Add Consultancy, Statutory / Govt, Stamp Duty, or misc fee components.
+                  Add consultancy, govt/statutory, stamp duty, or misc fee items.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() =>
@@ -1165,7 +1164,7 @@ export function ServicesWorkspaceView({
                       ],
                     }))
                   }
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline-variant bg-surface hover:border-primary font-label text-label-sm text-on-surface"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant bg-surface hover:border-primary font-label text-label-sm text-on-surface transition-colors"
                 >
                   <Plus className="w-3 h-3 text-primary" />
                   <span>Professional</span>
@@ -1181,7 +1180,7 @@ export function ServicesWorkspaceView({
                       ],
                     }))
                   }
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline-variant bg-surface hover:border-warning font-label text-label-sm text-on-surface"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant bg-surface hover:border-warning font-label text-label-sm text-on-surface transition-colors"
                 >
                   <Plus className="w-3 h-3 text-warning" />
                   <span>Statutory / Govt</span>
@@ -1189,103 +1188,157 @@ export function ServicesWorkspaceView({
               </div>
             </div>
 
-            {draft.feeItems.length > 0 && (
-              <div className="space-y-2">
-                {draft.feeItems.map((fee, idx) => (
-                  <div
-                    key={idx}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-surface p-2 rounded border border-outline-variant"
-                  >
-                    <div className="sm:col-span-5">
-                      <Input
-                        type="text"
-                        controlSize="sm"
-                        value={fee.label}
-                        onChange={(e) => {
-                          const next = [...draft.feeItems];
-                          next[idx] = { ...fee, label: e.target.value };
-                          setDraft({ ...draft, feeItems: next });
-                        }}
-                        placeholder="Fee name (e.g. Stamp Duty)"
-                      />
-                    </div>
-                    <div className="sm:col-span-4">
-                      <select
-                        aria-label={`Fee type for row ${idx + 1}`}
-                        value={fee.feeType}
-                        onChange={(e) => {
-                          const next = [...draft.feeItems];
-                          next[idx] = { ...fee, feeType: e.target.value as QuotationFeeType };
-                          setDraft({ ...draft, feeItems: next });
-                        }}
-                        className="w-full px-2 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-                      >
-                        {QUOTATION_FEE_TYPES.map((ft) => (
-                          <option key={ft} value={ft}>
-                            {QUOTATION_FEE_TYPE_LABELS[ft]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Input
-                        type="number"
-                        controlSize="sm"
-                        min={0}
-                        step="1"
-                        value={fee.amount}
-                        onChange={(e) => {
-                          const next = [...draft.feeItems];
-                          next[idx] = { ...fee, amount: e.target.value };
-                          setDraft({ ...draft, feeItems: next });
-                        }}
-                        placeholder="₹"
-                        className="tabular-nums"
-                      />
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end">
-                      <button
-                        type="button"
-                        aria-label={`Remove fee row ${idx + 1}`}
-                        onClick={() =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            feeItems: prev.feeItems.filter((_, i) => i !== idx),
-                          }))
-                        }
-                        className="inline-flex items-center justify-center w-7 h-7 rounded text-outline hover:text-error hover:bg-error-container/30"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {(() => {
-              const liveTotals = draft.feeItems.reduce(
-                (acc, f) => {
-                  const amt = f.amount.trim() === '' ? 0 : Math.max(0, Number(f.amount) || 0);
-                  if (f.feeType === 'STATUTORY') acc.statutory += amt;
-                  else acc.professional += amt;
-                  return acc;
-                },
-                { professional: 0, statutory: 0 }
-              );
-              const total = liveTotals.professional + liveTotals.statutory;
-              return (
-                <div className="pt-1.5 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2 text-body-sm">
-                  <div className="flex flex-wrap items-center gap-3 text-on-surface-variant tabular-nums">
-                    <span>Prof: {formatInr(liveTotals.professional)}</span>
-                    <span>Statutory / Govt: {formatInr(liveTotals.statutory)}</span>
-                  </div>
-                  <div className="font-label text-label-lg text-on-surface tabular-nums">
-                    Total: {total > 0 ? formatInr(total) : '—'}
-                  </div>
+            <div className="rounded-md border border-outline-variant bg-surface overflow-hidden">
+              {draft.feeItems.length === 0 ? (
+                <div className="px-3 py-3 text-center font-body text-body-sm text-on-surface-variant">
+                  No fee items yet. Use <span className="font-medium text-on-surface">+ Professional</span> or{' '}
+                  <span className="font-medium text-on-surface">+ Statutory / Govt</span> above.
                 </div>
-              );
-            })()}
+              ) : (
+                <>
+                  <div className="bg-surface-container-low/70 border-b border-outline-variant px-2.5 py-1.5 flex items-center gap-2 font-label text-[11px] uppercase tracking-wider text-on-surface-variant">
+                    <span className="flex-1 min-w-0">Fee Item</span>
+                    <span className="w-[98px] shrink-0 text-center">Category</span>
+                    <span className="w-[100px] shrink-0 text-right">Amount</span>
+                    <span className="w-6 shrink-0" />
+                  </div>
+                  <div className="divide-y divide-outline-variant/60">
+                    {draft.feeItems.map((fee, idx) => (
+                      <div
+                        key={idx}
+                        className="px-2.5 py-2 flex items-center gap-2 hover:bg-surface-container-low/30 transition-colors"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <input
+                            type="text"
+                            aria-label={`Fee name for row ${idx + 1}`}
+                            value={fee.label}
+                            onChange={(e) => {
+                              const next = [...draft.feeItems];
+                              next[idx] = { ...fee, label: e.target.value };
+                              setDraft({ ...draft, feeItems: next });
+                            }}
+                            placeholder="e.g. Stamp Duty"
+                            className="w-full px-2 py-1 rounded border border-outline-variant/70 bg-surface font-body text-body-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none"
+                          />
+                        </div>
+
+                        <div
+                          role="group"
+                          aria-label={`Fee category for row ${idx + 1}`}
+                          className="w-[98px] shrink-0 inline-flex rounded border border-outline-variant bg-surface-container-low p-0.5"
+                        >
+                          {(
+                            [
+                              { value: 'PROFESSIONAL', shortLabel: 'Prof', title: 'Professional Fee' },
+                              { value: 'STATUTORY', shortLabel: 'Govt', title: 'Statutory / Govt Fee' },
+                            ] as const
+                          ).map((opt) => {
+                            const active = fee.feeType === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                title={opt.title}
+                                aria-pressed={active}
+                                onClick={() => {
+                                  const next = [...draft.feeItems];
+                                  const trimmed = fee.label.trim();
+                                  const shouldSwapDefault =
+                                    trimmed === '' ||
+                                    trimmed === 'Consultancy Fee' ||
+                                    trimmed === 'Govt. / Statutory Fee';
+                                  const nextLabel = shouldSwapDefault
+                                    ? opt.value === 'STATUTORY'
+                                      ? 'Govt. / Statutory Fee'
+                                      : 'Consultancy Fee'
+                                    : fee.label;
+                                  next[idx] = {
+                                    ...fee,
+                                    feeType: opt.value,
+                                    label: nextLabel,
+                                  };
+                                  setDraft({ ...draft, feeItems: next });
+                                }}
+                                className={cn(
+                                  'flex-1 py-1 rounded-[3px] font-label text-[11px] leading-none transition-colors',
+                                  active
+                                    ? opt.value === 'STATUTORY'
+                                      ? 'bg-warning-container text-on-warning-container font-medium shadow-2xs'
+                                      : 'bg-primary-container text-on-primary-container font-medium shadow-2xs'
+                                    : 'text-on-surface-variant hover:text-on-surface'
+                                )}
+                              >
+                                {opt.shortLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="w-[100px] shrink-0 relative">
+                          <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-body text-body-sm text-on-surface-variant">
+                            ₹
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={`Amount for row ${idx + 1}`}
+                            value={fee.amount}
+                            onChange={(e) => {
+                              const cleaned = e.target.value.replace(/[^0-9]/g, '');
+                              const next = [...draft.feeItems];
+                              next[idx] = { ...fee, amount: cleaned };
+                              setDraft({ ...draft, feeItems: next });
+                            }}
+                            placeholder="0"
+                            className="w-full pl-5 pr-2 py-1 rounded border border-outline-variant/70 bg-surface text-right font-body text-body-sm text-on-surface tabular-nums placeholder:text-outline focus:border-primary focus:outline-none"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          aria-label={`Remove fee row ${idx + 1}`}
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              feeItems: prev.feeItems.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="w-6 h-7 shrink-0 inline-flex items-center justify-center rounded text-outline hover:text-error hover:bg-error-container/30 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {(() => {
+                const liveTotals = draft.feeItems.reduce(
+                  (acc, f) => {
+                    const amt = f.amount.trim() === '' ? 0 : Math.max(0, Number(f.amount) || 0);
+                    if (f.feeType === 'STATUTORY') acc.statutory += amt;
+                    else acc.professional += amt;
+                    return acc;
+                  },
+                  { professional: 0, statutory: 0 }
+                );
+                const total = liveTotals.professional + liveTotals.statutory;
+                return (
+                  <div className="bg-surface-container-low/80 border-t border-outline-variant px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-body-sm">
+                    <div className="flex flex-wrap items-center gap-3 text-on-surface-variant tabular-nums">
+                      <span>Prof: {formatInr(liveTotals.professional)}</span>
+                      <span className="text-outline-variant">·</span>
+                      <span>Statutory / Govt: {formatInr(liveTotals.statutory)}</span>
+                    </div>
+                    <div className="font-label text-label-lg text-on-surface tabular-nums">
+                      Total: {total > 0 ? formatInr(total) : '—'}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
 
           <div className="space-y-1">
