@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { DraftBanner } from '@/components/ui/DraftBanner';
 import { Input, Select, Textarea } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
 import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
+import { cn } from '@/lib/utils';
 import {
   AccountStatus,
   CLIENT_TYPES,
@@ -42,7 +44,7 @@ function buildEmptyForm(defaultClientType: ClientType) {
   return {
     name: '',
     clientType: defaultClientType,
-    orgType: 'TRUST' as OrgType,
+    orgType: (defaultClientType === 'LEAD' ? '' : 'TRUST') as '' | OrgType,
     registrationNumber: '',
     organizationRegDate: '',
     leadFollowUpDate: '',
@@ -62,6 +64,7 @@ export function ClientCreateForm({
   isAdmin: _isAdmin = true,
   defaultClientType = 'CLIENT',
   submitLabel = 'Add Client',
+  showCreateTaskShortcut = !compact,
   onCreated,
   onCancel,
 }: {
@@ -69,15 +72,19 @@ export function ClientCreateForm({
   isAdmin?: boolean;
   defaultClientType?: ClientType;
   submitLabel?: string;
+  showCreateTaskShortcut?: boolean;
   onCreated: (client: CreatedClientDTO) => void;
   onCancel: () => void;
 }) {
   void _isAdmin;
+  const router = useRouter();
   const { showToast } = useToast();
   const [form, setForm] = useState(() => buildEmptyForm(defaultClientType));
   const [showMore, setShowMore] = useState(!compact);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const isLead = form.clientType === 'LEAD';
 
   const draftKey = `ngo_draft:client:create:${defaultClientType}`;
   const draftReadyRef = useRef(false);
@@ -88,7 +95,7 @@ export function ClientCreateForm({
     const saved = readDraft<{
       name: string;
       clientType: ClientType;
-      orgType: OrgType;
+      orgType: '' | OrgType;
       registrationNumber: string;
       organizationRegDate: string;
       leadFollowUpDate: string;
@@ -103,7 +110,6 @@ export function ClientCreateForm({
         ...prev,
         ...saved.data,
       }));
-      setShowMore(true);
       setRestoredFromDraft(true);
       setDraftSavedAt(saved.savedAt);
     }
@@ -157,11 +163,25 @@ export function ClientCreateForm({
     form.notes,
   ]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveClientRecord(redirectToCreateTask: boolean) {
     setErrorMsg(null);
     const trimmedName = form.name.trim();
-    if (trimmedName.length < 2) {
+    const trimmedContact = form.contactPerson.trim();
+
+    if (isLead) {
+      if (trimmedContact.length < 2 && trimmedName.length < 2) {
+        setErrorMsg('Please enter the contact person name (or NGO name).');
+        return;
+      }
+      if (!form.phone.trim()) {
+        setErrorMsg('Mobile number is required for leads.');
+        return;
+      }
+      if (!form.city.trim()) {
+        setErrorMsg('Please select a city from the list.');
+        return;
+      }
+    } else if (trimmedName.length < 2) {
       setErrorMsg('Organization name must be at least 2 characters.');
       return;
     }
@@ -174,13 +194,13 @@ export function ClientCreateForm({
       const payload: Record<string, unknown> = {
         name: trimmedName,
         clientType: form.clientType,
-        orgType: form.orgType,
+        orgType: form.orgType ? form.orgType : isLead ? null : 'TRUST',
         registrationNumber: form.registrationNumber,
         organizationRegDate: form.organizationRegDate || null,
-        leadFollowUpDate: form.clientType === 'LEAD' ? form.leadFollowUpDate || null : null,
-        contactPerson: form.contactPerson,
-        phone: form.phone,
-        email: form.email,
+        leadFollowUpDate: isLead ? form.leadFollowUpDate || null : null,
+        contactPerson: trimmedContact,
+        phone: form.phone.trim(),
+        email: form.email.trim(),
         city: form.city,
         credentials: cleanedCreds,
         credentialId: cleanedCreds[0]?.credentialId || '',
@@ -195,7 +215,7 @@ export function ClientCreateForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        const msg = data.error?.message || 'Could not add client.';
+        const msg = data.error?.message || 'Could not add record.';
         setErrorMsg(msg);
         showToast(msg, 'error');
         return;
@@ -208,12 +228,21 @@ export function ClientCreateForm({
       setForm(buildEmptyForm(defaultClientType));
       showToast(`Added ${created.name} (${CLIENT_TYPE_LABELS[created.clientType]})`);
       onCreated(created);
+
+      if (redirectToCreateTask) {
+        router.push(`/tasks/new?clientId=${created.id}`);
+      }
     } catch {
-      setErrorMsg('Network error adding client.');
-      showToast('Network error adding client.', 'error');
+      setErrorMsg('Network error adding record.');
+      showToast('Network error adding record.', 'error');
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void saveClientRecord(false);
   }
 
   return (
@@ -238,92 +267,123 @@ export function ClientCreateForm({
         </div>
       )}
 
+      {/* Client vs Lead Toggle */}
       <div className="space-y-1">
         <label className="block font-label text-label-md text-on-surface">
-          NGO / Organization Name <span className="text-error">*</span>
+          Record Type <span className="text-error">*</span>
         </label>
-        <Input
-          type="text"
-          required
-          autoFocus
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          placeholder="e.g. Global Water Relief"
-        />
+        <div className="grid grid-cols-2 rounded-md border border-outline-variant bg-surface-container-low p-0.5">
+          {CLIENT_TYPES.map((t) => {
+            const active = form.clientType === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    clientType: t,
+                    orgType: t === 'LEAD' ? (prev.orgType === 'TRUST' ? '' : prev.orgType) : prev.orgType || 'TRUST',
+                  }))
+                }
+                className={cn(
+                  'py-1.5 rounded font-label text-label-md transition-colors',
+                  active
+                    ? 'bg-surface text-primary shadow-sm border border-outline-variant'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                )}
+              >
+                {CLIENT_TYPE_LABELS[t]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Contact Person, Phone, City (Prominent upfront for both Clients & Leads) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            Contact Person {isLead && <span className="text-error">*</span>}
+          </label>
+          <Input
+            type="text"
+            required={isLead}
+            autoFocus={isLead}
+            value={form.contactPerson}
+            onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
+            placeholder="Primary coordinator name"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            Mobile / Phone {isLead && <span className="text-error">*</span>}
+          </label>
+          <Input
+            type="tel"
+            required={isLead}
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            placeholder="e.g. 9826012345"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
         <div className="space-y-1">
           <label className="block font-label text-label-md text-on-surface">
-            Client Type <span className="text-error">*</span>
+            City {isLead && <span className="text-error">*</span>}
           </label>
-          <Select
-            value={form.clientType}
-            onChange={(e) => setForm({ ...form, clientType: e.target.value as ClientType })}
-          >
-            {CLIENT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {CLIENT_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </Select>
-          {form.clientType === 'LEAD' && (
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Leads stay in Clients directory and are hidden from task creation.
-            </p>
-          )}
+          <MpCityCombobox
+            value={form.city}
+            onChange={(city) => setForm({ ...form, city })}
+            placeholder="Search & select city..."
+          />
         </div>
+
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">Email Address</label>
+          <Input
+            type="email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            placeholder="contact@ngo.org"
+          />
+        </div>
+      </div>
+
+      {/* NGO Organization Details */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
         <div className="space-y-1">
           <label className="block font-label text-label-md text-on-surface">
-            Organization Type <span className="text-error">*</span>
+            NGO / Organization Name {!isLead && <span className="text-error">*</span>}
+          </label>
+          <Input
+            type="text"
+            required={!isLead}
+            autoFocus={!isLead}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder={isLead ? 'Optional (defaults to person name)' : 'e.g. Global Water Relief'}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            Organization Type {!isLead && <span className="text-error">*</span>}
           </label>
           <Select
             value={form.orgType}
-            onChange={(e) => setForm({ ...form, orgType: e.target.value as OrgType })}
+            onChange={(e) => setForm({ ...form, orgType: e.target.value as '' | OrgType })}
           >
+            {isLead && <option value="">Not specified</option>}
             {ORG_TYPES.map((t) => (
               <option key={t} value={t}>
                 {ORG_TYPE_LABELS[t]}
               </option>
             ))}
           </Select>
-        </div>
-      </div>
-
-      {form.clientType === 'LEAD' && (
-        <div className="space-y-1">
-          <label className="block font-label text-label-md text-on-surface">
-            Lead Follow-Up Date (optional)
-          </label>
-          <Input
-            type="date"
-            aria-label="Lead Follow-Up Date"
-            value={form.leadFollowUpDate}
-            onChange={(e) => setForm({ ...form, leadFollowUpDate: e.target.value })}
-          />
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-        <div className="space-y-1">
-          <label className="block font-label text-label-md text-on-surface">
-            City (Madhya Pradesh)
-          </label>
-          <MpCityCombobox
-            value={form.city}
-            onChange={(city) => setForm({ ...form, city })}
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="block font-label text-label-md text-on-surface">
-            Organization Reg. Date
-          </label>
-          <Input
-            type="date"
-            aria-label="Organization Reg. Date"
-            value={form.organizationRegDate}
-            onChange={(e) => setForm({ ...form, organizationRegDate: e.target.value })}
-          />
         </div>
       </div>
 
@@ -340,16 +400,33 @@ export function ClientCreateForm({
             placeholder="REG-TR-2026-001"
           />
         </div>
+
         <div className="space-y-1">
-          <label className="block font-label text-label-md text-on-surface">Contact Person</label>
+          <label className="block font-label text-label-md text-on-surface">
+            Organization Reg. Date
+          </label>
           <Input
-            type="text"
-            value={form.contactPerson}
-            onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
-            placeholder="Primary NGO coordinator"
+            type="date"
+            aria-label="Organization Reg. Date"
+            value={form.organizationRegDate}
+            onChange={(e) => setForm({ ...form, organizationRegDate: e.target.value })}
           />
         </div>
       </div>
+
+      {isLead && (
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            Lead Follow-Up Date (optional)
+          </label>
+          <Input
+            type="date"
+            aria-label="Lead Follow-Up Date"
+            value={form.leadFollowUpDate}
+            onChange={(e) => setForm({ ...form, leadFollowUpDate: e.target.value })}
+          />
+        </div>
+      )}
 
       {compact && (
         <button
@@ -363,36 +440,13 @@ export function ClientCreateForm({
             <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
           )}
           <span>
-            {showMore
-              ? 'Hide optional details'
-              : 'Add phone, email, credentials & notes (optional)'}
+            {showMore ? 'Hide portal logins & notes' : 'Add portal logins & notes (optional)'}
           </span>
         </button>
       )}
 
       {showMore && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">Phone Number</label>
-              <Input
-                type="tel"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                Email Address
-              </label>
-              <Input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </div>
-          </div>
-
           <ClientCredentialsEditor
             credentials={form.credentials}
             onChange={(credentials) => setForm({ ...form, credentials })}
@@ -411,12 +465,22 @@ export function ClientCreateForm({
         </>
       )}
 
-      <div className="pt-gutter-md border-t border-outline-variant flex justify-end gap-gutter-sm">
+      <div className="pt-gutter-md border-t border-outline-variant flex flex-wrap justify-end gap-gutter-sm">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
+        {showCreateTaskShortcut && (
+          <Button
+            type="button"
+            variant="secondary"
+            loading={saving}
+            onClick={() => void saveClientRecord(true)}
+          >
+            Save &amp; Create Task
+          </Button>
+        )}
         <Button type="submit" loading={saving}>
-          {submitLabel}
+          {isLead ? 'Save Lead' : submitLabel}
         </Button>
       </div>
     </form>

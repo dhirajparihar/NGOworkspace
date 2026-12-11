@@ -36,7 +36,7 @@ export function formatClientsCsv(rows: ClientCsvRow[]): string {
     'NGO / Organization Name',
     'Client Type',
     'Organization Type',
-    'City (MP)',
+    'City',
     'Registration Number',
     'Org. Reg. Date',
     'Lead Follow-Up Date',

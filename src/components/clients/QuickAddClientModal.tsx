@@ -20,7 +20,7 @@ export function QuickAddClientModal({
       open={open}
       onOpenChange={onOpenChange}
       title="Add New NGO Client"
-      description="Create an NGO profile. Records marked Client can be selected immediately for tasks."
+      description="Create an NGO Client or Lead profile. Both can be selected for tasks and quotations."
       maxWidthClass="max-w-lg"
     >
       <ClientCreateForm

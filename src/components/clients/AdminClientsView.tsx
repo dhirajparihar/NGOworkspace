@@ -32,7 +32,7 @@ import {
   CLIENT_TYPE_LABELS,
   ClientType,
   MONTH_OPTIONS,
-  MP_CITIES,
+  INDIA_CITIES,
   ORG_TYPES,
   ORG_TYPE_LABELS,
   OrgType,
@@ -308,8 +308,8 @@ export function AdminClientsView({
               onChange={(e) => setCityFilter(e.target.value)}
               className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary max-w-[165px]"
             >
-              <option value="all">City: All (MP)</option>
-              {MP_CITIES.map((city) => (
+              <option value="all">City: All</option>
+              {INDIA_CITIES.map((city) => (
                 <option key={city} value={city}>
                   {city}
                 </option>

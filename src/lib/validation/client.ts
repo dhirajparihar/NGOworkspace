@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { ACCOUNT_STATUSES, CLIENT_TYPES, MP_CITIES, ORG_TYPES } from '@/models/constants';
+import {
+  ACCOUNT_STATUSES,
+  CLIENT_TYPES,
+  INDIA_CITIES,
+  ORG_TYPES,
+} from '@/models/constants';
 
 export function parseOptionalUtcDate(value: string | null | undefined): Date | null {
   if (!value) return null;
@@ -53,6 +58,14 @@ export const clientBaseSchema = z.object({
 });
 
 export const createClientSchema = clientBaseSchema.superRefine((data, ctx) => {
+  if (data.city && !INDIA_CITIES.includes(data.city)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['city'],
+      message: 'Please select a city from the list.',
+    });
+  }
+
   if (data.clientType === 'LEAD') {
     if ((!data.contactPerson || data.contactPerson.length < 2) && (!data.name || data.name.length < 2)) {
       ctx.addIssue({
@@ -71,13 +84,6 @@ export const createClientSchema = clientBaseSchema.superRefine((data, ctx) => {
       message: 'Organization name must be at least 2 characters.',
     });
   }
-  if (data.city && !(MP_CITIES as readonly string[]).includes(data.city)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['city'],
-      message: 'Please select a valid Madhya Pradesh city.',
-    });
-  }
 });
 
 export const updateClientSchema = clientBaseSchema
@@ -93,15 +99,11 @@ export const updateClientSchema = clientBaseSchema
         message: 'Organization name must be at least 2 characters.',
       });
     }
-    if (
-      data.clientType !== 'LEAD' &&
-      data.city &&
-      !(MP_CITIES as readonly string[]).includes(data.city)
-    ) {
+    if (data.city && !INDIA_CITIES.includes(data.city)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['city'],
-        message: 'Please select a valid Madhya Pradesh city.',
+        message: 'Please select a city from the list.',
       });
     }
   });

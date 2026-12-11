@@ -13,8 +13,9 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { MpCityCombobox } from '@/components/clients/MpCityCombobox';
 import { cn, formatDate } from '@/lib/utils';
-import { ClientType, MP_CITIES, ORG_TYPE_LABELS, OrgType } from '@/models/constants';
+import { ClientType, ORG_TYPE_LABELS, OrgType } from '@/models/constants';
 
 export interface SelectOptionDTO {
   id: string;
@@ -249,19 +250,12 @@ export function TaskClientLookupSection({
               <label className="block font-label text-label-sm text-on-surface">
                 City <span className="text-error">*</span>
               </label>
-              <input
-                type="text"
-                list="lead-mp-cities"
+              <MpCityCombobox
+                size="sm"
                 value={leadForm.city}
-                onChange={(e) => setLeadForm({ ...leadForm, city: e.target.value })}
-                placeholder="e.g. Indore"
-                className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                onChange={(city) => setLeadForm({ ...leadForm, city })}
+                placeholder="Search & select city..."
               />
-              <datalist id="lead-mp-cities">
-                {MP_CITIES.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
             </div>
 
             <div className="sm:col-span-2">

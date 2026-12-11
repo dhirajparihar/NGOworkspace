@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MP_CITIES } from '@/models/constants';
+import { INDIA_CITIES, MP_CITIES } from '@/models/constants';
 import {
   decryptClientCredentials,
   decryptSecret,
@@ -53,13 +53,30 @@ describe('Client validation schema & helpers', () => {
     }
   });
 
-  it('rejects non-MP cities and invalid registration dates', () => {
-    const badCity = createClientSchema.safeParse({
+  it('accepts other Indian state cities from INDIA_CITIES and rejects unlisted free-text cities and bad dates', () => {
+    for (const city of ['Mumbai', 'Lucknow', 'Raipur']) {
+      const okClient = createClientSchema.safeParse({
+        name: 'Test NGO',
+        orgType: 'TRUST',
+        city,
+      });
+      expect(okClient.success).toBe(true);
+    }
+
+    const badClientCity = createClientSchema.safeParse({
       name: 'Test NGO',
       orgType: 'TRUST',
-      city: 'Mumbai',
+      city: 'AtlantisXYZ',
     });
-    expect(badCity.success).toBe(false);
+    expect(badClientCity.success).toBe(false);
+
+    const badLeadCity = createClientSchema.safeParse({
+      clientType: 'LEAD',
+      contactPerson: 'Rajesh Verma',
+      phone: '9826012345',
+      city: 'AtlantisXYZ',
+    });
+    expect(badLeadCity.success).toBe(false);
 
     const badDate = createClientSchema.safeParse({
       name: 'Test NGO',
@@ -82,6 +99,9 @@ describe('Client validation schema & helpers', () => {
     expect(MP_CITIES).toContain('Indore');
     expect(MP_CITIES).toContain('Jabalpur');
     expect(MP_CITIES).toContain('Gwalior');
+    expect(INDIA_CITIES).toContain('Lucknow');
+    expect(INDIA_CITIES).toContain('Raipur');
+    expect(INDIA_CITIES).toContain('Mumbai');
   });
 
   it('encrypts and decrypts multi-portal client credentials using AES-256-GCM', () => {

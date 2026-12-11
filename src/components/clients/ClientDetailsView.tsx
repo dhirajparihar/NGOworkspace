@@ -846,11 +846,12 @@ export function ClientDetailsView({
           <div className="grid grid-cols-2 gap-gutter-md">
             <div className="space-y-1">
               <label className="block font-label text-label-md text-on-surface">
-                City (Madhya Pradesh)
+                City
               </label>
               <MpCityCombobox
                 value={editForm.city}
                 onChange={(city) => setEditForm({ ...editForm, city })}
+                placeholder="Search & select city (optional)"
               />
             </div>
             <div className="space-y-1">

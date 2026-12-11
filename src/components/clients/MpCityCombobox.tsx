@@ -3,18 +3,20 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { MP_CITIES } from '@/models/constants';
+import { INDIA_CITIES } from '@/models/constants';
 
 export function MpCityCombobox({
   value,
   onChange,
-  placeholder = 'Search or select MP city (optional)',
+  placeholder = 'Search & select city...',
   ariaLabel = 'City',
+  size = 'md',
 }: {
   value: string;
   onChange: (city: string) => void;
   placeholder?: string;
   ariaLabel?: string;
+  size?: 'sm' | 'md';
 }) {
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -42,9 +44,9 @@ export function MpCityCombobox({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q || (value && q === value.toLowerCase())) {
-      return [...MP_CITIES];
+      return [...INDIA_CITIES];
     }
-    return MP_CITIES.filter((c) => c.toLowerCase().includes(q));
+    return INDIA_CITIES.filter((c) => c.toLowerCase().includes(q));
   }, [query, value]);
 
   function selectCity(city: string) {
@@ -100,6 +102,11 @@ export function MpCityCombobox({
             setOpen(true);
             setActiveIndex(0);
           }}
+          onBlur={() => {
+            // Strict selection: discard any unticked free-text input when focus leaves
+            setOpen(false);
+            setQuery(value);
+          }}
           onChange={(e) => {
             const next = e.target.value;
             setQuery(next);
@@ -110,12 +117,16 @@ export function MpCityCombobox({
             }
           }}
           onKeyDown={handleKeyDown}
-          className="w-full rounded border border-outline-variant bg-surface pl-8 pr-12 py-1.5 font-body text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary"
+          className={cn(
+            'w-full rounded border border-outline-variant bg-surface pl-8 pr-12 font-body text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none',
+            size === 'sm' ? 'py-1.5 text-body-md' : 'py-1.5 text-body-md'
+          )}
         />
         <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
           {value && (
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 onChange('');
                 setQuery('');
@@ -129,8 +140,9 @@ export function MpCityCombobox({
           )}
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => setOpen((prev) => !prev)}
-            aria-label="Toggle MP cities list"
+            aria-label="Toggle cities list"
             className="p-0.5 text-on-surface-variant hover:text-on-surface rounded"
           >
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -146,7 +158,7 @@ export function MpCityCombobox({
         >
           {filtered.length === 0 ? (
             <li className="px-gutter-md py-2 font-body text-body-sm text-on-surface-variant">
-              No MP cities match &ldquo;{query}&rdquo;.
+              No listed cities match &ldquo;{query}&rdquo;. Select a city from the list.
             </li>
           ) : (
             filtered.map((city, idx) => {
@@ -179,3 +191,5 @@ export function MpCityCombobox({
     </div>
   );
 }
+
+export { MpCityCombobox as CityCombobox };
