@@ -17,9 +17,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
+import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import { QuickAddClientModal } from '@/components/clients/QuickAddClientModal';
 import { CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import { cn, formatDate } from '@/lib/utils';
@@ -155,6 +157,28 @@ export function ComplianceCalendarView({
     nextSpawnAt: getIstTodayKey(),
     checklistText: '',
   }));
+
+  const ruleDraftKey = editingRuleId
+    ? `ngo_draft:compliance:edit:${editingRuleId}`
+    : 'ngo_draft:compliance:create';
+
+  const {
+    restoredFromDraft: ruleDraftRestored,
+    draftSavedAt: ruleDraftSavedAt,
+    discardDraft: discardRuleDraft,
+    clearSavedDraft: clearRuleDraft,
+  } = useAutoSaveDraft({
+    enabled: modalOpen,
+    draftKey: ruleDraftKey,
+    value: form,
+    hasUnsavedInput: (val) =>
+      editingRuleId !== null ||
+      val.name.trim() !== '' ||
+      val.clientId !== '' ||
+      val.defaultOwnerId !== '' ||
+      val.checklistText.trim() !== '',
+    onRestore: (saved) => setForm(saved),
+  });
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -427,6 +451,7 @@ export function ComplianceCalendarView({
         'Unable to refresh rules.'
       );
       setRules(listData.items || []);
+      clearRuleDraft();
       setModalOpen(false);
       setEditingRuleId(null);
       showToast(editingRuleId ? 'Recurring rule updated.' : 'Recurring compliance rule saved.');
@@ -1093,6 +1118,43 @@ export function ComplianceCalendarView({
         title={editingRuleId ? 'Edit Recurring Compliance Rule' : 'Add Recurring Compliance Rule'}
       >
         <form onSubmit={handleSaveRule} className="space-y-gutter-md">
+          <DraftBanner
+            restoredFromDraft={ruleDraftRestored}
+            savedAt={ruleDraftSavedAt}
+            onDiscard={() =>
+              discardRuleDraft(() => {
+                if (editingRuleId) {
+                  const target = rules.find((r) => r.id === editingRuleId);
+                  if (target) {
+                    setForm({
+                      name: target.name,
+                      clientId: target.clientId || '',
+                      serviceCategoryId: target.serviceCategoryId || services[0]?.id || '',
+                      cadence: target.cadence,
+                      leadTimeDays: target.leadTimeDays,
+                      defaultOwnerId: target.defaultOwnerId || '',
+                      priority: target.priority,
+                      nextSpawnAt: toIstDateKey(target.nextSpawnAt),
+                      checklistText: (target.checklistTemplate || []).join('\n'),
+                    });
+                  }
+                } else {
+                  const firstSvc = services[0];
+                  setForm({
+                    name: '',
+                    clientId: '',
+                    serviceCategoryId: firstSvc?.id || '',
+                    cadence: 'QUARTERLY',
+                    leadTimeDays: 14,
+                    defaultOwnerId: '',
+                    priority: 'HIGH',
+                    nextSpawnAt: todayKey,
+                    checklistText: (firstSvc?.defaultChecklistSteps || []).join('\n'),
+                  });
+                }
+              })
+            }
+          />
           {!editingRuleId && (
             <div className="space-y-1.5">
               <div className="flex items-center gap-1 font-label text-label-sm text-on-surface-variant">

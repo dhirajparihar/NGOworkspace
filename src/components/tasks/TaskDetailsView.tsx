@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -20,9 +20,11 @@ import {
   Send,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
+import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import { TaskDetailsModals } from './TaskDetailsModals';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
@@ -174,6 +176,53 @@ export function TaskDetailsView({
 
   const [remarkInput, setRemarkInput] = useState('');
 
+  const {
+    restoredFromDraft: releaseDraftRestored,
+    draftSavedAt: releaseDraftSavedAt,
+    discardDraft: discardReleaseDraft,
+    clearSavedDraft: clearReleaseDraft,
+  } = useAutoSaveDraft({
+    enabled: releaseOpen,
+    draftKey: `ngo_draft:task:release:${task.id}`,
+    value: handoverNote,
+    hasUnsavedInput: (val) => val.trim() !== '',
+    onRestore: (saved) => setHandoverNote(saved),
+  });
+
+  const progressDraftValue = useMemo(
+    () => ({ progressPercent, progressNote }),
+    [progressPercent, progressNote]
+  );
+
+  const {
+    restoredFromDraft: progressDraftRestored,
+    draftSavedAt: progressDraftSavedAt,
+    discardDraft: discardProgressDraft,
+    clearSavedDraft: clearProgressDraft,
+  } = useAutoSaveDraft({
+    enabled: progressOpen,
+    draftKey: `ngo_draft:task:progress:${task.id}`,
+    value: progressDraftValue,
+    hasUnsavedInput: (val) => val.progressNote.trim() !== '',
+    onRestore: (saved) => {
+      setProgressPercent(saved.progressPercent);
+      setProgressNote(saved.progressNote);
+    },
+  });
+
+  const {
+    restoredFromDraft: remarkDraftRestored,
+    draftSavedAt: remarkDraftSavedAt,
+    discardDraft: discardRemarkDraft,
+    clearSavedDraft: clearRemarkDraft,
+  } = useAutoSaveDraft({
+    enabled: true,
+    draftKey: `ngo_draft:task:remark:${task.id}`,
+    value: remarkInput,
+    hasUnsavedInput: (val) => val.trim() !== '',
+    onRestore: (saved) => setRemarkInput(saved),
+  });
+
   const isAdmin = currentUser.role === 'ADMIN';
   const isPool = !task.ownerId && (task.status === 'AVAILABLE' || task.status === 'RELEASED');
   const canEdit = true;
@@ -232,6 +281,7 @@ export function TaskDetailsView({
         },
         'Unable to release task.'
       );
+      clearReleaseDraft();
       setReleaseOpen(false);
       setHandoverNote('');
       showToast(`${task.code} released to Open Pool with handover note.`);
@@ -312,6 +362,7 @@ export function TaskDetailsView({
         },
         'Failed to save progress.'
       );
+      clearProgressDraft();
       setProgressOpen(false);
       setProgressNote('');
       showToast('Progress update saved.');
@@ -364,6 +415,7 @@ export function TaskDetailsView({
         },
         'Unable to post remark.'
       );
+      clearRemarkDraft();
       setRemarkInput('');
       showToast('Remark posted to timeline.');
       await refreshTask();
@@ -531,14 +583,14 @@ export function TaskDetailsView({
                 {task.serviceName}
               </span>
               {(task.servicePrice !== null && task.servicePrice !== undefined) ||
-              task.serviceDurationDays ? (
+                task.serviceDurationDays ? (
                 <span className="block font-body text-body-sm text-on-surface-variant tabular-nums">
                   {task.servicePrice !== null && task.servicePrice !== undefined
                     ? `Fee: ${formatInr(task.servicePrice)}`
                     : ''}
                   {task.servicePrice !== null &&
-                  task.servicePrice !== undefined &&
-                  task.serviceDurationDays
+                    task.servicePrice !== undefined &&
+                    task.serviceDurationDays
                     ? ' · '
                     : ''}
                   {task.serviceDurationDays
@@ -940,6 +992,11 @@ export function TaskDetailsView({
                 </div>
               </div>
 
+              <DraftBanner
+                restoredFromDraft={remarkDraftRestored}
+                savedAt={remarkDraftSavedAt}
+                onDiscard={() => discardRemarkDraft(() => setRemarkInput(''))}
+              />
               <form onSubmit={handleAddRemark} className="flex gap-gutter-sm">
                 <Input
                   type="text"
@@ -1034,6 +1091,25 @@ export function TaskDetailsView({
         reassignNote={reassignNote}
         onReassignNoteChange={setReassignNote}
         onReassignSubmit={handleReassignSubmit}
+        releaseDraftBanner={
+          <DraftBanner
+            restoredFromDraft={releaseDraftRestored}
+            savedAt={releaseDraftSavedAt}
+            onDiscard={() => discardReleaseDraft(() => setHandoverNote(''))}
+          />
+        }
+        progressDraftBanner={
+          <DraftBanner
+            restoredFromDraft={progressDraftRestored}
+            savedAt={progressDraftSavedAt}
+            onDiscard={() =>
+              discardProgressDraft(() => {
+                setProgressPercent(task.progressPercent);
+                setProgressNote('');
+              })
+            }
+          />
+        }
       />
     </>
   );

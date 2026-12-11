@@ -31,6 +31,8 @@ export function TaskDetailsModals({
   reassignNote,
   onReassignNoteChange,
   onReassignSubmit,
+  releaseDraftBanner,
+  progressDraftBanner,
 }: {
   taskCode: string;
   isAdmin: boolean;
@@ -57,6 +59,8 @@ export function TaskDetailsModals({
   reassignNote: string;
   onReassignNoteChange: (val: string) => void;
   onReassignSubmit: (e: React.FormEvent) => void;
+  releaseDraftBanner?: React.ReactNode;
+  progressDraftBanner?: React.ReactNode;
 }) {
   return (
     <>
@@ -67,6 +71,7 @@ export function TaskDetailsModals({
         description={`This clears your ownership and returns ${taskCode} to the Open Pool. All progress, documents, and history are preserved.`}
       >
         <form onSubmit={onReleaseSubmit} className="space-y-gutter-lg" noValidate>
+          {releaseDraftBanner}
           <div className="space-y-gutter-xs">
             <label className="block font-label text-label-md text-on-surface">
               Handover Note {requireHandoverNote && <span className="text-error">*</span>}
@@ -92,6 +97,7 @@ export function TaskDetailsModals({
 
       <Modal open={progressOpen} onOpenChange={onProgressOpenChange} title="Add Progress Update">
         <form onSubmit={onProgressSubmit} className="space-y-gutter-lg">
+          {progressDraftBanner}
           <div className="space-y-gutter-xs">
             <label className="block font-label text-label-md text-on-surface">Completion (%)</label>
             <Input

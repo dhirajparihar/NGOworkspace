@@ -16,6 +16,7 @@ import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
+import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import {
   SelectOptionDTO,
   TaskClientLookupSection,
@@ -103,6 +104,38 @@ export function TaskForm({
           ?.defaultChecklistSteps || []
         ).map((label) => ({ label, isVerified: false }))
   );
+
+  const editDraftValue = useMemo(
+    () => ({
+      clientId,
+      serviceCategoryId,
+      priority,
+      dueDate,
+      description,
+      steps,
+    }),
+    [clientId, serviceCategoryId, priority, dueDate, description, steps]
+  );
+
+  const {
+    restoredFromDraft: editDraftRestored,
+    draftSavedAt: editDraftSavedAt,
+    discardDraft: discardEditDraft,
+    clearSavedDraft: clearEditDraft,
+  } = useAutoSaveDraft({
+    enabled: mode === 'edit' && Boolean(initialData.id),
+    draftKey: initialData.id ? `ngo_draft:task:edit:${initialData.id}` : null,
+    value: editDraftValue,
+    hasUnsavedInput: () => true,
+    onRestore: (saved) => {
+      if (saved.clientId) setClientId(saved.clientId);
+      if (saved.serviceCategoryId) setServiceCategoryId(saved.serviceCategoryId);
+      if (saved.priority) setPriority(saved.priority);
+      if (saved.dueDate) setDueDate(saved.dueDate);
+      setDescription(saved.description ?? '');
+      if (Array.isArray(saved.steps)) setSteps(saved.steps);
+    },
+  });
 
   const [saving, setSaving] = useState(false);
   const [creatingQuote, setCreatingQuote] = useState(false);
@@ -356,6 +389,7 @@ export function TaskForm({
           showToast(data.error?.message || 'Unable to save changes.', 'error');
           return;
         }
+        clearEditDraft();
         showToast('Task updated.');
         router.push(`/tasks/${initialData.id}`);
         router.refresh();
@@ -663,6 +697,28 @@ export function TaskForm({
             onSubmit={handleSubmit}
             className="max-w-4xl mx-auto rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-lg"
           >
+            <DraftBanner
+              restoredFromDraft={editDraftRestored}
+              savedAt={editDraftSavedAt}
+              onDiscard={() =>
+                discardEditDraft(() => {
+                  setClientId(initialData.clientId || clients[0]?.id || '');
+                  setServiceCategoryId(initialData.serviceCategoryId || services[0]?.id || '');
+                  setPriority(initialData.priority);
+                  setDueDate(initialData.dueDate);
+                  setDescription(initialData.description);
+                  setSteps(
+                    initialData.checklistSteps.length > 0
+                      ? initialData.checklistSteps
+                      : (
+                          services.find(
+                            (s) => s.id === (initialData.serviceCategoryId || services[0]?.id)
+                          )?.defaultChecklistSteps || []
+                        ).map((label) => ({ label, isVerified: false }))
+                  );
+                })
+              }
+            />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <div className="space-y-1">
                 <label

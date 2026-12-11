@@ -17,9 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { StatusBadge, PriorityIndicator } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import {
   cn,
   formatDate,
@@ -197,40 +199,70 @@ export function ClientDetailsView({
     return [{ portal: 'Primary Portal', credentialId: '', credentialPassword: '' }];
   }
 
-  const [editForm, setEditForm] = useState({
-    name: client.name,
-    clientType: client.clientType || ('CLIENT' as ClientType),
-    orgType: (client.orgType || '') as '' | OrgType,
-    registrationNumber: client.registrationNumber,
-    organizationRegDate: client.organizationRegDate
-      ? client.organizationRegDate.slice(0, 10)
-      : '',
-    leadFollowUpDate: client.leadFollowUpDate ? client.leadFollowUpDate.slice(0, 10) : '',
-    contactPerson: client.contactPerson,
-    phone: client.phone,
-    email: client.email,
-    city: client.city || '',
-    credentials: toCredentialDrafts(client),
-    notes: client.notes,
+  function buildEditFormFromClient(c: ClientDetailDTO) {
+    return {
+      name: c.name,
+      clientType: c.clientType || ('CLIENT' as ClientType),
+      orgType: (c.orgType || '') as '' | OrgType,
+      registrationNumber: c.registrationNumber,
+      organizationRegDate: c.organizationRegDate ? c.organizationRegDate.slice(0, 10) : '',
+      leadFollowUpDate: c.leadFollowUpDate ? c.leadFollowUpDate.slice(0, 10) : '',
+      contactPerson: c.contactPerson,
+      phone: c.phone,
+      email: c.email,
+      city: c.city || '',
+      credentials: toCredentialDrafts(c),
+      notes: c.notes,
+    };
+  }
+
+  const [editForm, setEditForm] = useState(() => buildEditFormFromClient(client));
+
+  // Security: exclude portal credentials/passwords from browser localStorage drafts
+  const editDraftPayload = useMemo(
+    () => ({
+      name: editForm.name,
+      clientType: editForm.clientType,
+      orgType: editForm.orgType,
+      registrationNumber: editForm.registrationNumber,
+      organizationRegDate: editForm.organizationRegDate,
+      leadFollowUpDate: editForm.leadFollowUpDate,
+      contactPerson: editForm.contactPerson,
+      phone: editForm.phone,
+      email: editForm.email,
+      city: editForm.city,
+      notes: editForm.notes,
+    }),
+    [
+      editForm.name,
+      editForm.clientType,
+      editForm.orgType,
+      editForm.registrationNumber,
+      editForm.organizationRegDate,
+      editForm.leadFollowUpDate,
+      editForm.contactPerson,
+      editForm.phone,
+      editForm.email,
+      editForm.city,
+      editForm.notes,
+    ]
+  );
+
+  const {
+    restoredFromDraft: editDraftRestored,
+    draftSavedAt: editDraftSavedAt,
+    discardDraft: discardEditDraft,
+    clearSavedDraft: clearEditDraft,
+  } = useAutoSaveDraft({
+    enabled: isEditing,
+    draftKey: `ngo_draft:client:edit:${client.id}`,
+    value: editDraftPayload,
+    hasUnsavedInput: () => true,
+    onRestore: (saved) => setEditForm((prev) => ({ ...prev, ...saved })),
   });
 
   function startInlineEdit() {
-    setEditForm({
-      name: client.name,
-      clientType: client.clientType || 'CLIENT',
-      orgType: (client.orgType || '') as '' | OrgType,
-      registrationNumber: client.registrationNumber,
-      organizationRegDate: client.organizationRegDate
-        ? client.organizationRegDate.slice(0, 10)
-        : '',
-      leadFollowUpDate: client.leadFollowUpDate ? client.leadFollowUpDate.slice(0, 10) : '',
-      contactPerson: client.contactPerson,
-      phone: client.phone,
-      email: client.email,
-      city: client.city || '',
-      credentials: toCredentialDrafts(client),
-      notes: client.notes,
-    });
+    setEditForm(buildEditFormFromClient(client));
     setIsEditing(true);
     infoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -331,6 +363,7 @@ export function ClientDetailsView({
         return;
       }
       setClient((prev) => ({ ...prev, ...data.client }));
+      clearEditDraft();
       setIsEditing(false);
       showToast('Details saved.');
       router.refresh();
@@ -458,6 +491,13 @@ export function ClientDetailsView({
                   </Button>
                 </div>
               </div>
+
+              <DraftBanner
+                restoredFromDraft={editDraftRestored}
+                savedAt={editDraftSavedAt}
+                securityNote="Portal passwords excluded"
+                onDiscard={() => discardEditDraft(() => setEditForm(buildEditFormFromClient(client)))}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
                 <div className="space-y-1 sm:col-span-2">

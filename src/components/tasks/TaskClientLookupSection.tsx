@@ -12,8 +12,10 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
 import { MpCityCombobox } from '@/components/clients/MpCityCombobox';
+import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import { cn, formatDate } from '@/lib/utils';
 import { ClientType, ORG_TYPE_LABELS, OrgType } from '@/models/constants';
 
@@ -57,6 +59,26 @@ export function TaskClientLookupSection({
     orgType: '' as '' | OrgType,
     registrationNumber: '',
     organizationRegDate: '',
+  });
+
+  const {
+    restoredFromDraft: leadDraftRestored,
+    draftSavedAt: leadDraftSavedAt,
+    discardDraft: discardLeadDraft,
+    clearSavedDraft: clearLeadDraft,
+  } = useAutoSaveDraft({
+    enabled: leadFormOpen,
+    draftKey: 'ngo_draft:task:inline-lead',
+    value: leadForm,
+    hasUnsavedInput: (val) =>
+      val.contactPerson.trim() !== '' ||
+      val.phone.trim() !== '' ||
+      val.city.trim() !== '' ||
+      val.name.trim() !== '' ||
+      val.orgType !== '' ||
+      val.registrationNumber.trim() !== '' ||
+      val.organizationRegDate !== '',
+    onRestore: (saved) => setLeadForm(saved),
   });
 
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
@@ -164,6 +186,7 @@ export function TaskClientLookupSection({
 
       onClientAdded(createdDto);
       onSelectClient(createdDto.id);
+      clearLeadDraft();
       setLeadFormOpen(false);
       setChangingSelection(false);
       setDropdownOpen(false);
@@ -219,6 +242,23 @@ export function TaskClientLookupSection({
       {/* Inline New Lead Bar */}
       {leadFormOpen && (
         <div className="rounded-md border border-primary/35 bg-surface-container-low/70 p-3 space-y-2.5">
+          <DraftBanner
+            restoredFromDraft={leadDraftRestored}
+            savedAt={leadDraftSavedAt}
+            onDiscard={() =>
+              discardLeadDraft(() =>
+                setLeadForm({
+                  contactPerson: '',
+                  phone: '',
+                  city: '',
+                  name: '',
+                  orgType: '',
+                  registrationNumber: '',
+                  organizationRegDate: '',
+                })
+              )
+            }
+          />
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
             <div className="sm:col-span-4 space-y-1">
               <label className="block font-label text-label-sm text-on-surface">

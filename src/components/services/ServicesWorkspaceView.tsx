@@ -20,12 +20,14 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DraftBanner } from '@/components/ui/DraftBanner';
 import { Input } from '@/components/ui/FormControls';
 import { NumericBadge } from '@/components/ui/Badge';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
+import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import { cn, formatInr, formatRequiredDocsMessage, handleRowKeyDown } from '@/lib/utils';
 import { fetchJson } from '@/lib/fetch-json';
 
@@ -207,6 +209,29 @@ export function ServicesWorkspaceView({
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
+  const serviceDraftKey = editingService
+    ? `ngo_draft:service:edit:${editingService.id}`
+    : 'ngo_draft:service:create';
+
+  const {
+    restoredFromDraft: svcDraftRestored,
+    draftSavedAt: svcDraftSavedAt,
+    discardDraft: discardSvcDraft,
+    clearSavedDraft: clearSvcDraft,
+  } = useAutoSaveDraft({
+    enabled: drawerOpen,
+    draftKey: serviceDraftKey,
+    value: draft,
+    hasUnsavedInput: (val) =>
+      editingService !== null ||
+      val.name.trim() !== '' ||
+      val.price.trim() !== '' ||
+      val.durationDays.trim() !== '' ||
+      val.requiredDocuments.some((d) => d.trim() !== '') ||
+      val.defaultChecklistSteps.some((s) => s.trim() !== ''),
+    onRestore: (saved) => setDraft(saved),
+  });
+
   const canDragReorder =
     sortBy === 'order' && statusFilter === 'all' && search.trim() === '' && !saving;
 
@@ -364,6 +389,7 @@ export function ServicesWorkspaceView({
         setDrawerOpen(false);
         showToast(`Added service "${data.service.name}".`);
       }
+      clearSvcDraft();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to save service.', 'error');
     } finally {
@@ -1001,6 +1027,15 @@ export function ServicesWorkspaceView({
         subtitle="Define pricing (INR), duration, required NGO documents, and default checklist steps."
       >
         <form onSubmit={handleSaveService} className="space-y-gutter-md">
+          <DraftBanner
+            restoredFromDraft={svcDraftRestored}
+            savedAt={svcDraftSavedAt}
+            onDiscard={() =>
+              discardSvcDraft(() =>
+                setDraft(editingService ? draftFromService(editingService) : emptyDraft())
+              )
+            }
+          />
           <div className="space-y-1">
             <label className="block font-label text-label-md text-on-surface">
               Service Name <span className="text-error">*</span>
