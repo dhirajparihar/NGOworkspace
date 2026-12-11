@@ -4,6 +4,7 @@ import { connectDB } from '@/lib/db';
 import { Client, ServiceCategory, Task, User, WorkspaceSettings } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { TaskForm } from '@/components/tasks/TaskForm';
+import { getEffectiveServiceFees } from '@/lib/services/service-fees';
 import { calculateDueDateFromDuration } from '@/lib/utils';
 
 export default async function NewTaskPage({
@@ -67,6 +68,7 @@ export default async function NewTaskPage({
           id: String(s._id),
           name: s.name,
           price: s.price ?? null,
+          feeStructure: getEffectiveServiceFees(s),
           durationDays: s.durationDays ?? null,
           requiredDocuments: s.requiredDocuments || [],
           defaultChecklistSteps: s.defaultChecklistSteps || [],

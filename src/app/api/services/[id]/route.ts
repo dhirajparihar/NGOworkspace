@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
 import { ServiceCategory } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
+import { getEffectiveServiceFees, resolveServiceFeePayload } from '@/lib/services/service-fees';
 import { updateServiceSchema } from '@/lib/validation/service';
 
 export async function PATCH(
@@ -66,7 +67,14 @@ export async function PATCH(
       }
     }
 
-    if (parsed.data.price !== undefined) service.price = parsed.data.price;
+    if (parsed.data.feeStructure !== undefined || parsed.data.price !== undefined) {
+      const resolved = resolveServiceFeePayload({
+        feeStructure: parsed.data.feeStructure,
+        price: parsed.data.price,
+      });
+      service.feeStructure = resolved.feeStructure;
+      service.price = resolved.price;
+    }
     if (parsed.data.durationDays !== undefined) service.durationDays = parsed.data.durationDays;
     if (parsed.data.requiredDocuments !== undefined) {
       service.requiredDocuments = parsed.data.requiredDocuments;
@@ -84,6 +92,7 @@ export async function PATCH(
         id: String(service._id),
         name: service.name,
         price: service.price ?? null,
+        feeStructure: getEffectiveServiceFees(service),
         durationDays: service.durationDays ?? null,
         requiredDocuments: service.requiredDocuments || [],
         defaultChecklistSteps: service.defaultChecklistSteps || [],

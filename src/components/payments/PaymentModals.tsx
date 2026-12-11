@@ -18,8 +18,11 @@ import {
   PAYMENT_MODE_LABELS,
   PAYMENT_MODES,
   PaymentMode,
+  QUOTATION_FEE_TYPE_LABELS,
+  QuotationFeeType,
 } from '@/models/constants';
 import { PaymentInstallmentDTO, PaymentRecordDTO } from '@/lib/payments/payment-helpers';
+import { ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
 import { buildWhatsAppReceiptUrl } from '@/lib/billing/whatsapp-messages';
 import {
@@ -52,6 +55,7 @@ export interface PaymentTaskOption {
   dueDate: string | null;
   serviceName?: string;
   servicePrice?: number | null;
+  serviceFeeStructure?: ServiceFeeItemDTO[];
 }
 
 const EMPTY_CLIENTS: PaymentClientOption[] = [];
@@ -108,6 +112,7 @@ export function openWhatsAppReminder(
     invoiceCode: payment.code,
     title: payment.title,
     taskCode: payment.taskCode,
+    lineItems: payment.lineItems,
     billedAmount: payment.billedAmount,
     paidAmount: payment.paidAmount,
     dueDate: payment.dueDate,
@@ -158,6 +163,7 @@ export function CreatePaymentModal({
   defaultTitle = '',
   defaultBilledAmount = '',
   defaultDueDate = '',
+  defaultLineItems,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -171,6 +177,12 @@ export function CreatePaymentModal({
   defaultTitle?: string;
   defaultBilledAmount?: string;
   defaultDueDate?: string;
+  defaultLineItems?: Array<{
+    title: string;
+    feeType: QuotationFeeType;
+    qty: number;
+    rate: number;
+  }>;
 }) {
   const { showToast } = useToast();
   const [clientId, setClientId] = useState(lockedClientId || '');
@@ -178,6 +190,9 @@ export function CreatePaymentModal({
   const [title, setTitle] = useState(defaultTitle);
   const [billedAmount, setBilledAmount] = useState(defaultBilledAmount);
   const [dueDate, setDueDate] = useState(defaultDueDate);
+  const [lineItems, setLineItems] = useState<
+    Array<{ title: string; feeType: QuotationFeeType; qty: number; rate: number }>
+  >(defaultLineItems || []);
   const [notes, setNotes] = useState('');
 
   const [recordInitial, setRecordInitial] = useState(false);
@@ -201,6 +216,7 @@ export function CreatePaymentModal({
     setTitle(defaultTitle);
     setBilledAmount(defaultBilledAmount);
     setDueDate(defaultDueDate);
+    setLineItems(defaultLineItems || []);
     setNotes('');
     setRecordInitial(false);
     setInitialAmount(defaultBilledAmount);
@@ -208,7 +224,15 @@ export function CreatePaymentModal({
     setInitialReference('');
     setInitialPaidAt(getTodayIstInput());
     setInitialNote('');
-  }, [lockedClientId, lockedTaskId, defaultTitle, defaultBilledAmount, defaultDueDate, firstClientId]);
+  }, [
+    lockedClientId,
+    lockedTaskId,
+    defaultTitle,
+    defaultBilledAmount,
+    defaultDueDate,
+    defaultLineItems,
+    firstClientId,
+  ]);
 
   useEffect(() => {
     if (!open) {
@@ -321,9 +345,26 @@ export function CreatePaymentModal({
   const handleTaskSelect = (selectedTaskId: string) => {
     setTaskId(selectedTaskId);
     const chosen = tasks.find((t) => t.id === selectedTaskId);
-    if (!chosen) return;
+    if (!chosen) {
+      setLineItems([]);
+      return;
+    }
     if (!title.trim() || title === defaultTitle) {
       setTitle(chosen.serviceName || chosen.code);
+    }
+    if (chosen.serviceFeeStructure && chosen.serviceFeeStructure.length > 0) {
+      const nextItems = chosen.serviceFeeStructure.map((f) => ({
+        title:
+          chosen.serviceFeeStructure!.length === 1 && f.label === 'Consultancy Fee'
+            ? chosen.serviceName || f.label
+            : `${chosen.serviceName || chosen.code} — ${f.label}`,
+        feeType: f.feeType,
+        qty: 1,
+        rate: f.amount,
+      }));
+      setLineItems(nextItems);
+    } else {
+      setLineItems([]);
     }
     if ((!billedAmount || billedAmount === '0') && chosen.servicePrice != null) {
       setBilledAmount(String(chosen.servicePrice));
@@ -391,6 +432,7 @@ export function CreatePaymentModal({
           billedAmount: parsedBilled,
           dueDate: dueDate || null,
           notes: notes.trim(),
+          ...(lineItems.length > 0 ? { lineItems } : {}),
           ...(initialInstallmentPayload ? { initialInstallment: initialInstallmentPayload } : {}),
         }),
       });
@@ -526,6 +568,29 @@ export function CreatePaymentModal({
             />
           </div>
         </div>
+
+        {lineItems.length > 0 && (
+          <div className="rounded border border-outline-variant bg-surface-container-low p-gutter-sm space-y-1">
+            <span className="block font-label text-label-sm text-on-surface-variant">
+              Itemized Service Fee Breakdown ({lineItems.length})
+            </span>
+            <ul className="space-y-1 text-body-sm">
+              {lineItems.map((li, idx) => (
+                <li key={idx} className="flex items-center justify-between gap-2">
+                  <span className="text-on-surface truncate">
+                    {li.title}{' '}
+                    <span className="text-outline">
+                      ({QUOTATION_FEE_TYPE_LABELS[li.feeType]})
+                    </span>
+                  </span>
+                  <span className="font-label text-on-surface tabular-nums shrink-0">
+                    {formatInr(li.rate * li.qty)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div>
           <label className="block font-label text-label-md text-on-surface-variant mb-1">

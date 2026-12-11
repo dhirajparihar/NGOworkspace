@@ -5,6 +5,7 @@ import { Client, DocumentFile, Task, TaskActivity } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { updateTaskSchema } from '@/lib/validation/task';
 import { changeTaskStatus } from '@/lib/services/task-service';
+import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 
 export async function GET(
   _req: NextRequest,
@@ -17,7 +18,7 @@ export async function GET(
 
     const task = await Task.findById(id)
       .populate('clientId', 'name orgType registrationNumber')
-      .populate('serviceCategoryId', 'name price durationDays requiredDocuments')
+      .populate('serviceCategoryId', 'name price feeStructure durationDays requiredDocuments')
       .populate('currentOwnerId', 'name email')
       .populate('createdById', 'name role')
       .populate('lastUpdatedById', 'name')
@@ -29,6 +30,7 @@ export async function GET(
       _id?: unknown;
       name?: string;
       price?: number | null;
+      feeStructure?: ServiceFeeItemDTO[];
       durationDays?: number | null;
       requiredDocuments?: string[];
     } | null;
@@ -49,6 +51,7 @@ export async function GET(
         serviceCategoryId: String(serviceObj?._id || task.serviceCategoryId),
         serviceName: serviceObj?.name || 'General',
         servicePrice: serviceObj?.price ?? null,
+        serviceFeeStructure: getEffectiveServiceFees(serviceObj || {}),
         serviceDurationDays: serviceObj?.durationDays ?? null,
         serviceRequiredDocuments: serviceObj?.requiredDocuments || [],
         ownerId: task.currentOwnerId

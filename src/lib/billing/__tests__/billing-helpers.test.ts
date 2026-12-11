@@ -5,6 +5,7 @@ import {
   buildWhatsAppQuotationUrl,
   buildWhatsAppReceiptUrl,
 } from '../whatsapp-messages';
+import { formatPaymentReminderMessage } from '@/lib/utils';
 import { createQuotationSchema } from '@/lib/validation/quotation';
 
 describe('NGO Billing & Quotation Pure Helpers', () => {
@@ -83,6 +84,54 @@ describe('NGO Billing & Quotation Pure Helpers', () => {
     expect(quoteWa.message).toContain('QT-101');
     expect(quoteWa.message).toContain('₹7,500');
     expect(quoteWa.message).toContain('Trust Deed');
+
+    const mixedQuoteWa = buildWhatsAppQuotationUrl({
+      phone: '9876543210',
+      clientName: 'Sankalp Trust',
+      code: 'QT-102',
+      title: 'Trust Registration',
+      lineItems: [
+        {
+          serviceCategoryId: null,
+          title: 'Trust Registration — Consultancy Fee',
+          description: '',
+          feeType: 'PROFESSIONAL',
+          qty: 1,
+          rate: 8000,
+          amount: 8000,
+        },
+        {
+          serviceCategoryId: null,
+          title: 'Trust Registration — Stamp Duty',
+          description: '',
+          feeType: 'STATUTORY',
+          qty: 1,
+          rate: 2500,
+          amount: 2500,
+        },
+      ],
+      subtotal: 10500,
+      discount: 0,
+      totalAmount: 10500,
+    });
+    expect(mixedQuoteWa.message).toContain('[Professional Fee]');
+    expect(mixedQuoteWa.message).toContain('[Statutory / Govt Fee]');
+    expect(mixedQuoteWa.message).toContain('Consultancy Fee: ₹8,000 | Statutory / Govt Fee: ₹2,500');
+
+    const reminderMsg = formatPaymentReminderMessage({
+      clientName: 'Sankalp Trust',
+      invoiceCode: 'INV-102',
+      title: 'Trust Registration',
+      lineItems: [
+        { title: 'Trust Registration — Consultancy Fee', feeType: 'PROFESSIONAL', qty: 1, amount: 8000 },
+        { title: 'Trust Registration — Stamp Duty', feeType: 'STATUTORY', qty: 1, amount: 2500 },
+      ],
+      billedAmount: 10500,
+      paidAmount: 0,
+    });
+    expect(reminderMsg).toContain('1. Trust Registration — Consultancy Fee [Professional Fee] — ₹8,000');
+    expect(reminderMsg).toContain('2. Trust Registration — Stamp Duty [Statutory / Govt Fee] — ₹2,500');
+    expect(reminderMsg).toContain('Total Fee: ₹10,500');
 
     const receiptWa = buildWhatsAppReceiptUrl({
       phone: '9876543210',

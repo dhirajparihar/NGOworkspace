@@ -28,13 +28,20 @@ import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
+import { computeServiceFeeTotals, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { cn, formatInr, formatRequiredDocsMessage, handleRowKeyDown } from '@/lib/utils';
 import { fetchJson } from '@/lib/fetch-json';
+import {
+  QUOTATION_FEE_TYPE_LABELS,
+  QUOTATION_FEE_TYPES,
+  QuotationFeeType,
+} from '@/models/constants';
 
 export interface ServiceItemDTO {
   id: string;
   name: string;
   price: number | null;
+  feeStructure?: ServiceFeeItemDTO[];
   durationDays: number | null;
   requiredDocuments: string[];
   defaultChecklistSteps: string[];
@@ -44,9 +51,15 @@ export interface ServiceItemDTO {
   totalTasks: number;
 }
 
+interface ServiceFeeDraftItem {
+  label: string;
+  feeType: QuotationFeeType;
+  amount: string;
+}
+
 interface ServiceDraft {
   name: string;
-  price: string;
+  feeItems: ServiceFeeDraftItem[];
   durationDays: string;
   requiredDocuments: string[];
   defaultChecklistSteps: string[];
@@ -55,7 +68,7 @@ interface ServiceDraft {
 function emptyDraft(): ServiceDraft {
   return {
     name: '',
-    price: '',
+    feeItems: [{ label: 'Consultancy Fee', feeType: 'PROFESSIONAL', amount: '' }],
     durationDays: '',
     requiredDocuments: [''],
     defaultChecklistSteps: [''],
@@ -63,9 +76,17 @@ function emptyDraft(): ServiceDraft {
 }
 
 function draftFromService(svc: ServiceItemDTO, nameOverride?: string): ServiceDraft {
+  const effectiveFees = computeServiceFeeTotals(svc).items;
   return {
     name: nameOverride ?? svc.name,
-    price: svc.price !== null && svc.price !== undefined ? String(svc.price) : '',
+    feeItems:
+      effectiveFees.length > 0
+        ? effectiveFees.map((f) => ({
+            label: f.label,
+            feeType: f.feeType,
+            amount: String(f.amount),
+          }))
+        : [{ label: 'Consultancy Fee', feeType: 'PROFESSIONAL', amount: '' }],
     durationDays:
       svc.durationDays !== null && svc.durationDays !== undefined ? String(svc.durationDays) : '',
     requiredDocuments: svc.requiredDocuments.length > 0 ? [...svc.requiredDocuments] : [''],
@@ -225,7 +246,7 @@ export function ServicesWorkspaceView({
     hasUnsavedInput: (val) =>
       editingService !== null ||
       val.name.trim() !== '' ||
-      val.price.trim() !== '' ||
+      val.feeItems.some((f) => f.amount.trim() !== '') ||
       val.durationDays.trim() !== '' ||
       val.requiredDocuments.some((d) => d.trim() !== '') ||
       val.defaultChecklistSteps.some((s) => s.trim() !== ''),
@@ -325,10 +346,25 @@ export function ServicesWorkspaceView({
       return;
     }
 
-    const parsedPrice = draft.price.trim() === '' ? null : Number(draft.price);
-    if (parsedPrice !== null && (Number.isNaN(parsedPrice) || parsedPrice < 0)) {
-      showToast('Please enter a valid price in INR (0 or higher).', 'error');
-      return;
+    const parsedFeeItems: ServiceFeeItemDTO[] = [];
+    for (const row of draft.feeItems) {
+      const hasAmount = row.amount.trim() !== '';
+      const hasCustomLabel = row.label.trim() !== '' && row.label.trim() !== 'Consultancy Fee';
+      if (!hasAmount && !hasCustomLabel) continue;
+      if (!row.label.trim()) {
+        showToast('Each fee row must have a fee name.', 'error');
+        return;
+      }
+      const amt = hasAmount ? Number(row.amount) : NaN;
+      if (!hasAmount || Number.isNaN(amt) || amt < 0) {
+        showToast(`Enter a valid INR amount for "${row.label.trim()}".`, 'error');
+        return;
+      }
+      parsedFeeItems.push({
+        label: row.label.trim(),
+        feeType: row.feeType,
+        amount: Math.round(amt * 100) / 100,
+      });
     }
 
     const parsedDuration =
@@ -346,11 +382,17 @@ export function ServicesWorkspaceView({
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const computedTotal =
+      parsedFeeItems.length > 0
+        ? Math.round(parsedFeeItems.reduce((sum, f) => sum + f.amount, 0) * 100) / 100
+        : null;
+
     setSaving(true);
     try {
       const payload = {
         name: trimmedName,
-        price: parsedPrice,
+        price: computedTotal,
+        feeStructure: parsedFeeItems,
         durationDays: parsedDuration,
         requiredDocuments,
         defaultChecklistSteps,
@@ -716,7 +758,19 @@ export function ServicesWorkspaceView({
                         </div>
                       </td>
                       <td className="px-gutter-md py-2.5 whitespace-nowrap font-label text-label-md text-on-surface tabular-nums">
-                        {formatInr(svc.price)}
+                        {(() => {
+                          const feeTotals = computeServiceFeeTotals(svc);
+                          return (
+                            <div>
+                              <span>{formatInr(feeTotals.total)}</span>
+                              {feeTotals.items.length > 1 && (
+                                <span className="block font-body text-body-sm text-outline">
+                                  {feeTotals.items.length} fee components
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-gutter-md py-2.5 whitespace-nowrap hidden xl:table-cell font-body text-body-md text-on-surface-variant tabular-nums">
                         {svc.durationDays
@@ -896,27 +950,66 @@ export function ServicesWorkspaceView({
                 </div>
 
                 {/* Quick Metrics */}
-                <dl className="grid grid-cols-2 gap-gutter-md p-gutter-md rounded border border-outline-variant bg-surface-container-low">
-                  <div>
-                    <dt className="font-label text-label-md text-on-surface-variant">Price (INR)</dt>
-                    <dd className="font-headline text-headline-md text-on-surface mt-0.5 tabular-nums">
-                      {formatInr(selectedService.price)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-label text-label-md text-on-surface-variant">
-                      Turnaround Duration
-                    </dt>
-                    <dd className="font-headline text-headline-md text-on-surface mt-0.5 tabular-nums flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-                      <span>
-                        {selectedService.durationDays
-                          ? `${selectedService.durationDays} day${selectedService.durationDays === 1 ? '' : 's'}`
-                          : '—'}
-                      </span>
-                    </dd>
-                  </div>
-                </dl>
+                {(() => {
+                  const feeTotals = computeServiceFeeTotals(selectedService);
+                  return (
+                    <div className="space-y-gutter-sm">
+                      <dl className="grid grid-cols-2 gap-gutter-md p-gutter-md rounded border border-outline-variant bg-surface-container-low">
+                        <div>
+                          <dt className="font-label text-label-md text-on-surface-variant">
+                            Total Fee (INR)
+                          </dt>
+                          <dd className="font-headline text-headline-md text-on-surface mt-0.5 tabular-nums">
+                            {formatInr(feeTotals.total)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="font-label text-label-md text-on-surface-variant">
+                            Turnaround Duration
+                          </dt>
+                          <dd className="font-headline text-headline-md text-on-surface mt-0.5 tabular-nums flex items-center gap-1.5">
+                            <Clock className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
+                            <span>
+                              {selectedService.durationDays
+                                ? `${selectedService.durationDays} day${selectedService.durationDays === 1 ? '' : 's'}`
+                                : '—'}
+                            </span>
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {feeTotals.items.length > 0 && (
+                        <div className="rounded border border-outline-variant bg-surface divide-y divide-outline-variant">
+                          {feeTotals.items.map((fee, idx) => (
+                            <div
+                              key={idx}
+                              className="px-gutter-md py-1.5 flex items-center justify-between gap-2 text-body-sm"
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-body text-on-surface truncate">
+                                  {fee.label}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'px-1.5 py-0.5 rounded font-label text-[11px] shrink-0',
+                                    fee.feeType === 'STATUTORY'
+                                      ? 'bg-warning-container text-on-warning-container'
+                                      : 'bg-primary-container text-on-primary-container'
+                                  )}
+                                >
+                                  {QUOTATION_FEE_TYPE_LABELS[fee.feeType]}
+                                </span>
+                              </div>
+                              <span className="font-label text-on-surface tabular-nums shrink-0">
+                                {formatInr(fee.amount)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Primary Workflow Actions */}
                 <div className="flex flex-wrap items-center gap-gutter-sm">
@@ -1050,36 +1143,166 @@ export function ServicesWorkspaceView({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                Price (₹ INR)
-              </label>
-              <Input
-                type="number"
-                min={0}
-                step="1"
-                value={draft.price}
-                onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-                placeholder="e.g. 5000"
-              />
+          <div className="space-y-2 rounded-md border border-outline-variant bg-surface-container-low/60 p-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="block font-label text-label-md text-on-surface">
+                  Fee Breakdown &amp; Total (₹ INR)
+                </span>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  Add Consultancy, Statutory / Govt, Stamp Duty, or misc fee components.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      feeItems: [
+                        ...prev.feeItems,
+                        { label: 'Consultancy Fee', feeType: 'PROFESSIONAL', amount: '' },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline-variant bg-surface hover:border-primary font-label text-label-sm text-on-surface"
+                >
+                  <Plus className="w-3 h-3 text-primary" />
+                  <span>Professional</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      feeItems: [
+                        ...prev.feeItems,
+                        { label: 'Govt. / Statutory Fee', feeType: 'STATUTORY', amount: '' },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline-variant bg-surface hover:border-warning font-label text-label-sm text-on-surface"
+                >
+                  <Plus className="w-3 h-3 text-warning" />
+                  <span>Statutory / Govt</span>
+                </button>
+              </div>
             </div>
-            <div className="space-y-1">
-              <label className="block font-label text-label-md text-on-surface">
-                Duration (Days)
-              </label>
-              <Input
-                type="number"
-                min={1}
-                step="1"
-                value={draft.durationDays}
-                onChange={(e) => setDraft({ ...draft, durationDays: e.target.value })}
-                placeholder="e.g. 15"
-              />
-              <p className="font-body text-body-sm text-on-surface-variant">
-                Used to suggest task due dates automatically.
-              </p>
-            </div>
+
+            {draft.feeItems.length > 0 && (
+              <div className="space-y-2">
+                {draft.feeItems.map((fee, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-surface p-2 rounded border border-outline-variant"
+                  >
+                    <div className="sm:col-span-5">
+                      <Input
+                        type="text"
+                        controlSize="sm"
+                        value={fee.label}
+                        onChange={(e) => {
+                          const next = [...draft.feeItems];
+                          next[idx] = { ...fee, label: e.target.value };
+                          setDraft({ ...draft, feeItems: next });
+                        }}
+                        placeholder="Fee name (e.g. Stamp Duty)"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <select
+                        aria-label={`Fee type for row ${idx + 1}`}
+                        value={fee.feeType}
+                        onChange={(e) => {
+                          const next = [...draft.feeItems];
+                          next[idx] = { ...fee, feeType: e.target.value as QuotationFeeType };
+                          setDraft({ ...draft, feeItems: next });
+                        }}
+                        className="w-full px-2 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                      >
+                        {QUOTATION_FEE_TYPES.map((ft) => (
+                          <option key={ft} value={ft}>
+                            {QUOTATION_FEE_TYPE_LABELS[ft]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Input
+                        type="number"
+                        controlSize="sm"
+                        min={0}
+                        step="1"
+                        value={fee.amount}
+                        onChange={(e) => {
+                          const next = [...draft.feeItems];
+                          next[idx] = { ...fee, amount: e.target.value };
+                          setDraft({ ...draft, feeItems: next });
+                        }}
+                        placeholder="₹"
+                        className="tabular-nums"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        aria-label={`Remove fee row ${idx + 1}`}
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            feeItems: prev.feeItems.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="inline-flex items-center justify-center w-7 h-7 rounded text-outline hover:text-error hover:bg-error-container/30"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {(() => {
+              const liveTotals = draft.feeItems.reduce(
+                (acc, f) => {
+                  const amt = f.amount.trim() === '' ? 0 : Math.max(0, Number(f.amount) || 0);
+                  if (f.feeType === 'STATUTORY') acc.statutory += amt;
+                  else acc.professional += amt;
+                  return acc;
+                },
+                { professional: 0, statutory: 0 }
+              );
+              const total = liveTotals.professional + liveTotals.statutory;
+              return (
+                <div className="pt-1.5 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2 text-body-sm">
+                  <div className="flex flex-wrap items-center gap-3 text-on-surface-variant tabular-nums">
+                    <span>Prof: {formatInr(liveTotals.professional)}</span>
+                    <span>Statutory / Govt: {formatInr(liveTotals.statutory)}</span>
+                  </div>
+                  <div className="font-label text-label-lg text-on-surface tabular-nums">
+                    Total: {total > 0 ? formatInr(total) : '—'}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block font-label text-label-md text-on-surface">
+              Duration (Days)
+            </label>
+            <Input
+              type="number"
+              min={1}
+              step="1"
+              value={draft.durationDays}
+              onChange={(e) => setDraft({ ...draft, durationDays: e.target.value })}
+              placeholder="e.g. 15"
+            />
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Used to suggest task due dates automatically.
+            </p>
           </div>
 
           <ServiceStringListField

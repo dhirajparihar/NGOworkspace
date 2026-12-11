@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QUOTATION_FEE_TYPES } from '@/models/constants';
 
 const optionalPriceSchema = z
   .union([
@@ -6,6 +7,12 @@ const optionalPriceSchema = z
     z.null(),
   ])
   .optional();
+
+export const serviceFeeItemSchema = z.object({
+  label: z.string().trim().min(1, 'Fee name is required.').max(120),
+  feeType: z.enum(QUOTATION_FEE_TYPES).default('PROFESSIONAL'),
+  amount: z.number().finite().min(0, 'Fee amount cannot be negative.'),
+});
 
 const optionalDurationDaysSchema = z
   .union([
@@ -19,6 +26,7 @@ const stringListSchema = z.array(z.string().trim().min(1)).optional();
 export const createServiceSchema = z.object({
   name: z.string().trim().min(2, 'Service name must be at least 2 characters.'),
   price: optionalPriceSchema.default(null),
+  feeStructure: z.array(serviceFeeItemSchema).max(20).optional(),
   durationDays: optionalDurationDaysSchema.default(null),
   requiredDocuments: stringListSchema.default([]),
   defaultChecklistSteps: stringListSchema.default([]),
@@ -27,6 +35,7 @@ export const createServiceSchema = z.object({
 export const updateServiceSchema = z.object({
   name: z.string().trim().min(2, 'Service name must be at least 2 characters.').optional(),
   price: optionalPriceSchema,
+  feeStructure: z.array(serviceFeeItemSchema).max(20).optional(),
   durationDays: optionalDurationDaysSchema,
   requiredDocuments: stringListSchema,
   defaultChecklistSteps: stringListSchema,

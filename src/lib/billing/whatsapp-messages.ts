@@ -1,5 +1,9 @@
 import { formatDate, formatInr, normalizeWhatsAppPhone } from '@/lib/utils';
-import { PAYMENT_MODE_LABELS, PaymentMode } from '@/models/constants';
+import {
+  PAYMENT_MODE_LABELS,
+  PaymentMode,
+  QUOTATION_FEE_TYPE_LABELS,
+} from '@/models/constants';
 import { QuotationLineItemDTO } from './quotation-helpers';
 
 export function formatQuotationWhatsAppMessage(params: {
@@ -14,11 +18,30 @@ export function formatQuotationWhatsAppMessage(params: {
   includedRequiredDocs?: string[];
   consultancyName?: string;
 }): string {
+  let professionalTotal = 0;
+  let statutoryTotal = 0;
+  for (const li of params.lineItems) {
+    if (li.feeType === 'STATUTORY') statutoryTotal += Number(li.amount || 0);
+    else professionalTotal += Number(li.amount || 0);
+  }
+  const hasMixedFeeTypes = professionalTotal > 0 && statutoryTotal > 0;
+
   const itemLines = params.lineItems.map((li, idx) => {
     const qtyLabel = li.qty > 1 ? ` x${li.qty}` : '';
-    return `${idx + 1}. ${li.title}${qtyLabel} — ${formatInr(li.amount)}`;
+    const feeTypeTag =
+      hasMixedFeeTypes || li.feeType === 'STATUTORY'
+        ? ` [${QUOTATION_FEE_TYPE_LABELS[li.feeType] || 'Professional Fee'}]`
+        : '';
+    return `${idx + 1}. ${li.title}${feeTypeTag}${qtyLabel} — ${formatInr(li.amount)}`;
   });
 
+  const feeBreakdownLine = hasMixedFeeTypes
+    ? [
+        `Consultancy Fee: ${formatInr(professionalTotal)} | Statutory / Govt Fee: ${formatInr(
+          statutoryTotal
+        )}`,
+      ]
+    : [];
   const discountLine = params.discount > 0 ? [`Discount: -${formatInr(params.discount)}`] : [];
   const validLine = params.validUntil ? [`Valid Until: ${formatDate(params.validUntil)}`] : [];
   const docs = (params.includedRequiredDocs || []).filter(Boolean);
@@ -34,6 +57,7 @@ export function formatQuotationWhatsAppMessage(params: {
     '',
     ...itemLines,
     '',
+    ...feeBreakdownLine,
     ...discountLine,
     `Total Payable: *${formatInr(params.totalAmount)}*`,
     ...validLine,

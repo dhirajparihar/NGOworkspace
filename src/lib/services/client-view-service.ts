@@ -5,6 +5,7 @@ import { decryptClientCredentials } from '@/lib/auth/credentials-crypto';
 import { getClientPayments, PaymentRecordDTO } from '@/lib/services/payment-service';
 import { getClientQuotations, QuotationDTO } from '@/lib/services/quotation-service';
 import { getBillingProfile } from '@/lib/billing/billing-profile';
+import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { BillingProfileDTO } from '@/lib/billing/billing-types';
 import type { ClientRowDTO } from '@/components/clients/AdminClientsView';
 import type {
@@ -97,7 +98,7 @@ export async function getClientDetailPageData(
   const [tasks, documents, paymentsData, quotations, serviceDocs, employeeDocs, billingProfile] =
     await Promise.all([
       Task.find({ clientId: client._id, status: { $ne: 'ARCHIVED' } })
-        .populate('serviceCategoryId', 'name price')
+        .populate('serviceCategoryId', 'name price feeStructure')
         .populate('currentOwnerId', 'name')
         .sort({ dueDate: 1 })
         .lean(),
@@ -105,7 +106,7 @@ export async function getClientDetailPageData(
       getClientPayments(id),
       getClientQuotations(id),
       ServiceCategory.find({ isActive: true })
-        .select('name price durationDays requiredDocuments')
+        .select('name price feeStructure durationDays requiredDocuments')
         .sort({ sortOrder: 1, name: 1 })
         .lean(),
       User.find({ status: 'ACTIVE' }).select('name').sort({ name: 1 }).lean(),
@@ -147,12 +148,17 @@ export async function getClientDetailPageData(
       status: client.status,
     },
     tasks: tasks.map((t) => {
-      const svc = t.serviceCategoryId as unknown as { name?: string; price?: number | null } | null;
+      const svc = t.serviceCategoryId as unknown as {
+        name?: string;
+        price?: number | null;
+        feeStructure?: ServiceFeeItemDTO[];
+      } | null;
       return {
         id: String(t._id),
         code: t.code,
         serviceName: svc?.name || 'General',
         servicePrice: typeof svc?.price === 'number' ? svc.price : null,
+        serviceFeeStructure: getEffectiveServiceFees(svc || {}),
         ownerName: (t.currentOwnerId as unknown as { name?: string } | null)?.name || null,
         status: t.status,
         priority: t.priority,
@@ -185,6 +191,7 @@ export async function getClientDetailPageData(
       id: String(s._id),
       name: s.name,
       price: typeof s.price === 'number' ? s.price : null,
+      feeStructure: getEffectiveServiceFees(s),
       durationDays: typeof s.durationDays === 'number' ? s.durationDays : null,
       requiredDocuments: Array.isArray(s.requiredDocuments) ? s.requiredDocuments : [],
     })),

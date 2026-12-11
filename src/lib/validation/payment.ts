@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { PAYMENT_MODES, PAYMENT_STATUSES } from '@/models/constants';
+import { PAYMENT_MODES, PAYMENT_STATUSES, QUOTATION_FEE_TYPES } from '@/models/constants';
+
+export const paymentLineItemSchema = z.object({
+  title: z.string().trim().min(1, 'Item title is required.').max(160),
+  description: z.string().trim().max(400).optional().default(''),
+  feeType: z.enum(QUOTATION_FEE_TYPES).default('PROFESSIONAL'),
+  qty: z.number().finite().min(1).default(1),
+  rate: z.number().finite().min(0),
+});
 
 export const initialInstallmentSchema = z.object({
   amount: z.number().finite().min(1, 'Installment amount must be at least ₹1.'),
@@ -25,6 +33,7 @@ export const createPaymentSchema = z
       .default(null)
       .refine((val) => !val || !Number.isNaN(Date.parse(val)), 'Invalid due date.'),
     notes: z.string().trim().max(500).optional().default(''),
+    lineItems: z.array(paymentLineItemSchema).max(30).optional(),
     initialInstallment: initialInstallmentSchema.optional(),
   })
   .refine(

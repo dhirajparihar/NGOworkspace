@@ -16,6 +16,7 @@ import {
 import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
 import { getBillingProfile } from '@/lib/billing/billing-profile';
+import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { escapeRegex } from '@/lib/utils';
 import type { PaginationMeta } from '@/components/ui/PaginationControls';
 import {
@@ -196,6 +197,13 @@ export async function createPaymentRecord(
     billedAmount: number;
     dueDate?: string | null;
     notes?: string;
+    lineItems?: Array<{
+      title: string;
+      description?: string;
+      feeType: QuotationFeeType;
+      qty: number;
+      rate: number;
+    }>;
     initialInstallment?: {
       amount: number;
       mode: PaymentMode;
@@ -273,6 +281,16 @@ export async function createPaymentRecord(
           clientId: client._id,
           taskId: linkedTask ? linkedTask._id : null,
           title: input.title,
+          lineItems: Array.isArray(input.lineItems)
+            ? input.lineItems.map((li) => ({
+                title: li.title,
+                description: li.description || '',
+                feeType: li.feeType,
+                qty: li.qty,
+                rate: li.rate,
+                amount: Math.round(li.qty * li.rate * 100) / 100,
+              }))
+            : [],
           billedAmount: input.billedAmount,
           paidAmount,
           status,
@@ -852,7 +870,7 @@ export async function getAdminPaymentsWorkspaceData(
     listAllPayments({ page: params.page ?? 1, limit: params.limit ?? 25, ...params }),
     Client.find({ status: 'ACTIVE' }).select('name clientType').sort({ name: 1 }).lean(),
     Task.find({ status: { $ne: 'ARCHIVED' } })
-      .populate('serviceCategoryId', 'name price')
+      .populate('serviceCategoryId', 'name price feeStructure')
       .select('code clientId dueDate serviceCategoryId')
       .sort({ createdAt: -1 })
       .lean(),
@@ -868,7 +886,11 @@ export async function getAdminPaymentsWorkspaceData(
   const tasks = taskDocs.map((t) => {
     const svc =
       t.serviceCategoryId && typeof t.serviceCategoryId === 'object'
-        ? (t.serviceCategoryId as unknown as { name?: string; price?: number })
+        ? (t.serviceCategoryId as unknown as {
+            name?: string;
+            price?: number;
+            feeStructure?: ServiceFeeItemDTO[];
+          })
         : null;
     return {
       id: String(t._id),
@@ -877,6 +899,7 @@ export async function getAdminPaymentsWorkspaceData(
       dueDate: t.dueDate ? new Date(t.dueDate).toISOString() : null,
       serviceName: svc?.name || '',
       servicePrice: typeof svc?.price === 'number' ? svc.price : null,
+      serviceFeeStructure: getEffectiveServiceFees(svc || {}),
     };
   });
 

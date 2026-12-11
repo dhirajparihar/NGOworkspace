@@ -1,6 +1,7 @@
 import { connectDB } from '@/lib/db';
 import { Client, ServiceCategory, Task, User } from '@/models';
 import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
+import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import type { TaskRowDTO } from '@/components/tasks/TaskWorkspaceView';
 
 export const COMPLETED_WINDOW_DAYS = 30;
@@ -11,6 +12,7 @@ export interface WorkspaceServiceOption {
   id: string;
   name: string;
   price: number | null;
+  feeStructure?: ServiceFeeItemDTO[];
   durationDays: number | null;
   requiredDocuments: string[];
 }
@@ -61,7 +63,7 @@ export async function getTasksWorkspaceData(options?: {
       .lean(),
     ServiceCategory.find({ isActive: true })
       .sort({ sortOrder: 1 })
-      .select('_id name price durationDays requiredDocuments')
+      .select('_id name price feeStructure durationDays requiredDocuments')
       .lean(),
     User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
     getCachedWorkspaceSettings(),
@@ -101,6 +103,7 @@ export async function getTasksWorkspaceData(options?: {
       id: String(s._id),
       name: s.name,
       price: s.price ?? null,
+      feeStructure: getEffectiveServiceFees(s),
       durationDays: s.durationDays ?? null,
       requiredDocuments: s.requiredDocuments || [],
     })),

@@ -1,5 +1,6 @@
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
+import { getEffectiveServiceFees } from '@/lib/services/service-fees';
 import { connectDB } from '@/lib/db';
 import { ServiceCategory, Task } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
@@ -42,6 +43,7 @@ export default async function ServicesPage() {
       id: String(s._id),
       name: s.name,
       price: s.price ?? null,
+      feeStructure: getEffectiveServiceFees(s),
       durationDays: s.durationDays ?? null,
       requiredDocuments: s.requiredDocuments || [],
       defaultChecklistSteps: s.defaultChecklistSteps || [],

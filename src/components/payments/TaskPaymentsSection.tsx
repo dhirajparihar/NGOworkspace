@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FileDown, IndianRupee, Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
+import { ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf-client';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
@@ -41,6 +42,7 @@ export function TaskPaymentsSection({
   clientName,
   serviceName,
   servicePrice,
+  serviceFeeStructure,
   taskDueDate,
   initialPayments = [],
   billingProfile = DEFAULT_BILLING_PROFILE,
@@ -52,6 +54,7 @@ export function TaskPaymentsSection({
   clientName: string;
   serviceName: string;
   servicePrice?: number | null;
+  serviceFeeStructure?: ServiceFeeItemDTO[];
   taskDueDate: string;
   initialPayments?: PaymentRecordDTO[];
   billingProfile?: BillingProfileDTO;
@@ -237,6 +240,19 @@ export function TaskPaymentsSection({
         defaultTitle={serviceName}
         defaultBilledAmount={servicePrice != null ? String(servicePrice) : ''}
         defaultDueDate={getIstDateInput(taskDueDate)}
+        defaultLineItems={
+          serviceFeeStructure && serviceFeeStructure.length > 0
+            ? serviceFeeStructure.map((f) => ({
+                title:
+                  serviceFeeStructure.length === 1 && f.label === 'Consultancy Fee'
+                    ? serviceName
+                    : `${serviceName} — ${f.label}`,
+                feeType: f.feeType,
+                qty: 1,
+                rate: f.amount,
+              }))
+            : undefined
+        }
       />
 
       <AddInstallmentModal

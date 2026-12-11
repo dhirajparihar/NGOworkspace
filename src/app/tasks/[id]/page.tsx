@@ -4,6 +4,7 @@ import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { markTaskNotificationsRead } from '@/lib/services/notification-service';
 import { getTaskPayments } from '@/lib/services/payment-service';
+import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { getBillingProfile } from '@/lib/billing/billing-profile';
 import { connectDB } from '@/lib/db';
 import { DocumentFile, Task, TaskActivity, User, WorkspaceSettings } from '@/models';
@@ -22,7 +23,7 @@ export default async function TaskDetailPage({
 
   const task = await Task.findById(id)
     .populate('clientId', 'name contactPerson phone')
-    .populate('serviceCategoryId', 'name price durationDays requiredDocuments')
+    .populate('serviceCategoryId', 'name price feeStructure durationDays requiredDocuments')
     .populate('currentOwnerId', 'name')
     .populate('createdById', 'name')
     .populate('lastUpdatedById', 'name')
@@ -35,6 +36,7 @@ export default async function TaskDetailPage({
   const serviceObj = task.serviceCategoryId as unknown as {
     name?: string;
     price?: number | null;
+    feeStructure?: ServiceFeeItemDTO[];
     durationDays?: number | null;
     requiredDocuments?: string[];
   } | null;
@@ -66,6 +68,7 @@ export default async function TaskDetailPage({
           clientPhone: (task.clientId as unknown as { phone?: string })?.phone || '',
           serviceName: serviceObj?.name || 'General',
           servicePrice: serviceObj?.price ?? null,
+          serviceFeeStructure: getEffectiveServiceFees(serviceObj || {}),
           serviceDurationDays: serviceObj?.durationDays ?? null,
           serviceRequiredDocuments: serviceObj?.requiredDocuments || [],
           ownerId: task.currentOwnerId

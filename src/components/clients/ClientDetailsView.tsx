@@ -79,6 +79,7 @@ export interface ClientTaskDTO {
   code: string;
   serviceName: string;
   servicePrice?: number | null;
+  serviceFeeStructure?: import('@/lib/services/service-fees').ServiceFeeItemDTO[];
   ownerName: string | null;
   status: TaskStatus;
   priority: TaskPriority;
@@ -1123,6 +1124,7 @@ export function ClientDetailsView({
                 dueDate: t.dueDate,
                 serviceName: t.serviceName,
                 servicePrice: t.servicePrice ?? null,
+                serviceFeeStructure: t.serviceFeeStructure,
               }))}
             />
           </Tabs.Content>

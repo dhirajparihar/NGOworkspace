@@ -964,7 +964,7 @@ export async function getQuotationsWorkspaceData(
         .sort({ name: 1 })
         .lean(),
       ServiceCategory.find({ isActive: true })
-        .select('name price durationDays requiredDocuments defaultChecklistSteps')
+        .select('name price feeStructure durationDays requiredDocuments defaultChecklistSteps')
         .sort({ sortOrder: 1, name: 1 })
         .lean(),
       User.find({ status: 'ACTIVE' }).select('name').sort({ name: 1 }).lean(),
@@ -990,6 +990,7 @@ export async function getQuotationsWorkspaceData(
       id: String(s._id),
       name: s.name,
       price: typeof s.price === 'number' ? s.price : null,
+      feeStructure: Array.isArray(s.feeStructure) ? s.feeStructure : [],
       durationDays: typeof s.durationDays === 'number' ? s.durationDays : null,
       requiredDocuments: Array.isArray(s.requiredDocuments) ? s.requiredDocuments : [],
       defaultChecklistSteps: Array.isArray(s.defaultChecklistSteps) ? s.defaultChecklistSteps : [],

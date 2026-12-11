@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { ServiceCategory, Task } from '@/models';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
+import { getEffectiveServiceFees, resolveServiceFeePayload } from '@/lib/services/service-fees';
 import { createServiceSchema } from '@/lib/validation/service';
 
 export async function GET(req: NextRequest) {
@@ -40,6 +41,7 @@ export async function GET(req: NextRequest) {
           id: String(s._id),
           name: s.name,
           price: s.price ?? null,
+          feeStructure: getEffectiveServiceFees(s),
           durationDays: s.durationDays ?? null,
           requiredDocuments: s.requiredDocuments || [],
           defaultChecklistSteps: s.defaultChecklistSteps || [],
@@ -78,9 +80,14 @@ export async function POST(req: NextRequest) {
     }
 
     const last = await ServiceCategory.findOne().sort({ sortOrder: -1 }).lean();
+    const resolvedFees = resolveServiceFeePayload({
+      feeStructure: parsed.data.feeStructure,
+      price: parsed.data.price,
+    });
     const created = await ServiceCategory.create({
       name: parsed.data.name,
-      price: parsed.data.price ?? null,
+      price: resolvedFees.price,
+      feeStructure: resolvedFees.feeStructure,
       durationDays: parsed.data.durationDays ?? null,
       requiredDocuments: parsed.data.requiredDocuments,
       defaultChecklistSteps: parsed.data.defaultChecklistSteps,
@@ -94,6 +101,7 @@ export async function POST(req: NextRequest) {
           id: String(created._id),
           name: created.name,
           price: created.price ?? null,
+          feeStructure: getEffectiveServiceFees(created),
           durationDays: created.durationDays ?? null,
           requiredDocuments: created.requiredDocuments || [],
           defaultChecklistSteps: created.defaultChecklistSteps || [],

@@ -25,6 +25,7 @@ import {
   MultiServiceOptionDTO,
   TaskMultiServiceSection,
 } from '@/components/tasks/TaskMultiServiceSection';
+import { expandServiceToLineItems } from '@/lib/services/service-fees';
 import {
   buildWhatsAppDocsUrl,
   calculateDueDateFromDuration,
@@ -418,17 +419,7 @@ export function TaskForm({
       const includedDocs = Array.from(
         new Set(selectedCreateServices.flatMap((s) => s.requiredDocuments || []))
       );
-      const lineItems = selectedCreateServices.map((s) => ({
-        serviceCategoryId: s.id,
-        title: s.name.slice(0, 160),
-        description:
-          s.requiredDocuments && s.requiredDocuments.length > 0
-            ? `Required docs: ${s.requiredDocuments.join(', ')}`
-            : '',
-        feeType: 'PROFESSIONAL',
-        qty: 1,
-        rate: Number(s.price ?? 0),
-      }));
+      const lineItems = selectedCreateServices.flatMap((s) => expandServiceToLineItems(s));
 
       const res = await fetch('/api/quotations', {
         method: 'POST',

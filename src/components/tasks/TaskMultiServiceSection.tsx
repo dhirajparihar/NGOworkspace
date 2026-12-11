@@ -3,12 +3,14 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, X } from 'lucide-react';
+import { computeServiceFeeTotals, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { cn, formatInr } from '@/lib/utils';
 
 export interface MultiServiceOptionDTO {
   id: string;
   name: string;
   price?: number | null;
+  feeStructure?: ServiceFeeItemDTO[];
   durationDays?: number | null;
   requiredDocuments?: string[];
   defaultChecklistSteps: string[];
@@ -43,10 +45,16 @@ export function TaskMultiServiceSection({
     [services, selectedServiceIds]
   );
 
-  const totalFee = useMemo(
-    () => selectedServices.reduce((sum, s) => sum + Number(s.price ?? 0), 0),
-    [selectedServices]
-  );
+  const selectedFeeTotals = useMemo(() => {
+    let prof = 0;
+    let stat = 0;
+    for (const svc of selectedServices) {
+      const t = computeServiceFeeTotals(svc);
+      prof += t.professionalTotal;
+      stat += t.statutoryTotal;
+    }
+    return { prof, stat, total: prof + stat };
+  }, [selectedServices]);
 
   return (
     <div className="space-y-2.5">
@@ -57,7 +65,11 @@ export function TaskMultiServiceSection({
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-0.5 rounded-full bg-surface-container font-label text-label-sm text-on-surface tabular-nums">
             {selectedServices.length} selected
-            {totalFee > 0 ? ` · ${formatInr(totalFee)}` : ''}
+            {selectedFeeTotals.total > 0
+              ? selectedFeeTotals.stat > 0
+                ? ` · ${formatInr(selectedFeeTotals.total)} (Prof ${formatInr(selectedFeeTotals.prof)} + Govt ${formatInr(selectedFeeTotals.stat)})`
+                : ` · ${formatInr(selectedFeeTotals.total)}`
+              : ''}
           </span>
           {selectedServices.length > 0 && (
             <button
@@ -166,9 +178,16 @@ export function TaskMultiServiceSection({
                   )}
                 </div>
                 {svc.price !== null && svc.price !== undefined && (
-                  <span className="font-body text-body-sm text-outline tabular-nums shrink-0">
-                    {formatInr(svc.price)}
-                  </span>
+                  <div className="text-right shrink-0">
+                    <span className="font-body text-body-sm text-outline tabular-nums block">
+                      {formatInr(svc.price)}
+                    </span>
+                    {svc.feeStructure && svc.feeStructure.length > 1 && (
+                      <span className="font-label text-[10px] text-outline block">
+                        {svc.feeStructure.length} fees
+                      </span>
+                    )}
+                  </div>
                 )}
               </label>
             );

@@ -4,6 +4,11 @@ import {
   formatInr,
   formatRequiredDocsMessage,
 } from '@/lib/utils';
+import {
+  computeServiceFeeTotals,
+  expandServiceToLineItems,
+  resolveServiceFeePayload,
+} from '@/lib/services/service-fees';
 import { createServiceSchema, reorderServicesSchema, updateServiceSchema } from '../service';
 
 describe('Service validation & INR formatting', () => {
@@ -75,6 +80,57 @@ describe('Service validation & INR formatting', () => {
     expect(calculateDueDateFromDuration(21, 7, lateUtcMorningIst)).toBe('2026-12-27');
     expect(calculateDueDateFromDuration(null, 7, lateUtcMorningIst)).toBe('2026-12-13');
     expect(calculateDueDateFromDuration(0, 7, lateUtcMorningIst)).toBe('2026-12-13');
+  });
+
+  it('computes total fee from multiple feeStructure components and expands into line items cleanly', () => {
+    const parsed = createServiceSchema.safeParse({
+      name: 'NGO Trust Registration',
+      feeStructure: [
+        { label: 'Consultancy Fee', feeType: 'PROFESSIONAL', amount: 8000 },
+        { label: 'Stamp Duty & Sub-Registrar', feeType: 'STATUTORY', amount: 2500 },
+      ],
+      durationDays: 14,
+    });
+    expect(parsed.success).toBe(true);
+
+    const resolved = resolveServiceFeePayload({
+      feeStructure: parsed.success ? parsed.data.feeStructure : [],
+    });
+    expect(resolved.price).toBe(10500);
+    expect(resolved.feeStructure).toHaveLength(2);
+
+    const totals = computeServiceFeeTotals({
+      price: resolved.price,
+      feeStructure: resolved.feeStructure,
+    });
+    expect(totals.professionalTotal).toBe(8000);
+    expect(totals.statutoryTotal).toBe(2500);
+    expect(totals.total).toBe(10500);
+
+    const expanded = expandServiceToLineItems({
+      id: 'svc-1',
+      name: 'NGO Trust Registration',
+      price: resolved.price,
+      feeStructure: resolved.feeStructure,
+      requiredDocuments: ['PAN Card'],
+    });
+    expect(expanded).toHaveLength(2);
+    expect(expanded[0]).toMatchObject({
+      title: 'NGO Trust Registration — Consultancy Fee',
+      feeType: 'PROFESSIONAL',
+      rate: 8000,
+    });
+    expect(expanded[1]).toMatchObject({
+      title: 'NGO Trust Registration — Stamp Duty & Sub-Registrar',
+      feeType: 'STATUTORY',
+      rate: 2500,
+    });
+
+    // Legacy single-price fallback
+    const legacy = computeServiceFeeTotals({ price: 5000, feeStructure: [] });
+    expect(legacy.professionalTotal).toBe(5000);
+    expect(legacy.statutoryTotal).toBe(0);
+    expect(legacy.total).toBe(5000);
   });
 
   it('validates drag-and-drop service reorder payloads and rejects empty or duplicate IDs', () => {

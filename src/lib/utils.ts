@@ -108,6 +108,12 @@ export function formatPaymentReminderMessage(params: {
   invoiceCode?: string | null;
   title: string;
   taskCode?: string | null;
+  lineItems?: Array<{
+    title: string;
+    feeType?: string;
+    qty?: number;
+    amount: number;
+  }>;
   billedAmount: number;
   paidAmount: number;
   dueDate?: Date | string | null;
@@ -118,10 +124,25 @@ export function formatPaymentReminderMessage(params: {
   const invLine = params.invoiceCode ? `\nInvoice No.: ${params.invoiceCode}` : '';
   const dueLine = params.dueDate ? `\nDue Date: ${formatDate(params.dueDate)}` : '';
   const upiLine = params.upiId?.trim() ? `\nUPI ID: ${params.upiId.trim()}` : '';
+
+  const itemLines =
+    Array.isArray(params.lineItems) && params.lineItems.length > 1
+      ? [
+          '',
+          ...params.lineItems.map((li, i) => {
+            const typeLabel = li.feeType === 'STATUTORY' ? ' [Statutory / Govt Fee]' : ' [Professional Fee]';
+            const qtyLabel = li.qty && li.qty > 1 ? ` x${li.qty}` : '';
+            return `${i + 1}. ${li.title}${typeLabel}${qtyLabel} — ${formatInr(li.amount)}`;
+          }),
+        ]
+      : [];
+
   return [
     `Hello ${params.clientName},`,
     '',
     `This is a gentle reminder regarding the fee for ${serviceLine}:${invLine}`,
+    ...itemLines,
+    ...(itemLines.length > 0 ? [''] : []),
     `Total Fee: ${formatInr(params.billedAmount)}`,
     `Paid So Far: ${formatInr(params.paidAmount)}`,
     `Balance Due: ${formatInr(balance)}${dueLine}${upiLine}`,
@@ -145,6 +166,12 @@ export function buildWhatsAppReminderUrl(params: {
   invoiceCode?: string | null;
   title: string;
   taskCode?: string | null;
+  lineItems?: Array<{
+    title: string;
+    feeType?: string;
+    qty?: number;
+    amount: number;
+  }>;
   billedAmount: number;
   paidAmount: number;
   dueDate?: Date | string | null;

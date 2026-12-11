@@ -41,6 +41,7 @@ import {
   getInitials,
 } from '@/lib/utils';
 import { fetchJson } from '@/lib/fetch-json';
+import { formatServiceFeeSummaryLine, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { TaskPriority, TaskStatus, TASK_STATUS_LABELS, UserRole } from '@/models/constants';
 
@@ -61,6 +62,7 @@ export interface TaskDetailFullDTO {
   clientPhone?: string;
   serviceName: string;
   servicePrice?: number | null;
+  serviceFeeStructure?: ServiceFeeItemDTO[];
   serviceDurationDays?: number | null;
   serviceRequiredDocuments?: string[];
   ownerId: string | null;
@@ -583,14 +585,19 @@ export function TaskDetailsView({
                 {task.serviceName}
               </span>
               {(task.servicePrice !== null && task.servicePrice !== undefined) ||
-                task.serviceDurationDays ? (
+              (task.serviceFeeStructure && task.serviceFeeStructure.length > 0) ||
+              task.serviceDurationDays ? (
                 <span className="block font-body text-body-sm text-on-surface-variant tabular-nums">
-                  {task.servicePrice !== null && task.servicePrice !== undefined
-                    ? `Fee: ${formatInr(task.servicePrice)}`
+                  {(task.servicePrice !== null && task.servicePrice !== undefined) ||
+                  (task.serviceFeeStructure && task.serviceFeeStructure.length > 0)
+                    ? `Fee: ${formatServiceFeeSummaryLine(
+                        { price: task.servicePrice, feeStructure: task.serviceFeeStructure },
+                        formatInr
+                      )}`
                     : ''}
-                  {task.servicePrice !== null &&
-                    task.servicePrice !== undefined &&
-                    task.serviceDurationDays
+                  {((task.servicePrice !== null && task.servicePrice !== undefined) ||
+                    (task.serviceFeeStructure && task.serviceFeeStructure.length > 0)) &&
+                  task.serviceDurationDays
                     ? ' · '
                     : ''}
                   {task.serviceDurationDays
@@ -935,6 +942,7 @@ export function TaskDetailsView({
                 clientName={task.clientName}
                 serviceName={task.serviceName}
                 servicePrice={task.servicePrice}
+                serviceFeeStructure={task.serviceFeeStructure}
                 taskDueDate={task.dueDate}
                 initialPayments={initialPayments}
                 billingProfile={billingProfile}

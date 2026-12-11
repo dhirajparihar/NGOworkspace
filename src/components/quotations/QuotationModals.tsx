@@ -33,6 +33,7 @@ import {
 import { BillingProfileDTO } from '@/lib/billing/billing-types';
 import { amountToIndianWords } from '@/lib/billing/amount-in-words';
 import { buildWhatsAppQuotationUrl } from '@/lib/billing/whatsapp-messages';
+import { expandServiceToLineItems, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { downloadQuotationPdf, previewQuotationPdf } from '@/lib/pdf/billing-pdf-client';
 import { formatDate, formatInr } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
@@ -58,6 +59,7 @@ export interface QuotationServiceOption {
   id: string;
   name: string;
   price: number | null;
+  feeStructure?: ServiceFeeItemDTO[];
   durationDays: number | null;
   requiredDocuments: string[];
 }
@@ -352,21 +354,20 @@ export function QuotationBuilderModal({
     const svc = services.find((s) => s.id === svcId);
     if (!svc) return;
 
+    const expandedRows = expandServiceToLineItems(svc).map((item, idx) => ({
+      key: `svc-${svc.id}-${Date.now()}-${idx}-${Math.random()}`,
+      serviceCategoryId: item.serviceCategoryId,
+      title: item.title,
+      description: '',
+      feeType: item.feeType,
+      qty: item.qty,
+      rate: item.rate,
+    }));
+
     setLineItems((prev) => {
       const cleaned =
         prev.length === 1 && !prev[0].title.trim() && prev[0].rate === 0 ? [] : prev;
-      return [
-        ...cleaned,
-        {
-          key: `svc-${svc.id}-${Date.now()}-${Math.random()}`,
-          serviceCategoryId: svc.id,
-          title: svc.name,
-          description: '',
-          feeType: 'PROFESSIONAL',
-          qty: 1,
-          rate: svc.price ?? 0,
-        },
-      ];
+      return [...cleaned, ...expandedRows];
     });
 
     if (!title.trim()) {
