@@ -1,7 +1,7 @@
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { getClientDirectoryRows } from '@/lib/services/client-view-service';
-import { ClientType } from '@/models/constants';
+import { ClientTabScope } from '@/lib/clients/client-directory-helpers';
 import { AppShell } from '@/components/layout/AppShell';
 import { AdminClientsView } from '@/components/clients/AdminClientsView';
 
@@ -22,8 +22,8 @@ export default async function AdminClientsPage({
     sp.regMonth && Number(sp.regMonth) >= 1 && Number(sp.regMonth) <= 12
       ? String(Number(sp.regMonth))
       : 'all';
-  const initialClientType: 'all' | ClientType =
-    sp.clientType === 'CLIENT' || sp.clientType === 'LEAD' ? sp.clientType : 'all';
+  const initialClientType: ClientTabScope =
+    sp.clientType === 'LEAD' || sp.clientType === 'all' ? sp.clientType : 'CLIENT';
   const initialCity = sp.city || 'all';
 
   return (

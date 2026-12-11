@@ -5,6 +5,7 @@ interface PageHeaderProps {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   badge?: React.ReactNode;
+  tabs?: React.ReactNode;
   breadcrumb?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
@@ -14,6 +15,7 @@ export function PageHeader({
   title,
   subtitle,
   badge,
+  tabs,
   breadcrumb,
   actions,
   className,
@@ -30,6 +32,7 @@ export function PageHeader({
         <div className="flex flex-wrap items-center gap-gutter-sm min-w-0">
           <h1 className="font-headline text-headline-md text-on-surface truncate">{title}</h1>
           {badge}
+          {tabs}
           {subtitle && (
             <>
               <span className="hidden xl:inline-block h-4 w-px bg-outline-variant" aria-hidden="true" />
