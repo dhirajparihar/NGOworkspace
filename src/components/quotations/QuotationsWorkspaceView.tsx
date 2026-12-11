@@ -20,7 +20,7 @@ import {
   QuotationSummaryKPI,
 } from '@/lib/billing/quotation-helpers';
 import { BillingProfileDTO } from '@/lib/billing/billing-types';
-import { downloadQuotationPdf } from '@/lib/pdf/billing-pdf';
+import { downloadQuotationPdf } from '@/lib/pdf/billing-pdf-client';
 import { cn, formatDate, formatInr, handleRowKeyDown } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { NumericBadge } from '@/components/ui/Badge';

@@ -73,24 +73,6 @@ export function AppShell({
     }
   }, []);
 
-  useEffect(() => {
-    let lastHiddenAt = 0;
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        lastHiddenAt = Date.now();
-      } else if (
-        document.visibilityState === 'visible' &&
-        lastHiddenAt > 0 &&
-        Date.now() - lastHiddenAt >= 60_000
-      ) {
-        lastHiddenAt = 0;
-        router.refresh();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [router]);
-
   const isAdmin = user.role === 'ADMIN';
 
   const navGroups: NavGroup[] = isAdmin
@@ -275,7 +257,11 @@ export function AppShell({
       <div className="flex-1 min-h-0 flex flex-col">
         {/* Brand Header */}
         <div className="h-[52px] px-gutter-lg flex items-center justify-between gap-gutter-xs border-b border-outline-variant shrink-0">
-          <Link href={isAdmin ? '/admin' : '/workspace'} className="flex items-center gap-gutter-sm min-w-0">
+          <Link
+            href={isAdmin ? '/admin' : '/workspace'}
+            prefetch={false}
+            className="flex items-center gap-gutter-sm min-w-0"
+          >
             <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary shrink-0">
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
@@ -331,6 +317,7 @@ export function AppShell({
                     <Link
                       key={item.href}
                       href={item.href}
+                      prefetch={false}
                       onClick={() => setMobileOpen(false)}
                       aria-current={active ? 'page' : undefined}
                       className={cn(

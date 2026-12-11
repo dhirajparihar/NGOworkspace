@@ -33,7 +33,7 @@ import {
 import { BillingProfileDTO } from '@/lib/billing/billing-types';
 import { amountToIndianWords } from '@/lib/billing/amount-in-words';
 import { buildWhatsAppQuotationUrl } from '@/lib/billing/whatsapp-messages';
-import { downloadQuotationPdf, previewQuotationPdf } from '@/lib/pdf/billing-pdf';
+import { downloadQuotationPdf, previewQuotationPdf } from '@/lib/pdf/billing-pdf-client';
 import { formatDate, formatInr } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';

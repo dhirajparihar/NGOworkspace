@@ -222,7 +222,6 @@ export function AdminClientsView({
     if (activeTab !== 'all' && created.clientType !== activeTab) {
       handleTabChange(created.clientType);
     }
-    router.refresh();
   }
 
   async function handleConvertToClient(client: ClientRowDTO) {
@@ -243,7 +242,6 @@ export function AdminClientsView({
         )
       );
       showToast(`${displayName} converted to Client.`);
-      router.refresh();
     } catch {
       showToast('Network error converting lead.', 'error');
     }
@@ -272,7 +270,6 @@ export function AdminClientsView({
           ? `Follow-up for ${displayName} set to ${formatUtcDate(nextIso)}.`
           : `Cleared follow-up for ${displayName}.`
       );
-      router.refresh();
     } catch {
       showToast('Network error updating follow-up date.', 'error');
     } finally {

@@ -16,15 +16,26 @@ function getEncryptionSecret(): string {
   return dedicated || process.env.SESSION_SECRET || 'dev-ngo-workspace-cred-key-do-not-use-in-prod';
 }
 
+let cachedV2Secret: string | null = null;
+let cachedV2Key: Buffer | null = null;
+let cachedLegacySignature: string | null = null;
+let cachedLegacyKeys: Buffer[] = [];
+
 function getV2EncryptionKey(): Buffer {
+  const secret = getEncryptionSecret();
+  if (cachedV2Key && cachedV2Secret === secret) {
+    return cachedV2Key;
+  }
   const derived = crypto.hkdfSync(
     'sha256',
-    getEncryptionSecret(),
+    secret,
     'ngo-workspace:client-creds-salt',
     'ngo-workspace:client-creds:v2',
     32
   );
-  return Buffer.from(derived);
+  cachedV2Secret = secret;
+  cachedV2Key = Buffer.from(derived);
+  return cachedV2Key;
 }
 
 function getV1LegacyKeys(): Buffer[] {
@@ -34,7 +45,15 @@ function getV1LegacyKeys(): Buffer[] {
     process.env.NODE_ENV !== 'production' ? 'dev-ngo-workspace-cred-key-do-not-use-in-prod' : null,
   ].filter((v): v is string => Boolean(v));
 
-  return candidates.map((secret) => crypto.createHash('sha256').update(secret, 'utf8').digest());
+  const sig = candidates.join('\0');
+  if (cachedLegacySignature === sig) {
+    return cachedLegacyKeys;
+  }
+  cachedLegacySignature = sig;
+  cachedLegacyKeys = candidates.map((secret) =>
+    crypto.createHash('sha256').update(secret, 'utf8').digest()
+  );
+  return cachedLegacyKeys;
 }
 
 export function isEncryptedSecret(value: string | null | undefined): boolean {

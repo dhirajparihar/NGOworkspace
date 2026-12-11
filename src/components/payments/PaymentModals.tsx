@@ -26,7 +26,7 @@ import {
   downloadInvoicePdf,
   downloadReceiptPdf,
   previewInvoicePdf,
-} from '@/lib/pdf/billing-pdf';
+} from '@/lib/pdf/billing-pdf-client';
 import {
   buildWhatsAppReminderUrl,
   cn,

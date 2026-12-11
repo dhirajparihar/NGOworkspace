@@ -1,5 +1,7 @@
+import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
 import { User, IUser, UserSession, UserRole } from '@/models';
@@ -93,7 +95,7 @@ export async function clearSessionCookie(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
-export async function lookupSession(): Promise<SessionLookupResult> {
+async function lookupSessionUncached(): Promise<SessionLookupResult> {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!rawToken) {
@@ -152,10 +154,23 @@ export async function lookupSession(): Promise<SessionLookupResult> {
     if (!session.rememberMe) {
       sessionUpdate.expiresAt = new Date(now.getTime() + inactivityMs);
     }
-    await Promise.all([
-      UserSession.updateOne({ _id: session._id }, { $set: sessionUpdate }),
-      User.updateOne({ _id: populatedUser._id }, { $set: { lastActivityAt: now } }),
-    ]);
+    const persistTouch = () =>
+      Promise.all([
+        UserSession.updateOne({ _id: session._id }, { $set: sessionUpdate }),
+        User.updateOne({ _id: populatedUser._id }, { $set: { lastActivityAt: now } }),
+      ]);
+
+    if (process.env.VITEST || process.env.NODE_ENV === 'test') {
+      await persistTouch();
+    } else {
+      try {
+        after(async () => {
+          await persistTouch().catch(() => {});
+        });
+      } catch {
+        void persistTouch().catch(() => {});
+      }
+    }
   }
 
   return {
@@ -166,6 +181,8 @@ export async function lookupSession(): Promise<SessionLookupResult> {
     },
   };
 }
+
+export const lookupSession = cache(lookupSessionUncached);
 
 export async function getCurrentSession(): Promise<SessionContext | null> {
   const res = await lookupSession();

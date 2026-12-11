@@ -22,7 +22,12 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
   await connectDB();
 
   const [clients, taskAgg] = await Promise.all([
-    Client.find().sort({ name: 1 }).lean(),
+    Client.find()
+      .select(
+        'name clientType orgType registrationNumber organizationRegDate leadFollowUpDate contactPerson phone email city credentials credentialId credentialPassword notes status lastActivityAt'
+      )
+      .sort({ name: 1 })
+      .lean(),
     Task.aggregate([
       { $match: { status: { $ne: 'ARCHIVED' } } },
       {

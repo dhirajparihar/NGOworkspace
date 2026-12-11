@@ -103,47 +103,52 @@ export async function createTaskRecord(
       { session: session ?? undefined }
     );
 
-    await TaskActivity.create(
-      [
-        {
-          taskId: created._id,
-          actorId: actor.id,
-          actorName: actor.role === 'ADMIN' ? `${actor.name} (Admin)` : actor.name,
-          actorRoleSnapshot: actor.role === 'ADMIN' ? 'Admin' : 'Current Owner',
-          actionType: 'CREATED',
-          note: ownerUser
-            ? `Created ${code} for ${client.name} and assigned to ${ownerUser.name}.`
-            : `Created ${code} for ${client.name} in the Open Pool.`,
-        },
-      ],
-      { session: session ?? undefined }
-    );
-
-    await Client.updateOne(
-      { _id: client._id },
-      { $set: { lastActivityAt: now } },
-      { session: session ?? undefined }
-    );
+    const postCreateWrites: Promise<unknown>[] = [
+      TaskActivity.create(
+        [
+          {
+            taskId: created._id,
+            actorId: actor.id,
+            actorName: actor.role === 'ADMIN' ? `${actor.name} (Admin)` : actor.name,
+            actorRoleSnapshot: actor.role === 'ADMIN' ? 'Admin' : 'Current Owner',
+            actionType: 'CREATED',
+            note: ownerUser
+              ? `Created ${code} for ${client.name} and assigned to ${ownerUser.name}.`
+              : `Created ${code} for ${client.name} in the Open Pool.`,
+          },
+        ],
+        { session: session ?? undefined }
+      ),
+      Client.updateOne(
+        { _id: client._id },
+        { $set: { lastActivityAt: now } },
+        { session: session ?? undefined }
+      ),
+    ];
 
     if (
       ownerUser &&
       String(ownerUser._id) !== actor.id &&
       ownerUser.notificationPrefs?.onAssigned !== false
     ) {
-      await Notification.create(
-        [
-          {
-            userId: ownerUser._id,
-            category: 'ASSIGNMENT',
-            title: `Task Assigned to You · ${code}`,
-            body: `${actor.name} created ${service.name} (${client.name}) and assigned it to you.`,
-            taskId: created._id,
-            taskCode: code,
-          },
-        ],
-        { session: session ?? undefined }
+      postCreateWrites.push(
+        Notification.create(
+          [
+            {
+              userId: ownerUser._id,
+              category: 'ASSIGNMENT',
+              title: `Task Assigned to You · ${code}`,
+              body: `${actor.name} created ${service.name} (${client.name}) and assigned it to you.`,
+              taskId: created._id,
+              taskCode: code,
+            },
+          ],
+          { session: session ?? undefined }
+        )
       );
     }
+
+    await Promise.all(postCreateWrites);
 
     return created;
   };

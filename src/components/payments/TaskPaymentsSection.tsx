@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FileDown, IndianRupee, Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
-import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf';
+import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf-client';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import {
   cn,

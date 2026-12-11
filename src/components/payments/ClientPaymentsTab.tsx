@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { FileDown, Plus } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
-import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf';
+import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf-client';
 import {
   computePaymentKpis,
   PaymentRecordDTO,

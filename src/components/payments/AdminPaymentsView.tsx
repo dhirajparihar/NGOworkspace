@@ -15,7 +15,7 @@ import {
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { PaginationControls, PaginationMeta } from '@/components/ui/PaginationControls';
 import { BillingProfileDTO, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
-import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf';
+import { downloadInvoicePdf } from '@/lib/pdf/billing-pdf-client';
 import {
   PaymentRecordDTO,
   PaymentScopeFilter,

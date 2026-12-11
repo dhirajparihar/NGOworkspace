@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ArrowDown,
@@ -187,7 +186,6 @@ export function ServicesWorkspaceView({
 }: {
   initialServices: ServiceItemDTO[];
 }) {
-  const router = useRouter();
   const { showToast } = useToast();
 
   const [services, setServices] = useState<ServiceItemDTO[]>(initialServices);
@@ -366,7 +364,6 @@ export function ServicesWorkspaceView({
         setDrawerOpen(false);
         showToast(`Added service "${data.service.name}".`);
       }
-      router.refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to save service.', 'error');
     } finally {
@@ -390,7 +387,6 @@ export function ServicesWorkspaceView({
       );
       setServices((prev) => prev.map((s) => (s.id === svc.id ? { ...s, isActive: next } : s)));
       showToast(next ? `${svc.name} reactivated.` : `${svc.name} deactivated.`);
-      router.refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to update service status.', 'error');
     } finally {
@@ -422,7 +418,6 @@ export function ServicesWorkspaceView({
         reordered.splice(swapIdx, 0, moved);
         setServices(reordered.map((item, position) => ({ ...item, sortOrder: position + 1 })));
       }
-      router.refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to reorder service.', 'error');
     } finally {
@@ -466,7 +461,6 @@ export function ServicesWorkspaceView({
         'Failed to save service order.'
       );
       showToast('Service order updated.');
-      router.refresh();
     } catch (err) {
       setServices(previousServices);
       showToast(err instanceof Error ? err.message : 'Failed to save service order.', 'error');
