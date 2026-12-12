@@ -2,30 +2,43 @@ import crypto from 'crypto';
 
 const ENC_PREFIX_V1 = 'enc:v1:';
 const ENC_PREFIX_V2 = 'enc:v2:';
+const DEV_FALLBACK_CRED_KEY = 'dev-ngo-workspace-cred-key-do-not-use-in-prod';
 
 function getEncryptionSecret(): string {
   const dedicated = process.env.CLIENT_CRED_ENCRYPTION_KEY?.trim();
   if (dedicated && dedicated.length >= 16) {
     return dedicated;
   }
+  const sessionSecret = process.env.SESSION_SECRET?.trim();
+  if (sessionSecret && sessionSecret.length >= 16) {
+    return sessionSecret;
+  }
   if (process.env.NODE_ENV === 'production') {
     throw new Error(
-      'CLIENT_CRED_ENCRYPTION_KEY must be configured with at least 16 characters in production.'
+      'CLIENT_CRED_ENCRYPTION_KEY or SESSION_SECRET must be configured with at least 16 characters in production.'
     );
   }
-  return dedicated || process.env.SESSION_SECRET || 'dev-ngo-workspace-cred-key-do-not-use-in-prod';
+  return dedicated || sessionSecret || DEV_FALLBACK_CRED_KEY;
+}
+
+function getDecryptionSecretCandidates(): string[] {
+  const raw = [
+    process.env.CLIENT_CRED_ENCRYPTION_KEY?.trim(),
+    process.env.SESSION_SECRET?.trim(),
+    DEV_FALLBACK_CRED_KEY,
+  ].filter((v): v is string => Boolean(v));
+
+  return Array.from(new Set(raw));
 }
 
 let cachedV2Secret: string | null = null;
 let cachedV2Key: Buffer | null = null;
+let cachedV2CandidateSig: string | null = null;
+let cachedV2CandidateKeys: Buffer[] = [];
 let cachedLegacySignature: string | null = null;
 let cachedLegacyKeys: Buffer[] = [];
 
-function getV2EncryptionKey(): Buffer {
-  const secret = getEncryptionSecret();
-  if (cachedV2Key && cachedV2Secret === secret) {
-    return cachedV2Key;
-  }
+function deriveV2Key(secret: string): Buffer {
   const derived = crypto.hkdfSync(
     'sha256',
     secret,
@@ -33,17 +46,32 @@ function getV2EncryptionKey(): Buffer {
     'ngo-workspace:client-creds:v2',
     32
   );
+  return Buffer.from(derived);
+}
+
+function getV2EncryptionKey(): Buffer {
+  const secret = getEncryptionSecret();
+  if (cachedV2Key && cachedV2Secret === secret) {
+    return cachedV2Key;
+  }
   cachedV2Secret = secret;
-  cachedV2Key = Buffer.from(derived);
+  cachedV2Key = deriveV2Key(secret);
   return cachedV2Key;
 }
 
+function getV2CandidateKeys(): Buffer[] {
+  const candidates = getDecryptionSecretCandidates();
+  const sig = candidates.join('\0');
+  if (cachedV2CandidateSig === sig) {
+    return cachedV2CandidateKeys;
+  }
+  cachedV2CandidateSig = sig;
+  cachedV2CandidateKeys = candidates.map((secret) => deriveV2Key(secret));
+  return cachedV2CandidateKeys;
+}
+
 function getV1LegacyKeys(): Buffer[] {
-  const candidates = [
-    process.env.CLIENT_CRED_ENCRYPTION_KEY?.trim(),
-    process.env.SESSION_SECRET?.trim(),
-    process.env.NODE_ENV !== 'production' ? 'dev-ngo-workspace-cred-key-do-not-use-in-prod' : null,
-  ].filter((v): v is string => Boolean(v));
+  const candidates = getDecryptionSecretCandidates();
 
   const sig = candidates.join('\0');
   if (cachedLegacySignature === sig) {
@@ -106,7 +134,15 @@ export function decryptSecret(stored: string | null | undefined): string {
     }
 
     if (prefix === ENC_PREFIX_V2) {
-      return decryptWithKey(iv, authTag, ciphertext, getV2EncryptionKey());
+      for (const candidateKey of getV2CandidateKeys()) {
+        try {
+          return decryptWithKey(iv, authTag, ciphertext, candidateKey);
+        } catch {
+          // try next v2 key candidate (e.g. SESSION_SECRET or dev fallback)
+        }
+      }
+      console.warn('[credentials-crypto] Failed to decrypt v2 secret with available keys.');
+      return '';
     }
 
     for (const legacyKey of getV1LegacyKeys()) {

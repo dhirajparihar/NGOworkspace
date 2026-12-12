@@ -181,4 +181,31 @@ describe('Client validation schema & helpers', () => {
     });
     expect(emptyLead.success).toBe(false);
   });
+
+  it('encrypts/decrypts in production using SESSION_SECRET fallback and recovers ciphertexts across key changes', () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevCredKey = process.env.CLIENT_CRED_ENCRYPTION_KEY;
+    const prevSession = process.env.SESSION_SECRET;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.CLIENT_CRED_ENCRYPTION_KEY;
+      process.env.SESSION_SECRET = 'prod-session-secret-with-plenty-length-12345';
+
+      const cipherFromSession = encryptSecret('Darpan@Prod#1');
+      expect(isEncryptedSecret(cipherFromSession)).toBe(true);
+      expect(decryptSecret(cipherFromSession)).toBe('Darpan@Prod#1');
+
+      // Even if a dedicated CLIENT_CRED_ENCRYPTION_KEY is later configured, old SESSION_SECRET ciphertexts still decrypt
+      process.env.CLIENT_CRED_ENCRYPTION_KEY = 'dedicated-cred-key-configured-later-98765';
+      const cipherFromDedicated = encryptSecret('IncomeTax@Prod#2');
+      expect(decryptSecret(cipherFromDedicated)).toBe('IncomeTax@Prod#2');
+      expect(decryptSecret(cipherFromSession)).toBe('Darpan@Prod#1');
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      if (prevCredKey === undefined) delete process.env.CLIENT_CRED_ENCRYPTION_KEY;
+      else process.env.CLIENT_CRED_ENCRYPTION_KEY = prevCredKey;
+      if (prevSession === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prevSession;
+    }
+  });
 });
