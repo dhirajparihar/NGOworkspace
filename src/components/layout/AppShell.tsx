@@ -80,6 +80,7 @@ export function AppShell({
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const info: ConsultancyPublicInfo = orgInfo ?? DEFAULT_BILLING_PROFILE;
@@ -104,9 +105,35 @@ export function AppShell({
         setDark(true);
         document.documentElement.classList.add('dark');
       }
+      if (window.localStorage.getItem('ngo_workspace_sidebar_collapsed') === '1') {
+        setCollapsed(true);
+      }
     } catch {
       // Ignore storage access errors in restricted browsers.
     }
+  }, []);
+
+  function toggleSidebar() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('ngo_workspace_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // Ignore storage access errors.
+      }
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const isAdmin = user.role === 'ADMIN';
@@ -288,153 +315,255 @@ export function AppShell({
     }
   }
 
-  const renderSidebarContent = (showMobileClose: boolean) => (
-    <div className="flex flex-col h-full justify-between bg-surface-container-low">
-      <div className="flex-1 min-h-0 flex flex-col">
-        {/* Brand Header */}
-        <div className="h-[52px] px-gutter-md flex items-center justify-between gap-1.5 border-b border-outline-variant shrink-0">
-          <Link
-            href={isAdmin ? '/admin' : '/workspace'}
-            prefetch={false}
-            className="flex items-center gap-gutter-sm min-w-0"
-          >
-            <BrandLogo size="compact" />
-            <span className="font-headline text-headline-sm text-on-surface whitespace-nowrap">
-              NJI Manager
-            </span>
-          </Link>
-          <div className="flex items-center gap-gutter-xs shrink-0">
-            {!showMobileClose && (
-              <span className="px-gutter-sm py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-sm">
-                {isAdmin ? 'Admin' : 'Employee'}
-              </span>
+  const renderSidebarContent = (showMobileClose: boolean) => {
+    const isCompact = !showMobileClose && collapsed;
+
+    return (
+      <div className="flex flex-col h-full justify-between bg-surface-container-low">
+        <div className="flex-1 min-h-0 flex flex-col">
+          {/* Brand Header */}
+          <div
+            className={cn(
+              'h-[52px] flex items-center border-b border-outline-variant shrink-0',
+              isCompact ? 'justify-center px-2' : 'justify-between gap-1.5 px-gutter-md'
             )}
-            {showMobileClose && (
+          >
+            {!isCompact && (
+              <Link
+                href={isAdmin ? '/admin' : '/workspace'}
+                prefetch={false}
+                className="flex items-center gap-gutter-sm min-w-0"
+              >
+                <BrandLogo size="compact" />
+                <span className="font-headline text-headline-sm text-on-surface whitespace-nowrap">
+                  NJI Manager
+                </span>
+              </Link>
+            )}
+            <div className="flex items-center gap-1 shrink-0">
+              {!showMobileClose && !isCompact && (
+                <span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-sm">
+                  {isAdmin ? 'Admin' : 'Employee'}
+                </span>
+              )}
+              {!showMobileClose && (
+                <button
+                  type="button"
+                  onClick={toggleSidebar}
+                  title={
+                    isCompact ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'
+                  }
+                  aria-label={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
+                  aria-expanded={!isCompact}
+                  className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                >
+                  <Menu className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+              {showMobileClose && (
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container lg:hidden"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Quick Command Trigger */}
+          <div className={cn('pt-gutter-md shrink-0', isCompact ? 'px-2' : 'px-gutter-md')}>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              title={isCompact ? 'Quick jump (Ctrl+K)' : undefined}
+              aria-label="Quick jump"
+              className={cn(
+                'w-full flex items-center rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface hover:border-outline transition-colors duration-state-change',
+                isCompact ? 'justify-center py-1.5' : 'justify-between gap-gutter-sm px-gutter-sm py-1.5'
+              )}
+            >
+              <span className="flex items-center gap-gutter-xs font-body text-body-sm">
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                {!isCompact && <span>Quick jump...</span>}
+              </span>
+              {!isCompact && <kbd className="font-mono text-label-sm text-outline">Ctrl K</kbd>}
+            </button>
+          </div>
+
+          {/* Grouped Navigation */}
+          <nav
+            className={cn(
+              'flex-1 overflow-y-auto',
+              isCompact ? 'p-2 space-y-2' : 'p-gutter-md space-y-gutter-md'
+            )}
+            aria-label="Workspace sections"
+          >
+            {navGroups.map((group) => (
+              <div
+                key={group.section}
+                className={cn(
+                  isCompact
+                    ? 'space-y-1 pt-2 border-t border-outline-variant/60 first:border-t-0 first:pt-0'
+                    : 'space-y-gutter-xs'
+                )}
+              >
+                {!isCompact && (
+                  <p className="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-outline">
+                    {group.section}
+                  </p>
+                )}
+                <div className={cn(isCompact ? 'space-y-1' : 'space-y-0.5')}>
+                  {group.items.map((item) => {
+                    const active = item.matchPrefix
+                      ? pathname === item.href || pathname.startsWith(`${item.href}/`)
+                      : pathname === item.href;
+                    const hasBadge = typeof item.badge === 'number' && item.badge > 0;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        prefetch={false}
+                        title={
+                          isCompact
+                            ? `${item.label}${hasBadge ? ` (${item.badge})` : ''}`
+                            : undefined
+                        }
+                        onClick={() => setMobileOpen(false)}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'relative flex items-center rounded transition-colors duration-state-change ease-state-change',
+                          isCompact ? 'justify-center h-9 w-full' : 'justify-between px-gutter-sm py-1.5',
+                          active
+                            ? 'bg-primary-container/60 text-primary font-medium'
+                            : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                        )}
+                      >
+                        <span className="flex items-center gap-gutter-sm min-w-0">
+                          {item.icon}
+                          {!isCompact && (
+                            <span className="font-label text-label-lg truncate">{item.label}</span>
+                          )}
+                        </span>
+                        {!isCompact && hasBadge && <NumericBadge count={item.badge!} />}
+                        {isCompact && hasBadge && (
+                          <span
+                            className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-primary"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+        </div>
+
+        {/* Footer: NGO Info & Current User (+ Theme & Sign Out) */}
+        <div
+          className={cn(
+            'border-t border-outline-variant',
+            isCompact ? 'p-2 space-y-1 flex flex-col items-center' : 'p-gutter-md space-y-gutter-xs'
+          )}
+        >
+          {isCompact ? (
+            <>
               <button
                 type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close navigation menu"
-                className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container lg:hidden"
+                onClick={() => setOrgModalOpen(true)}
+                title={`${info.consultancyName} Info`}
+                aria-label={`${info.consultancyName} Info`}
+                className="inline-flex items-center justify-center w-9 h-8 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
               >
-                <X className="w-4 h-4" />
+                <Info className="w-4 h-4" aria-hidden="true" />
               </button>
-            )}
-          </div>
-        </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+                aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+                className="inline-flex items-center justify-center w-9 h-8 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+              >
+                {dark ? (
+                  <Sun className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={loggingOut}
+                title={`Sign out (${user.name})`}
+                aria-label="Sign out"
+                className="inline-flex items-center justify-center w-9 h-8 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setOrgModalOpen(true);
+                }}
+                className="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md transition-colors duration-state-change"
+              >
+                <span className="flex items-center gap-gutter-sm min-w-0">
+                  <Info className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{info.consultancyName} Info</span>
+                </span>
+                <span className="font-mono text-[11px] text-outline shrink-0">
+                  {info.website.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}
+                </span>
+              </button>
 
-        {/* Quick Command Trigger */}
-        <div className="px-gutter-md pt-gutter-md shrink-0">
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface hover:border-outline transition-colors duration-state-change"
-          >
-            <span className="flex items-center gap-gutter-xs font-body text-body-sm">
-              <Search className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Quick jump...</span>
-            </span>
-            <kbd className="font-mono text-label-sm text-outline">Ctrl K</kbd>
-          </button>
-        </div>
-
-        {/* Grouped Navigation */}
-        <nav className="flex-1 overflow-y-auto p-gutter-md space-y-gutter-md" aria-label="Workspace sections">
-          {navGroups.map((group) => (
-            <div key={group.section} className="space-y-gutter-xs">
-              <p className="px-gutter-sm font-label text-label-sm uppercase tracking-wider text-outline">
-                {group.section}
-              </p>
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const active = item.matchPrefix
-                    ? pathname === item.href || pathname.startsWith(`${item.href}/`)
-                    : pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      prefetch={false}
-                      onClick={() => setMobileOpen(false)}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex items-center justify-between px-gutter-sm py-1.5 rounded transition-colors duration-state-change ease-state-change',
-                        active
-                          ? 'bg-primary-container/60 text-primary font-medium'
-                          : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
-                      )}
-                    >
-                      <span className="flex items-center gap-gutter-sm min-w-0">
-                        {item.icon}
-                        <span className="font-label text-label-lg truncate">{item.label}</span>
-                      </span>
-                      {typeof item.badge === 'number' && item.badge > 0 && (
-                        <NumericBadge count={item.badge} />
-                      )}
-                    </Link>
-                  );
-                })}
+              <div className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded hover:bg-surface-container transition-colors duration-state-change">
+                <div className="w-7 h-7 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                  <span className="font-label text-label-sm">{getInitials(user.name)}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-label text-label-md text-on-surface truncate">{user.name}</p>
+                  <p className="font-body text-body-sm text-outline truncate">{user.title}</p>
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+                    aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+                    className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0"
+                  >
+                    {dark ? (
+                      <Sun className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Moon className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    disabled={loggingOut}
+                    title="Sign out"
+                    aria-label="Sign out"
+                    className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0 disabled:opacity-50"
+                  >
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </nav>
-      </div>
-
-      {/* Footer: NGO Info, Theme & Current User */}
-      <div className="p-gutter-md border-t border-outline-variant space-y-gutter-xs">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileOpen(false);
-            setOrgModalOpen(true);
-          }}
-          className="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md transition-colors duration-state-change"
-        >
-          <span className="flex items-center gap-gutter-sm min-w-0">
-            <Info className="w-4 h-4 shrink-0" />
-            <span className="truncate">{info.consultancyName} Info</span>
-          </span>
-          <span className="font-mono text-[11px] text-outline shrink-0">
-            {info.website.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}
-          </span>
-        </button>
-
-        <div className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded hover:bg-surface-container transition-colors duration-state-change">
-          <div className="w-7 h-7 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
-            <span className="font-label text-label-sm">{getInitials(user.name)}</span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="font-label text-label-md text-on-surface truncate">{user.name}</p>
-            <p className="font-body text-body-sm text-outline truncate">{user.title}</p>
-          </div>
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-              aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0"
-            >
-              {dark ? (
-                <Sun className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <Moon className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={loggingOut}
-              title="Sign out"
-              aria-label="Sign out"
-              className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0 disabled:opacity-50"
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+            </>
+          )}
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-background">
@@ -475,7 +604,10 @@ export function AppShell({
 
       {/* Desktop Persistent Sidebar */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-outline-variant bg-surface-container-low"
+        className={cn(
+          'hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-outline-variant bg-surface-container-low transition-[width] duration-150 ease-out',
+          collapsed ? 'lg:w-[64px]' : 'lg:w-[268px]'
+        )}
         aria-label="Primary navigation"
       >
         {renderSidebarContent(false)}
