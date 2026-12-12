@@ -140,6 +140,8 @@ export function openQuotationWhatsApp(
     validUntil: quotation.validUntil,
     includedRequiredDocs: quotation.includedRequiredDocs,
     consultancyName: profile.consultancyName,
+    website: profile.website,
+    contactPhone: profile.phone,
   });
   window.open(url, '_blank', 'noopener,noreferrer');
   if (!hasPhone) {

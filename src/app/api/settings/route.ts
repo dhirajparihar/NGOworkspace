@@ -8,9 +8,14 @@ import { invalidateWorkspaceSettingsCache } from '@/lib/settings-cache';
 
 const updateSettingsSchema = z.object({
   consultancyName: z.string().trim().min(2).optional(),
+  tagline: z.string().trim().max(180).optional(),
+  website: z.string().trim().max(240).optional(),
   contactEmail: z.string().trim().email().optional(),
-  phone: z.string().trim().optional(),
-  address: z.string().trim().optional(),
+  phone: z.string().trim().max(40).optional(),
+  secondaryPhone: z.string().trim().max(40).optional(),
+  address: z.string().trim().max(300).optional(),
+  workingHours: z.string().trim().max(140).optional(),
+  mapUrl: z.string().trim().max(400).optional(),
   timezone: z.string().trim().optional(),
   defaultPriority: z.enum(TASK_PRIORITIES).optional(),
   allowEmployeePickup: z.boolean().optional(),

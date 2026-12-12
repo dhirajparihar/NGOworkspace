@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { BrandSupportFooter } from '@/components/ui/BrandSupportFooter';
 import { cn } from '@/lib/utils';
 
 export function ErrorStateView({
@@ -74,7 +75,9 @@ export function ErrorStateView({
         </section>
       </main>
 
-      <div className="h-6" />
+      <div className="px-gutter-lg py-gutter-md">
+        <BrandSupportFooter />
+      </div>
     </div>
   );
 }

@@ -5,9 +5,14 @@ import { WorkspaceSettings } from '@/models';
 export interface CachedWorkspaceSettings {
   key: string;
   consultancyName: string;
+  tagline?: string;
+  website?: string;
   contactEmail: string;
   phone: string;
+  secondaryPhone?: string;
   address: string;
+  workingHours?: string;
+  mapUrl?: string;
   timezone: string;
   defaultPriority: TaskPriority;
   allowEmployeePickup: boolean;

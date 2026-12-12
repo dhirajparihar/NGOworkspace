@@ -22,9 +22,14 @@ export type { AdminHistoryRowDTO };
 
 export interface WorkspaceSettingsDTO {
   consultancyName: string;
+  tagline: string;
+  website: string;
   contactEmail: string;
   phone: string;
+  secondaryPhone: string;
   address: string;
+  workingHours: string;
+  mapUrl: string;
   timezone: string;
   defaultPriority: TaskPriority;
   allowEmployeePickup: boolean;
@@ -202,7 +207,12 @@ export function AdminSettingsView({
           {section === 'general' && (
             <section className="max-w-2xl space-y-gutter-lg">
               <div className="border-b border-outline-variant pb-gutter-sm">
-                <h2 className="font-headline text-headline-sm text-on-surface">General</h2>
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  Organization &amp; Contact Profile
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                  Shown on Quotations, Invoices, Receipts, WhatsApp messages, and internal quick info.
+                </p>
               </div>
               <form
                 onSubmit={(e) => {
@@ -210,9 +220,14 @@ export function AdminSettingsView({
                   saveSettingsPatch(
                     {
                       consultancyName: settings.consultancyName,
+                      tagline: settings.tagline,
+                      website: settings.website,
                       contactEmail: settings.contactEmail,
                       phone: settings.phone,
+                      secondaryPhone: settings.secondaryPhone,
                       address: settings.address,
+                      workingHours: settings.workingHours,
+                      mapUrl: settings.mapUrl,
                       timezone: settings.timezone,
                     },
                     'Organization settings saved.'
@@ -220,18 +235,47 @@ export function AdminSettingsView({
                 }}
                 className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md"
               >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      Consultancy Name
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.consultancyName}
+                      onChange={(e) => setSettings({ ...settings, consultancyName: e.target.value })}
+                      placeholder="NGOJankari"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      Website URL
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.website}
+                      onChange={(e) => setSettings({ ...settings, website: e.target.value })}
+                      placeholder="https://ngojankari.in"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-1">
                   <label className="block font-label text-label-md text-on-surface">
-                    Consultancy Name
+                    Tagline / About Summary
                   </label>
                   <input
                     type="text"
-                    value={settings.consultancyName}
-                    onChange={(e) => setSettings({ ...settings, consultancyName: e.target.value })}
+                    value={settings.tagline}
+                    onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
+                    placeholder="NGO Registration & Compliance Consultancy"
                     className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                   <div className="space-y-1">
                     <label className="block font-label text-label-md text-on-surface">
                       Contact Email
@@ -245,7 +289,7 @@ export function AdminSettingsView({
                   </div>
                   <div className="space-y-1">
                     <label className="block font-label text-label-md text-on-surface">
-                      Phone Number
+                      Primary Phone
                     </label>
                     <input
                       type="tel"
@@ -254,7 +298,20 @@ export function AdminSettingsView({
                       className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md tabular-nums"
                     />
                   </div>
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      WhatsApp / Helpline
+                    </label>
+                    <input
+                      type="tel"
+                      value={settings.secondaryPhone}
+                      onChange={(e) => setSettings({ ...settings, secondaryPhone: e.target.value })}
+                      placeholder="Optional"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md tabular-nums"
+                    />
+                  </div>
                 </div>
+
                 <div className="space-y-1">
                   <label className="block font-label text-label-md text-on-surface">
                     Office Address
@@ -265,6 +322,33 @@ export function AdminSettingsView({
                     onChange={(e) => setSettings({ ...settings, address: e.target.value })}
                     className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      Working Hours
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.workingHours}
+                      onChange={(e) => setSettings({ ...settings, workingHours: e.target.value })}
+                      placeholder="Mon–Sat, 10:00 AM – 6:30 PM IST"
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-label text-label-md text-on-surface">
+                      Google Maps Link
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.mapUrl}
+                      onChange={(e) => setSettings({ ...settings, mapUrl: e.target.value })}
+                      placeholder="https://maps.google.com/..."
+                      className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <label className="block font-label text-label-md text-on-surface">Time Zone</label>
@@ -338,7 +422,7 @@ export function AdminSettingsView({
                       type="text"
                       value={settings.accountName}
                       onChange={(e) => setSettings({ ...settings, accountName: e.target.value })}
-                      placeholder="e.g., NGO Workspace Advisory"
+                      placeholder="e.g., NGOJankari"
                       className="w-full rounded border border-outline-variant bg-surface text-on-surface px-gutter-md py-1.5 font-body text-body-md"
                     />
                   </div>

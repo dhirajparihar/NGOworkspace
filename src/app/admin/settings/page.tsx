@@ -7,6 +7,7 @@ import {
   UserSession,
   WorkspaceSettings,
 } from '@/models';
+import { DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
 import { AppShell } from '@/components/layout/AppShell';
 import { AdminHistoryRowDTO, AdminSettingsView } from '@/components/settings/AdminSettingsView';
 
@@ -73,10 +74,16 @@ export default async function AdminSettingsPage() {
     <AppShell user={user} {...counts}>
       <AdminSettingsView
         initialSettings={{
-          consultancyName: settingsDoc?.consultancyName || 'NGO Workspace Advisory',
-          contactEmail: settingsDoc?.contactEmail || 'operations@ngoworkspace.org',
-          phone: settingsDoc?.phone || '',
-          address: settingsDoc?.address || '',
+          consultancyName:
+            settingsDoc?.consultancyName || DEFAULT_BILLING_PROFILE.consultancyName,
+          tagline: settingsDoc?.tagline ?? DEFAULT_BILLING_PROFILE.tagline,
+          website: settingsDoc?.website ?? DEFAULT_BILLING_PROFILE.website,
+          contactEmail: settingsDoc?.contactEmail || DEFAULT_BILLING_PROFILE.contactEmail,
+          phone: settingsDoc?.phone ?? DEFAULT_BILLING_PROFILE.phone,
+          secondaryPhone: settingsDoc?.secondaryPhone ?? '',
+          address: settingsDoc?.address ?? DEFAULT_BILLING_PROFILE.address,
+          workingHours: settingsDoc?.workingHours ?? DEFAULT_BILLING_PROFILE.workingHours,
+          mapUrl: settingsDoc?.mapUrl ?? '',
           timezone: settingsDoc?.timezone || 'Asia/Kolkata',
           defaultPriority: settingsDoc?.defaultPriority || 'MEDIUM',
           allowEmployeePickup: settingsDoc?.allowEmployeePickup ?? true,

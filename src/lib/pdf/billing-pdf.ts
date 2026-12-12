@@ -86,6 +86,23 @@ function addPageFooters(doc: jsPDF, label: string) {
   }
 }
 
+function cleanWebsiteDisplay(url?: string | null): string {
+  if (!url) return '';
+  return sanitizePdfText(url).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+}
+
+function buildPdfFooterLabel(profile: BillingProfileDTO, docLabel: string): string {
+  return [
+    profile.consultancyName,
+    cleanWebsiteDisplay(profile.website),
+    profile.phone,
+    docLabel,
+  ]
+    .map((part) => sanitizePdfText(part))
+    .filter(Boolean)
+    .join('  |  ');
+}
+
 function drawDocumentHeader(
   doc: jsPDF,
   profile: BillingProfileDTO,
@@ -116,23 +133,36 @@ function drawDocumentHeader(
     maxTextW
   ) as string[];
   doc.text(nameLines, textX, leftY);
-  leftY += nameLines.length * 5.2 + 1;
+  leftY += nameLines.length * 5.0 + 0.6;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.6);
   doc.setTextColor(...COLOR_MUTED);
+  if (profile.tagline?.trim()) {
+    const tagLines = doc.splitTextToSize(sanitizePdfText(profile.tagline), maxTextW) as string[];
+    doc.text(tagLines, textX, leftY);
+    leftY += tagLines.length * 3.9 + 0.5;
+  }
   if (profile.address) {
     const addrLines = doc.splitTextToSize(sanitizePdfText(profile.address), maxTextW) as string[];
     doc.text(addrLines, textX, leftY);
-    leftY += addrLines.length * 4.2;
+    leftY += addrLines.length * 4.0;
   }
-  if (profile.phone) {
-    doc.text(`Phone: ${sanitizePdfText(profile.phone)}`, textX, leftY);
-    leftY += 4.2;
+  const phones = [profile.phone, profile.secondaryPhone]
+    .map((p) => sanitizePdfText(p))
+    .filter(Boolean);
+  if (phones.length > 0) {
+    doc.text(`Phone: ${phones.join(' / ')}`, textX, leftY);
+    leftY += 4.0;
   }
   if (profile.contactEmail) {
     doc.text(`Email: ${sanitizePdfText(profile.contactEmail)}`, textX, leftY);
-    leftY += 4.2;
+    leftY += 4.0;
+  }
+  const siteDisplay = cleanWebsiteDisplay(profile.website);
+  if (siteDisplay) {
+    doc.text(`Website: ${siteDisplay}`, textX, leftY);
+    leftY += 4.0;
   }
 
   // Right heading
@@ -506,7 +536,7 @@ export function buildQuotationPdf(quotation: QuotationDTO, profile: BillingProfi
     terms: quotation.termsAndConditions || profile.defaultQuoteTerms,
   });
 
-  addPageFooters(doc, `${profile.consultancyName}  |  Quotation ${quotation.code}`);
+  addPageFooters(doc, buildPdfFooterLabel(profile, `Quotation ${quotation.code}`));
   return doc;
 }
 
@@ -696,7 +726,7 @@ export function buildInvoicePdf(payment: PaymentRecordDTO, profile: BillingProfi
     terms: profile.defaultInvoiceTerms,
   });
 
-  addPageFooters(doc, `${profile.consultancyName}  |  Invoice ${payment.code}`);
+  addPageFooters(doc, buildPdfFooterLabel(profile, `Invoice ${payment.code}`));
   return doc;
 }
 
@@ -794,7 +824,7 @@ export function buildReceiptPdf(
     notes: 'This is a system-generated payment receipt acknowledging funds received.',
   });
 
-  addPageFooters(doc, `${profile.consultancyName}  |  Payment Receipt ${receiptCode}`);
+  addPageFooters(doc, buildPdfFooterLabel(profile, `Payment Receipt ${receiptCode}`));
   return doc;
 }
 

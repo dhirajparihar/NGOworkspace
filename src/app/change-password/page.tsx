@@ -12,6 +12,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { BrandSupportFooter } from '@/components/ui/BrandSupportFooter';
 import { Button } from '@/components/ui/Button';
 import { validatePasswordStrength } from '@/lib/auth/password-rules';
 import { cn } from '@/lib/utils';
@@ -289,6 +290,8 @@ function ChangePasswordContent() {
               </form>
             )}
           </section>
+
+          <BrandSupportFooter />
         </div>
       </main>
     </div>

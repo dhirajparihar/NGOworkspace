@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Clock, Eye, EyeOff, Link2Off, Ban } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { BrandSupportFooter } from '@/components/ui/BrandSupportFooter';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 
@@ -246,11 +247,7 @@ function LoginFormContent() {
             </form>
           </section>
 
-          <footer className="text-center">
-            <p className="font-body text-body-sm text-outline">
-              © {new Date().getFullYear()} NJI Manager. Internal Consultancy Platform.
-            </p>
-          </footer>
+          <BrandSupportFooter />
         </div>
       </main>
     </div>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Link2Off, MailCheck } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { BrandSupportFooter } from '@/components/ui/BrandSupportFooter';
 import { Button } from '@/components/ui/Button';
 
 function ForgotPasswordContent() {
@@ -152,11 +153,7 @@ function ForgotPasswordContent() {
             )}
           </section>
 
-          <footer className="text-center">
-            <p className="font-body text-body-sm text-outline">
-              © {new Date().getFullYear()} NJI Manager. Internal Consultancy Platform.
-            </p>
-          </footer>
+          <BrandSupportFooter />
         </div>
       </main>
     </div>

@@ -8,14 +8,23 @@ import {
   Bell,
   Building2,
   CalendarDays,
+  Check,
   CheckSquare,
+  Clock,
+  Copy,
+  ExternalLink,
   FileText,
+  Globe,
   History,
   IndianRupee,
+  Info,
   LayoutDashboard,
   LogOut,
+  Mail,
+  MapPin,
   Menu,
   Moon,
+  Phone,
   Search,
   Settings,
   Sun,
@@ -26,8 +35,15 @@ import {
 } from 'lucide-react';
 import { cn, getInitials } from '@/lib/utils';
 import { AuthUserDTO } from '@/lib/auth/session';
+import {
+  ConsultancyPublicInfo,
+  DEFAULT_BILLING_PROFILE,
+  toSafeExternalUrl,
+} from '@/lib/billing/billing-types';
 import { NumericBadge } from '@/components/ui/Badge';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
 import { CommandPalette } from './CommandPalette';
 
 interface NavItem {
@@ -47,19 +63,39 @@ export function AppShell({
   user,
   taskBadgeCount = 0,
   unreadNotificationCount = 0,
+  orgInfo,
   children,
 }: {
   user: AuthUserDTO;
   taskBadgeCount?: number;
   unreadNotificationCount?: number;
+  orgInfo?: ConsultancyPublicInfo;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { showToast } = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [orgModalOpen, setOrgModalOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const info: ConsultancyPublicInfo = orgInfo ?? DEFAULT_BILLING_PROFILE;
+  const safeWebsiteUrl = toSafeExternalUrl(info.website);
+  const safeMapUrl = toSafeExternalUrl(info.mapUrl);
+
+  async function copyOrgField(key: string, value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      showToast(`${label} copied.`);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+    } catch {
+      showToast('Copy failed. Select and copy manually.', 'error');
+    }
+  }
 
   useEffect(() => {
     try {
@@ -343,8 +379,25 @@ export function AppShell({
         </nav>
       </div>
 
-      {/* Footer: Theme & Current User */}
+      {/* Footer: NGO Info, Theme & Current User */}
       <div className="p-gutter-md border-t border-outline-variant space-y-gutter-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            setOrgModalOpen(true);
+          }}
+          className="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md transition-colors duration-state-change"
+        >
+          <span className="flex items-center gap-gutter-sm min-w-0">
+            <Info className="w-4 h-4 shrink-0" />
+            <span className="truncate">{info.consultancyName} Info</span>
+          </span>
+          <span className="font-mono text-[11px] text-outline shrink-0">
+            {info.website.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={toggleTheme}
@@ -426,6 +479,123 @@ export function AppShell({
       <div className="flex-1 min-w-0 flex flex-col bg-background">{children}</div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={user.role} />
+
+      <Modal
+        open={orgModalOpen}
+        onOpenChange={setOrgModalOpen}
+        title={info.consultancyName}
+        description={info.tagline || 'NGO Registration & Compliance Consultancy'}
+      >
+        <div className="space-y-3">
+          {[
+            {
+              key: 'website',
+              label: 'Website',
+              value: info.website,
+              href: safeWebsiteUrl,
+              icon: <Globe className="w-4 h-4 text-primary shrink-0" />,
+            },
+            {
+              key: 'phone',
+              label: 'Primary Phone',
+              value: info.phone,
+              href: info.phone ? `tel:${info.phone.replace(/\s+/g, '')}` : null,
+              icon: <Phone className="w-4 h-4 text-primary shrink-0" />,
+            },
+            ...(info.secondaryPhone
+              ? [
+                  {
+                    key: 'secondaryPhone',
+                    label: 'WhatsApp / Helpline',
+                    value: info.secondaryPhone,
+                    href: `tel:${info.secondaryPhone.replace(/\s+/g, '')}`,
+                    icon: <Phone className="w-4 h-4 text-success shrink-0" />,
+                  },
+                ]
+              : []),
+            {
+              key: 'email',
+              label: 'Contact Email',
+              value: info.contactEmail,
+              href: info.contactEmail ? `mailto:${info.contactEmail}` : null,
+              icon: <Mail className="w-4 h-4 text-primary shrink-0" />,
+            },
+            {
+              key: 'address',
+              label: 'Office Address',
+              value: info.address,
+              href: safeMapUrl,
+              icon: <MapPin className="w-4 h-4 text-primary shrink-0" />,
+            },
+            ...(info.workingHours
+              ? [
+                  {
+                    key: 'hours',
+                    label: 'Working Hours',
+                    value: info.workingHours,
+                    href: null,
+                    icon: <Clock className="w-4 h-4 text-outline shrink-0" />,
+                  },
+                ]
+              : []),
+          ]
+            .filter((row) => Boolean(row.value?.trim()))
+            .map((row) => (
+              <div
+                key={row.key}
+                className="flex items-start justify-between gap-2 rounded-md border border-outline-variant bg-surface-container-low/50 px-3 py-2"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="mt-0.5">{row.icon}</div>
+                  <div className="min-w-0">
+                    <p className="font-label text-label-sm text-on-surface-variant">{row.label}</p>
+                    {row.href ? (
+                      <a
+                        href={row.href}
+                        target={row.href.startsWith('http') ? '_blank' : undefined}
+                        rel={row.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                        className="font-body text-body-md text-primary hover:underline break-all inline-flex items-center gap-1"
+                      >
+                        <span>{row.value}</span>
+                        {row.href.startsWith('http') && <ExternalLink className="w-3 h-3 shrink-0" />}
+                      </a>
+                    ) : (
+                      <p className="font-body text-body-md text-on-surface break-words">
+                        {row.value}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyOrgField(row.key, row.value, row.label)}
+                  aria-label={`Copy ${row.label}`}
+                  className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container shrink-0"
+                >
+                  {copiedKey === row.key ? (
+                    <Check className="w-3.5 h-3.5 text-success" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+            ))}
+
+          {isAdmin && (
+            <div className="pt-2 border-t border-outline-variant flex justify-end">
+              <Link
+                href="/admin/settings"
+                prefetch={false}
+                onClick={() => setOrgModalOpen(false)}
+                className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Edit in Organization Settings</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

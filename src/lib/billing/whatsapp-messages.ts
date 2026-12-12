@@ -6,6 +6,16 @@ import {
 } from '@/models/constants';
 import { QuotationLineItemDTO } from './quotation-helpers';
 
+function buildConsultancySignoff(
+  consultancyName?: string,
+  website?: string,
+  contactPhone?: string
+): string {
+  return [consultancyName?.trim(), website?.trim(), contactPhone?.trim()]
+    .filter(Boolean)
+    .join(' | ');
+}
+
 export function formatQuotationWhatsAppMessage(params: {
   clientName: string;
   code: string;
@@ -17,6 +27,8 @@ export function formatQuotationWhatsAppMessage(params: {
   validUntil?: Date | string | null;
   includedRequiredDocs?: string[];
   consultancyName?: string;
+  website?: string;
+  contactPhone?: string;
 }): string {
   let professionalTotal = 0;
   let statutoryTotal = 0;
@@ -63,7 +75,15 @@ export function formatQuotationWhatsAppMessage(params: {
     ...validLine,
     ...docsSection,
     '',
-    `Please let us know if you would like to proceed${params.consultancyName ? ` — ${params.consultancyName}` : ''}.`,
+    `Please let us know if you would like to proceed${
+      buildConsultancySignoff(params.consultancyName, params.website, params.contactPhone)
+        ? ` — ${buildConsultancySignoff(
+            params.consultancyName,
+            params.website,
+            params.contactPhone
+          )}`
+        : ''
+    }.`,
   ].join('\n');
 }
 
@@ -79,6 +99,8 @@ export function buildWhatsAppQuotationUrl(params: {
   validUntil?: Date | string | null;
   includedRequiredDocs?: string[];
   consultancyName?: string;
+  website?: string;
+  contactPhone?: string;
 }): { url: string; hasPhone: boolean; message: string } {
   const message = formatQuotationWhatsAppMessage(params);
   const normalizedPhone = normalizeWhatsAppPhone(params.phone);
@@ -102,6 +124,8 @@ export function formatReceiptWhatsAppMessage(params: {
   totalBilled: number;
   totalPaid: number;
   consultancyName?: string;
+  website?: string;
+  contactPhone?: string;
 }): string {
   const balance = Math.max(0, params.totalBilled - params.totalPaid);
   const refLine = params.reference?.trim() ? [`Ref / UTR: ${params.reference.trim()}`] : [];
@@ -121,7 +145,15 @@ export function formatReceiptWhatsAppMessage(params: {
       balance === 0 ? '₹0 (Settled in Full)' : formatInr(balance)
     }`,
     '',
-    `Warm regards,${params.consultancyName ? `\n${params.consultancyName}` : ''}`,
+    `Warm regards,${
+      buildConsultancySignoff(params.consultancyName, params.website, params.contactPhone)
+        ? `\n${buildConsultancySignoff(
+            params.consultancyName,
+            params.website,
+            params.contactPhone
+          )}`
+        : ''
+    }`,
   ].join('\n');
 }
 
@@ -138,6 +170,8 @@ export function buildWhatsAppReceiptUrl(params: {
   totalBilled: number;
   totalPaid: number;
   consultancyName?: string;
+  website?: string;
+  contactPhone?: string;
 }): { url: string; hasPhone: boolean; message: string } {
   const message = formatReceiptWhatsAppMessage(params);
   const normalizedPhone = normalizeWhatsAppPhone(params.phone);

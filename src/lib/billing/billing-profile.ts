@@ -9,9 +9,14 @@ export async function getBillingProfile(): Promise<BillingProfileDTO> {
 
   return {
     consultancyName: doc.consultancyName || DEFAULT_BILLING_PROFILE.consultancyName,
+    tagline: doc.tagline ?? DEFAULT_BILLING_PROFILE.tagline,
+    website: doc.website ?? DEFAULT_BILLING_PROFILE.website,
     contactEmail: doc.contactEmail || DEFAULT_BILLING_PROFILE.contactEmail,
     phone: doc.phone ?? DEFAULT_BILLING_PROFILE.phone,
+    secondaryPhone: doc.secondaryPhone ?? '',
     address: doc.address ?? DEFAULT_BILLING_PROFILE.address,
+    workingHours: doc.workingHours ?? DEFAULT_BILLING_PROFILE.workingHours,
+    mapUrl: doc.mapUrl ?? '',
     bankName: doc.bankName || '',
     accountName: doc.accountName || '',
     accountNumber: doc.accountNumber || '',

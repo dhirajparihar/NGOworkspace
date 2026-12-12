@@ -117,6 +117,9 @@ export function openWhatsAppReminder(
     paidAmount: payment.paidAmount,
     dueDate: payment.dueDate,
     upiId: billingProfile?.upiId,
+    consultancyName: billingProfile?.consultancyName,
+    website: billingProfile?.website,
+    contactPhone: billingProfile?.phone,
   });
   window.open(url, '_blank', 'noopener,noreferrer');
   if (!hasPhone) {
@@ -143,6 +146,8 @@ export function openWhatsAppReceipt(
     totalBilled: payment.billedAmount,
     totalPaid: payment.paidAmount,
     consultancyName: billingProfile.consultancyName,
+    website: billingProfile.website,
+    contactPhone: billingProfile.phone,
   });
   window.open(url, '_blank', 'noopener,noreferrer');
   if (!hasPhone) {

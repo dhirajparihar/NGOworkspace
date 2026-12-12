@@ -6,6 +6,7 @@ import {
   buildWhatsAppReceiptUrl,
 } from '../whatsapp-messages';
 import { formatPaymentReminderMessage } from '@/lib/utils';
+import { toSafeExternalUrl } from '../billing-types';
 import { sanitizePdfText } from '@/lib/pdf/billing-pdf';
 import { createQuotationSchema } from '@/lib/validation/quotation';
 
@@ -159,5 +160,47 @@ describe('NGO Billing & Quotation Pure Helpers', () => {
     const dirty = '**Registration Certificate (RC)** – Copy’s “Official” ₹10,000 📄';
     const cleaned = sanitizePdfText(dirty);
     expect(cleaned).toBe('Registration Certificate (RC) - Copy\'s "Official" Rs.10,000');
+  });
+
+  it('includes website and contact phone in WhatsApp signatures and validates external URLs safely', () => {
+    const quote = buildWhatsAppQuotationUrl({
+      phone: '9876543210',
+      clientName: 'Seva Trust',
+      code: 'QT-108',
+      title: '12A Registration',
+      lineItems: [
+        {
+          serviceCategoryId: null,
+          title: 'Permanent 12A',
+          description: '',
+          feeType: 'PROFESSIONAL',
+          qty: 1,
+          rate: 10000,
+          amount: 10000,
+        },
+      ],
+      subtotal: 10000,
+      discount: 0,
+      totalAmount: 10000,
+      consultancyName: 'NGOJankari',
+      website: 'https://ngojankari.in',
+      contactPhone: '+91 9826863307',
+    });
+    expect(quote.message).toContain('NGOJankari | https://ngojankari.in | +91 9826863307');
+
+    const reminder = formatPaymentReminderMessage({
+      clientName: 'Seva Trust',
+      title: '12A Registration',
+      billedAmount: 10000,
+      paidAmount: 2000,
+      consultancyName: 'NGOJankari',
+      website: 'https://ngojankari.in',
+      contactPhone: '+91 9826863307',
+    });
+    expect(reminder).toContain('— NGOJankari | https://ngojankari.in | +91 9826863307');
+
+    expect(toSafeExternalUrl('ngojankari.in')).toBe('https://ngojankari.in/');
+    expect(toSafeExternalUrl('https://ngojankari.in')).toBe('https://ngojankari.in/');
+    expect(toSafeExternalUrl('javascript:alert(1)')).toBeNull();
   });
 });

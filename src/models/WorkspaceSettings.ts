@@ -4,9 +4,14 @@ import { TASK_PRIORITIES, TaskPriority } from './constants';
 export interface IWorkspaceSettings extends Document {
   key: string;
   consultancyName: string;
+  tagline: string;
+  website: string;
   contactEmail: string;
   phone: string;
+  secondaryPhone: string;
   address: string;
+  workingHours: string;
+  mapUrl: string;
   timezone: string;
   defaultPriority: TaskPriority;
   allowEmployeePickup: boolean;
@@ -29,10 +34,18 @@ export interface IWorkspaceSettings extends Document {
 const WorkspaceSettingsSchema = new Schema<IWorkspaceSettings>(
   {
     key: { type: String, required: true, unique: true, default: 'default' },
-    consultancyName: { type: String, required: true, default: 'NGO Workspace Advisory' },
-    contactEmail: { type: String, required: true, default: 'operations@ngoworkspace.org' },
-    phone: { type: String, default: '+91 22 4890 1200' },
-    address: { type: String, default: '402 Civic Chambers, Nariman Point, Mumbai 400021' },
+    consultancyName: { type: String, required: true, default: 'NGOJankari' },
+    tagline: {
+      type: String,
+      default: 'NGO Registration & Compliance Consultancy',
+    },
+    website: { type: String, default: 'https://ngojankari.in' },
+    contactEmail: { type: String, required: true, default: 'sangeeta@ngojankari.in' },
+    phone: { type: String, default: '+91 9826863307' },
+    secondaryPhone: { type: String, default: '' },
+    address: { type: String, default: 'Indore, Madhya Pradesh, India' },
+    workingHours: { type: String, default: 'Mon–Sat, 10:00 AM – 6:30 PM IST' },
+    mapUrl: { type: String, default: '' },
     timezone: { type: String, default: 'Asia/Kolkata' },
     defaultPriority: { type: String, enum: TASK_PRIORITIES, default: 'MEDIUM' },
     allowEmployeePickup: { type: Boolean, default: true },
