@@ -97,11 +97,53 @@ export async function getClientDetailPageData(
 
   const [tasks, documents, paymentsData, quotations, serviceDocs, employeeDocs, billingProfile] =
     await Promise.all([
-      Task.find({ clientId: client._id, status: { $ne: 'ARCHIVED' } })
-        .populate('serviceCategoryId', 'name price feeStructure')
-        .populate('currentOwnerId', 'name')
-        .sort({ dueDate: 1 })
-        .lean(),
+      Task.aggregate<{
+        _id: Types.ObjectId;
+        code: string;
+        status: ClientTaskDTO['status'];
+        priority: ClientTaskDTO['priority'];
+        dueDate: Date;
+        lastUpdatedAt: Date;
+        serviceDoc?: {
+          name?: string;
+          price?: number | null;
+          feeStructure?: ServiceFeeItemDTO[];
+        } | null;
+        ownerName?: string | null;
+      }>([
+        { $match: { clientId: client._id, status: { $ne: 'ARCHIVED' } } },
+        { $sort: { dueDate: 1 } },
+        {
+          $lookup: {
+            from: ServiceCategory.collection.collectionName,
+            localField: 'serviceCategoryId',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1, price: 1, feeStructure: 1 } }],
+            as: 'svcArr',
+          },
+        },
+        {
+          $lookup: {
+            from: User.collection.collectionName,
+            localField: 'currentOwnerId',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1 } }],
+            as: 'ownerArr',
+          },
+        },
+        {
+          $project: {
+            _id: 1,
+            code: 1,
+            status: 1,
+            priority: 1,
+            dueDate: 1,
+            lastUpdatedAt: 1,
+            serviceDoc: { $arrayElemAt: ['$svcArr', 0] },
+            ownerName: { $arrayElemAt: ['$ownerArr.name', 0] },
+          },
+        },
+      ]),
       DocumentFile.find({ clientId: client._id }).sort({ createdAt: -1 }).limit(100).lean(),
       getClientPayments(id),
       getClientQuotations(id),
@@ -148,18 +190,14 @@ export async function getClientDetailPageData(
       status: client.status,
     },
     tasks: tasks.map((t) => {
-      const svc = t.serviceCategoryId as unknown as {
-        name?: string;
-        price?: number | null;
-        feeStructure?: ServiceFeeItemDTO[];
-      } | null;
+      const svc = t.serviceDoc || null;
       return {
         id: String(t._id),
         code: t.code,
         serviceName: svc?.name || 'General',
         servicePrice: typeof svc?.price === 'number' ? svc.price : null,
         serviceFeeStructure: getEffectiveServiceFees(svc || {}),
-        ownerName: (t.currentOwnerId as unknown as { name?: string } | null)?.name || null,
+        ownerName: t.ownerName || null,
         status: t.status,
         priority: t.priority,
         dueDate: t.dueDate.toISOString(),

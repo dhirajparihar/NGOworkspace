@@ -45,16 +45,19 @@ function toAuthUserDTO(
 
 export async function createUserSession(
   userId: string | Types.ObjectId,
-  options: { rememberMe?: boolean } = {}
+  options: { rememberMe?: boolean; timeoutMinutes?: number } = {}
 ): Promise<{ rawToken: string; expiresAt: Date; sessionId: string }> {
   await connectDB();
-  const settings = await getCachedWorkspaceSettings();
-  const timeoutMinutes = settings?.sessionTimeoutMinutes ?? 60;
+  let timeoutMinutes = options.timeoutMinutes;
+  if (!options.rememberMe && timeoutMinutes === undefined) {
+    const settings = await getCachedWorkspaceSettings();
+    timeoutMinutes = settings?.sessionTimeoutMinutes ?? 480;
+  }
 
   const now = new Date();
   const ttlMs = options.rememberMe
-    ? 7 * 24 * 60 * 60 * 1000
-    : timeoutMinutes * 60 * 1000;
+    ? 30 * 24 * 60 * 60 * 1000
+    : (timeoutMinutes ?? 480) * 60 * 1000;
   const expiresAt = new Date(now.getTime() + ttlMs);
 
   const hdrs = await headers();
@@ -162,7 +165,7 @@ async function lookupSessionUncached(): Promise<SessionLookupResult> {
   }
 
   if (!session.rememberMe) {
-    const inactivityMs = (settings?.sessionTimeoutMinutes ?? 60) * 60 * 1000;
+    const inactivityMs = (settings?.sessionTimeoutMinutes ?? 480) * 60 * 1000;
     if (now.getTime() - new Date(session.lastSeenAt).getTime() > inactivityMs) {
       await UserSession.updateOne({ _id: session._id }, { $set: { revokedAt: now } });
       return { status: 'unauthenticated', reason: 'expired' };
@@ -178,7 +181,7 @@ async function lookupSessionUncached(): Promise<SessionLookupResult> {
 
   // Throttle session & user activity writes to once per 60 seconds and slide non-rememberMe expiry
   if (now.getTime() - new Date(session.lastSeenAt).getTime() > 60_000) {
-    const inactivityMs = (settings?.sessionTimeoutMinutes ?? 60) * 60 * 1000;
+    const inactivityMs = (settings?.sessionTimeoutMinutes ?? 480) * 60 * 1000;
     const sessionUpdate: { lastSeenAt: Date; expiresAt?: Date } = { lastSeenAt: now };
     if (!session.rememberMe) {
       sessionUpdate.expiresAt = new Date(now.getTime() + inactivityMs);
@@ -229,7 +232,7 @@ export async function requirePageAuth(options?: {
   const res = await lookupSession();
   if (res.status !== 'authenticated') {
     if (res.reason === 'expired') {
-      redirect('/session-expired');
+      redirect('/login?state=session-expired');
     }
     if (res.reason === 'deactivated') {
       redirect('/login?state=deactivated');

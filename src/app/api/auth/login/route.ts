@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User } from '@/models';
 import { verifyPassword } from '@/lib/auth/password';
 import { createUserSession, setSessionCookie } from '@/lib/auth/session';
+import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
 import { loginSchema } from '@/lib/validation/auth';
 import { checkRateLimit, getRateLimitClientIp } from '@/lib/rate-limit';
 
@@ -54,7 +55,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await User.findOne({ email: identifier });
+    const [user, settings] = await Promise.all([
+      User.findOne({ email: identifier })
+        .select('_id name email phone title role status mustChangePassword passwordHash')
+        .lean(),
+      parsed.data.rememberMe ? Promise.resolve(null) : getCachedWorkspaceSettings(),
+    ]);
 
     if (!user) {
       await verifyPassword(parsed.data.password, DUMMY_SCRYPT_HASH);
@@ -97,12 +103,24 @@ export async function POST(req: NextRequest) {
 
     const { rawToken, expiresAt } = await createUserSession(user._id, {
       rememberMe: parsed.data.rememberMe,
+      timeoutMinutes: settings?.sessionTimeoutMinutes,
     });
     // Use a browser session cookie unless "Remember me" is checked so active users stay signed in via sliding DB timeout
     await setSessionCookie(rawToken, parsed.data.rememberMe ? expiresAt : undefined);
 
-    user.lastActivityAt = new Date();
-    await user.save();
+    const markActive = () =>
+      User.updateOne({ _id: user._id }, { $set: { lastActivityAt: new Date() } });
+    if (process.env.VITEST || process.env.NODE_ENV === 'test') {
+      await markActive();
+    } else {
+      try {
+        after(async () => {
+          await markActive().catch(() => {});
+        });
+      } catch {
+        void markActive().catch(() => {});
+      }
+    }
 
     const redirectTo = user.mustChangePassword
       ? '/change-password'

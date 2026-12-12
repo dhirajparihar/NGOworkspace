@@ -1,9 +1,17 @@
+import { Types } from 'mongoose';
 import { AppLink as Link } from '@/components/ui/AppLink';
 import { ArrowRight, ListChecks, Plus } from 'lucide-react';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
-import { Client, Task, TaskActivity } from '@/models';
+import {
+  Client,
+  ServiceCategory,
+  Task,
+  TaskActivity,
+  TaskPriority,
+  TaskStatus,
+} from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
@@ -16,6 +24,7 @@ export default async function EmployeeWorkspacePage() {
   const { user } = await requirePageAuth();
   await connectDB();
 
+  const userObjectId = new Types.ObjectId(user.id);
   const now = new Date();
   const todayIstKey = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -47,36 +56,136 @@ export default async function EmployeeWorkspacePage() {
       status: { $nin: ['COMPLETED', 'ARCHIVED'] },
       dueDate: { $gte: istStartOfDay, $lt: istEndOfDay },
     }),
-    Task.find({
-      currentOwnerId: user.id,
-      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
-    })
-      .select('code clientId serviceCategoryId status priority dueDate')
-      .populate('clientId', 'name')
-      .populate('serviceCategoryId', 'name')
-      .sort({ dueDate: 1 })
-      .limit(6)
-      .lean(),
-    Task.find({
-      currentOwnerId: null,
-      status: { $in: ['AVAILABLE', 'RELEASED'] },
-    })
-      .select('code clientId serviceCategoryId priority dueDate latestHandoverNote')
-      .populate('clientId', 'name')
-      .populate('serviceCategoryId', 'name')
-      .sort({ dueDate: 1 })
-      .limit(6)
-      .lean(),
+    Task.aggregate<{
+      _id: unknown;
+      code: string;
+      status: TaskStatus;
+      priority: TaskPriority;
+      dueDate: Date;
+      clientName?: string;
+      serviceName?: string;
+    }>([
+      {
+        $match: {
+          currentOwnerId: userObjectId,
+          status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+        },
+      },
+      { $sort: { dueDate: 1 } },
+      { $limit: 6 },
+      {
+        $lookup: {
+          from: Client.collection.collectionName,
+          localField: 'clientId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'clientDoc',
+        },
+      },
+      {
+        $lookup: {
+          from: ServiceCategory.collection.collectionName,
+          localField: 'serviceCategoryId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'serviceDoc',
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          code: 1,
+          status: 1,
+          priority: 1,
+          dueDate: 1,
+          clientName: { $arrayElemAt: ['$clientDoc.name', 0] },
+          serviceName: { $arrayElemAt: ['$serviceDoc.name', 0] },
+        },
+      },
+    ]),
+    Task.aggregate<{
+      _id: unknown;
+      code: string;
+      priority: TaskPriority;
+      progressPercent: number;
+      dueDate: Date;
+      latestHandoverNote?: { authorName: string; note: string } | null;
+      clientName?: string;
+      serviceName?: string;
+    }>([
+      {
+        $match: {
+          currentOwnerId: null,
+          status: { $in: ['AVAILABLE', 'RELEASED'] },
+        },
+      },
+      { $sort: { dueDate: 1 } },
+      { $limit: 6 },
+      {
+        $lookup: {
+          from: Client.collection.collectionName,
+          localField: 'clientId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'clientDoc',
+        },
+      },
+      {
+        $lookup: {
+          from: ServiceCategory.collection.collectionName,
+          localField: 'serviceCategoryId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'serviceDoc',
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          code: 1,
+          priority: 1,
+          progressPercent: 1,
+          dueDate: 1,
+          latestHandoverNote: 1,
+          clientName: { $arrayElemAt: ['$clientDoc.name', 0] },
+          serviceName: { $arrayElemAt: ['$serviceDoc.name', 0] },
+        },
+      },
+    ]),
     Task.countDocuments({
       currentOwnerId: null,
       status: { $in: ['AVAILABLE', 'RELEASED'] },
     }),
     Task.countDocuments({ currentOwnerId: user.id, status: 'COMPLETED' }),
-    TaskActivity.find({ actorId: user.id })
-      .populate('taskId', 'code')
-      .sort({ createdAt: -1 })
-      .limit(8)
-      .lean(),
+    TaskActivity.aggregate<{
+      _id: unknown;
+      taskId: unknown;
+      taskCode?: string;
+      note: string;
+      createdAt: Date;
+    }>([
+      { $match: { actorId: userObjectId } },
+      { $sort: { createdAt: -1 } },
+      { $limit: 8 },
+      {
+        $lookup: {
+          from: Task.collection.collectionName,
+          localField: 'taskId',
+          foreignField: '_id',
+          pipeline: [{ $project: { code: 1 } }],
+          as: 'taskDoc',
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          taskId: 1,
+          note: 1,
+          createdAt: 1,
+          taskCode: { $arrayElemAt: ['$taskDoc.code', 0] },
+        },
+      },
+    ]),
     Client.find({
       clientType: 'LEAD',
       status: 'ACTIVE',
@@ -233,11 +342,11 @@ export default async function EmployeeWorkspacePage() {
                                     {t.code}
                                   </span>
                                   <span className="font-label text-label-lg text-on-surface truncate">
-                                    {(t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable'}
+                                    {t.serviceName || 'Deliverable'}
                                   </span>
                                 </div>
                                 <span className="font-body text-body-sm text-on-surface-variant block truncate">
-                                  {(t.clientId as unknown as { name?: string })?.name}
+                                  {t.clientName}
                                 </span>
                               </Link>
                             </td>
@@ -294,9 +403,8 @@ export default async function EmployeeWorkspacePage() {
                 items={poolTasks.map((t) => ({
                   id: String(t._id),
                   code: t.code,
-                  clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
-                  serviceName:
-                    (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
+                  clientName: t.clientName || 'NGO Client',
+                  serviceName: t.serviceName || 'General',
                   progressPercent: t.progressPercent,
                   dueDate: t.dueDate.toISOString(),
                   handoverNote: t.latestHandoverNote
@@ -342,17 +450,15 @@ export default async function EmployeeWorkspacePage() {
                 </p>
               ) : (
                 <ol className="space-y-gutter-md border-l border-outline-variant ml-2 pl-gutter-md">
-                  {recentActivities.map((a) => {
-                    const t = a.taskId as unknown as { _id?: unknown; code?: string } | null;
-                    return (
+                  {recentActivities.map((a) => (
                       <li key={String(a._id)} className="text-body-sm">
                         <div className="flex items-center justify-between gap-2">
-                          {t?.code ? (
+                          {a.taskCode ? (
                             <Link
-                              href={`/tasks/${t._id}`}
+                              href={`/tasks/${a.taskId}`}
                               className="font-mono text-mono-sm text-primary hover:underline"
                             >
-                              {t.code}
+                              {a.taskCode}
                             </Link>
                           ) : (
                             <span className="font-label text-label-sm text-on-surface">Update</span>
@@ -363,8 +469,7 @@ export default async function EmployeeWorkspacePage() {
                         </div>
                         <p className="text-on-surface-variant mt-0.5">{a.note}</p>
                       </li>
-                    );
-                  })}
+                  ))}
                 </ol>
               )}
             </section>

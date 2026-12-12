@@ -35,7 +35,7 @@ async function seed() {
         allowEmployeeTransfer: true,
         requireAdminApprovalForCompletion: false,
         deadlineReminderHours: 24,
-        sessionTimeoutMinutes: 60,
+        sessionTimeoutMinutes: 480,
         defaultQuoteNotes:
           'Thank you for choosing NGOJankari (ngojankari.in) for your NGO registration and compliance needs.',
         defaultQuoteTerms:

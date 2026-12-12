@@ -1,8 +1,8 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Clock, Eye, EyeOff, Link2Off, Ban } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { BrandSupportFooter } from '@/components/ui/BrandSupportFooter';
@@ -43,21 +43,59 @@ const QUERY_STATE_MAP: Record<string, BannerState> = {
   },
 };
 
+const LAST_EMAIL_STORAGE_KEY = 'nj_last_login_email';
+
 function LoginFormContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const stateParam = searchParams.get('state') || '';
   const nextParam = searchParams.get('next') || '';
 
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string }>({});
   const [banner, setBanner] = useState<BannerState | null>(
     stateParam && QUERY_STATE_MAP[stateParam] ? QUERY_STATE_MAP[stateParam] : null
   );
+
+  useEffect(() => {
+    try {
+      const savedEmail = window.localStorage.getItem(LAST_EMAIL_STORAGE_KEY);
+      if (savedEmail) {
+        setIdentifier(savedEmail);
+        setTimeout(() => passwordInputRef.current?.focus(), 0);
+      }
+    } catch {
+      // Ignore storage access errors.
+    }
+
+    // Warm up Vercel serverless function + MongoDB connection pool while user types
+    fetch('/api/health', { cache: 'no-store' }).catch(() => {});
+
+    // Auto-skip login if a valid active session already exists
+    if (!stateParam) {
+      fetch('/api/auth/me', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const user = data?.user;
+          if (!user) return;
+          const isSafeRelativeNext =
+            Boolean(nextParam) && nextParam.startsWith('/') && !/^\/[/\\]/.test(nextParam);
+          const target = user.mustChangePassword
+            ? '/change-password'
+            : isSafeRelativeNext
+              ? nextParam
+              : user.role === 'ADMIN'
+                ? '/admin'
+                : '/workspace';
+          window.location.assign(target);
+        })
+        .catch(() => {});
+    }
+  }, [nextParam, stateParam]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -97,6 +135,12 @@ function LoginFormContent() {
         return;
       }
 
+      try {
+        window.localStorage.setItem(LAST_EMAIL_STORAGE_KEY, identifier.trim());
+      } catch {
+        // Ignore storage access errors.
+      }
+
       const isSafeRelativeNext =
         Boolean(nextParam) &&
         nextParam!.startsWith('/') &&
@@ -105,8 +149,7 @@ function LoginFormContent() {
         isSafeRelativeNext && !data.user?.mustChangePassword
           ? nextParam!
           : data.redirectTo || '/';
-      router.push(target);
-      router.refresh();
+      window.location.assign(target);
     } catch {
       setBanner({
         tone: 'error',
@@ -193,6 +236,7 @@ function LoginFormContent() {
                 </label>
                 <div className="relative flex items-center">
                   <input
+                    ref={passwordInputRef}
                     id="password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}

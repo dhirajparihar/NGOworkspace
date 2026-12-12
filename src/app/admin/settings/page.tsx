@@ -1,7 +1,10 @@
+import { Types } from 'mongoose';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
 import {
+  Client,
+  ServiceCategory,
   Task,
   TaskActivity,
   UserSession,
@@ -14,6 +17,7 @@ import { AdminHistoryRowDTO, AdminSettingsView } from '@/components/settings/Adm
 export default async function AdminSettingsPage() {
   const { user, sessionId } = await requirePageAuth({ role: 'ADMIN' });
   await connectDB();
+  const userObjectId = new Types.ObjectId(user.id);
 
   const [counts, settingsDoc, sessions, completedTasks, releasedLogs] =
     await Promise.all([
@@ -22,52 +26,113 @@ export default async function AdminSettingsPage() {
       UserSession.find({ userId: user.id, revokedAt: null, expiresAt: { $gt: new Date() } })
         .sort({ lastSeenAt: -1 })
         .lean(),
-      Task.find({ currentOwnerId: user.id, status: 'COMPLETED' })
-        .populate('clientId', 'name')
-        .populate('serviceCategoryId', 'name')
-        .sort({ completedAt: -1 })
-        .limit(20)
-        .lean(),
-      TaskActivity.find({ actorId: user.id, actionType: 'RELEASED' })
-        .populate({
-          path: 'taskId',
-          populate: [
-            { path: 'clientId', select: 'name' },
-            { path: 'serviceCategoryId', select: 'name' },
-          ],
-        })
-        .sort({ createdAt: -1 })
-        .limit(20)
-        .lean(),
+      Task.aggregate<{
+        _id: Types.ObjectId;
+        code: string;
+        completedAt?: Date | null;
+        lastUpdatedAt: Date;
+        clientName?: string;
+        serviceName?: string;
+      }>([
+        { $match: { currentOwnerId: userObjectId, status: 'COMPLETED' } },
+        { $sort: { completedAt: -1 } },
+        { $limit: 20 },
+        {
+          $lookup: {
+            from: Client.collection.collectionName,
+            localField: 'clientId',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1 } }],
+            as: 'clientDoc',
+          },
+        },
+        {
+          $lookup: {
+            from: ServiceCategory.collection.collectionName,
+            localField: 'serviceCategoryId',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1 } }],
+            as: 'serviceDoc',
+          },
+        },
+        {
+          $project: {
+            _id: 1,
+            code: 1,
+            completedAt: 1,
+            lastUpdatedAt: 1,
+            clientName: { $arrayElemAt: ['$clientDoc.name', 0] },
+            serviceName: { $arrayElemAt: ['$serviceDoc.name', 0] },
+          },
+        },
+      ]),
+      TaskActivity.aggregate<{
+        taskId: Types.ObjectId;
+        createdAt: Date;
+        code?: string;
+        clientName?: string;
+        serviceName?: string;
+      }>([
+        { $match: { actorId: userObjectId, actionType: 'RELEASED' } },
+        { $sort: { createdAt: -1 } },
+        { $limit: 20 },
+        {
+          $lookup: {
+            from: Task.collection.collectionName,
+            localField: 'taskId',
+            foreignField: '_id',
+            pipeline: [{ $project: { code: 1, clientId: 1, serviceCategoryId: 1 } }],
+            as: 'taskDoc',
+          },
+        },
+        { $unwind: { path: '$taskDoc', preserveNullAndEmptyArrays: false } },
+        {
+          $lookup: {
+            from: Client.collection.collectionName,
+            localField: 'taskDoc.clientId',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1 } }],
+            as: 'clientDoc',
+          },
+        },
+        {
+          $lookup: {
+            from: ServiceCategory.collection.collectionName,
+            localField: 'taskDoc.serviceCategoryId',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1 } }],
+            as: 'serviceDoc',
+          },
+        },
+        {
+          $project: {
+            taskId: '$taskDoc._id',
+            createdAt: 1,
+            code: '$taskDoc.code',
+            clientName: { $arrayElemAt: ['$clientDoc.name', 0] },
+            serviceName: { $arrayElemAt: ['$serviceDoc.name', 0] },
+          },
+        },
+      ]),
     ]);
 
   const workHistory: AdminHistoryRowDTO[] = [
     ...completedTasks.map((t) => ({
       id: String(t._id),
       code: t.code,
-      serviceName: (t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable',
-      clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
+      serviceName: t.serviceName || 'Deliverable',
+      clientName: t.clientName || 'NGO Client',
       outcome: 'Completed' as const,
       date: (t.completedAt || t.lastUpdatedAt).toISOString(),
     })),
-    ...releasedLogs
-      .filter((a) => Boolean(a.taskId))
-      .map((a) => {
-        const t = a.taskId as unknown as {
-          _id: unknown;
-          code: string;
-          clientId?: { name?: string };
-          serviceCategoryId?: { name?: string };
-        };
-        return {
-          id: String(t._id),
-          code: t.code,
-          serviceName: t.serviceCategoryId?.name || 'Deliverable',
-          clientName: t.clientId?.name || 'NGO Client',
-          outcome: 'Released with Handover' as const,
-          date: a.createdAt.toISOString(),
-        };
-      }),
+    ...releasedLogs.map((a) => ({
+      id: String(a.taskId),
+      code: a.code || '',
+      serviceName: a.serviceName || 'Deliverable',
+      clientName: a.clientName || 'NGO Client',
+      outcome: 'Released with Handover' as const,
+      date: a.createdAt.toISOString(),
+    })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (

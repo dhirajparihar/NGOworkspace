@@ -53,7 +53,7 @@ const WorkspaceSettingsSchema = new Schema<IWorkspaceSettings>(
     allowEmployeeTransfer: { type: Boolean, default: true },
     requireAdminApprovalForCompletion: { type: Boolean, default: false },
     deadlineReminderHours: { type: Number, enum: [24, 48, 72], default: 24 },
-    sessionTimeoutMinutes: { type: Number, enum: [30, 60, 240, 480], default: 60 },
+    sessionTimeoutMinutes: { type: Number, enum: [30, 60, 240, 480], default: 480 },
     bankName: { type: String, default: '' },
     accountName: { type: String, default: '' },
     accountNumber: { type: String, default: '' },
