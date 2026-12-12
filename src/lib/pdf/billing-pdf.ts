@@ -33,6 +33,23 @@ const COLOR_LIGHT_BG: [number, number, number] = [241, 245, 249]; // #F1F5F9
 const COLOR_BORDER: [number, number, number] = [203, 213, 225]; // #CBD5E1
 const COLOR_ACCENT: [number, number, number] = [22, 101, 52]; // #166534
 
+export function sanitizePdfText(value: string | null | undefined): string {
+  if (!value) return '';
+  return value
+    .normalize('NFKD')
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[\u2013\u2014\u2015\u2212]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\u20B9/g, 'Rs.')
+    .replace(/[*_`~]+/g, '')
+    .replace(/[^\x20-\x7E\n\r\t]/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function formatRs(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   return `Rs. ${new Intl.NumberFormat('en-IN', {
@@ -64,7 +81,7 @@ function addPageFooters(doc: jsPDF, label: string) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...COLOR_MUTED);
-    doc.text(label, MARGIN_X, PAGE_H - 8);
+    doc.text(sanitizePdfText(label), MARGIN_X, PAGE_H - 8);
     doc.text(`Page ${i} of ${totalPages}`, PAGE_W - MARGIN_X, PAGE_H - 8, { align: 'right' });
   }
 }
@@ -94,7 +111,10 @@ function drawDocumentHeader(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(...COLOR_DARK);
-  const nameLines = doc.splitTextToSize(profile.consultancyName.toUpperCase(), maxTextW) as string[];
+  const nameLines = doc.splitTextToSize(
+    sanitizePdfText(profile.consultancyName).toUpperCase(),
+    maxTextW
+  ) as string[];
   doc.text(nameLines, textX, leftY);
   leftY += nameLines.length * 5.2 + 1;
 
@@ -102,16 +122,16 @@ function drawDocumentHeader(
   doc.setFontSize(9);
   doc.setTextColor(...COLOR_MUTED);
   if (profile.address) {
-    const addrLines = doc.splitTextToSize(profile.address, maxTextW) as string[];
+    const addrLines = doc.splitTextToSize(sanitizePdfText(profile.address), maxTextW) as string[];
     doc.text(addrLines, textX, leftY);
     leftY += addrLines.length * 4.2;
   }
   if (profile.phone) {
-    doc.text(`Phone: ${profile.phone}`, textX, leftY);
+    doc.text(`Phone: ${sanitizePdfText(profile.phone)}`, textX, leftY);
     leftY += 4.2;
   }
   if (profile.contactEmail) {
-    doc.text(`Email: ${profile.contactEmail}`, textX, leftY);
+    doc.text(`Email: ${sanitizePdfText(profile.contactEmail)}`, textX, leftY);
     leftY += 4.2;
   }
 
@@ -119,21 +139,21 @@ function drawDocumentHeader(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
   doc.setTextColor(...COLOR_DARK);
-  doc.text(opts.docHeading, PAGE_W - MARGIN_X, 20, { align: 'right' });
+  doc.text(sanitizePdfText(opts.docHeading), PAGE_W - MARGIN_X, 20, { align: 'right' });
 
   doc.setFontSize(10.5);
   doc.setTextColor(...COLOR_HEAD_BG);
-  doc.text(`# ${opts.code}`, PAGE_W - MARGIN_X, 26.5, { align: 'right' });
+  doc.text(`# ${sanitizePdfText(opts.code)}`, PAGE_W - MARGIN_X, 26.5, { align: 'right' });
 
   let rightY = 33;
   doc.setFontSize(8.8);
   for (const row of opts.metaLines) {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...COLOR_MUTED);
-    doc.text(`${row.label}:`, PAGE_W - MARGIN_X - 36, rightY, { align: 'right' });
+    doc.text(`${sanitizePdfText(row.label)}:`, PAGE_W - MARGIN_X - 36, rightY, { align: 'right' });
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...COLOR_DARK);
-    doc.text(row.value, PAGE_W - MARGIN_X, rightY, { align: 'right' });
+    doc.text(sanitizePdfText(row.value), PAGE_W - MARGIN_X, rightY, { align: 'right' });
     rightY += 4.5;
   }
 
@@ -174,14 +194,20 @@ function drawClientBlock(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...COLOR_DARK);
-  doc.text(client.name, MARGIN_X, y);
+  const clientNameLines = doc.splitTextToSize(
+    sanitizePdfText(client.name) || 'NGO Client',
+    rightSide ? 102 : CONTENT_W
+  ) as string[];
+  doc.text(clientNameLines, MARGIN_X, y);
 
+  let rightValueLines: string[] = [];
   if (rightSide) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
-    doc.text(rightSide.value, PAGE_W - MARGIN_X, y, { align: 'right' });
+    rightValueLines = doc.splitTextToSize(sanitizePdfText(rightSide.value), 72) as string[];
+    doc.text(rightValueLines, PAGE_W - MARGIN_X, y, { align: 'right' });
   }
-  y += 4.8;
+  y += Math.max(clientNameLines.length, rightValueLines.length, 1) * 4.8;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.8);
@@ -189,21 +215,25 @@ function drawClientBlock(
 
   const details: string[] = [];
   if (client.orgTypeLabel || client.regNo) {
-    const regPart = client.regNo ? `Reg. No: ${client.regNo}` : '';
-    const typePart = client.orgTypeLabel ? `${client.orgTypeLabel}` : '';
+    const regPart = client.regNo ? `Reg. No: ${sanitizePdfText(client.regNo)}` : '';
+    const typePart = client.orgTypeLabel ? sanitizePdfText(client.orgTypeLabel) : '';
     details.push([typePart, regPart].filter(Boolean).join('  |  '));
   }
   if (client.contactPerson) {
-    details.push(`Attn: ${client.contactPerson}`);
+    details.push(`Attn: ${sanitizePdfText(client.contactPerson)}`);
   }
-  const contactLine = [client.city, client.phone, client.email].filter(Boolean).join('  |  ');
+  const contactLine = [client.city, client.phone, client.email]
+    .map((v) => sanitizePdfText(v))
+    .filter(Boolean)
+    .join('  |  ');
   if (contactLine) {
     details.push(contactLine);
   }
 
   for (const line of details) {
-    doc.text(line, MARGIN_X, y);
-    y += 4.2;
+    const wrapped = doc.splitTextToSize(line, CONTENT_W) as string[];
+    doc.text(wrapped, MARGIN_X, y);
+    y += wrapped.length * 4.2;
   }
 
   return y + 5;
@@ -222,38 +252,49 @@ function drawBankAndTerms(
   let y = startY;
 
   if (opts.requiredDocs && opts.requiredDocs.length > 0) {
-    const boxH = 12 + opts.requiredDocs.length * 4.4;
-    y = ensureSpace(doc, y, Math.min(boxH, 55));
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...COLOR_DARK);
-    doc.text('Required Documents Checklist (Upon Approval)', MARGIN_X, y);
-    y += 5;
+    const cleanDocs = opts.requiredDocs
+      .map((docName) => sanitizePdfText(docName))
+      .filter(Boolean);
+    if (cleanDocs.length > 0) {
+      y = ensureSpace(doc, y, 16);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(...COLOR_DARK);
+      doc.text('Required Documents Checklist (Upon Approval)', MARGIN_X, y);
+      y += 5;
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.6);
-    doc.setTextColor(...COLOR_MUTED);
-    opts.requiredDocs.forEach((docName, idx) => {
-      y = ensureSpace(doc, y, 5);
-      doc.text(`${idx + 1}. ${docName}`, MARGIN_X + 2, y);
-      y += 4.4;
-    });
-    y += 4;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.6);
+      doc.setTextColor(...COLOR_MUTED);
+      cleanDocs.forEach((docName, idx) => {
+        const prefix = `${idx + 1}. `;
+        const wrapped = doc.splitTextToSize(`${prefix}${docName}`, CONTENT_W - 4) as string[];
+        y = ensureSpace(doc, y, wrapped.length * 4.3 + 2);
+        wrapped.forEach((line, lineIdx) => {
+          doc.text(line, lineIdx === 0 ? MARGIN_X + 2 : MARGIN_X + 6, y);
+          y += 4.3;
+        });
+      });
+      y += 4;
+    }
   }
 
   if (opts.notes?.trim()) {
-    const noteLines = doc.splitTextToSize(opts.notes.trim(), CONTENT_W) as string[];
-    y = ensureSpace(doc, y, 10 + noteLines.length * 4.2);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...COLOR_DARK);
-    doc.text('Notes', MARGIN_X, y);
-    y += 4.8;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.6);
-    doc.setTextColor(...COLOR_MUTED);
-    doc.text(noteLines, MARGIN_X, y);
-    y += noteLines.length * 4.2 + 5;
+    const cleanNotes = sanitizePdfText(opts.notes);
+    if (cleanNotes) {
+      const noteLines = doc.splitTextToSize(cleanNotes, CONTENT_W) as string[];
+      y = ensureSpace(doc, y, 10 + noteLines.length * 4.2);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(...COLOR_DARK);
+      doc.text('Notes', MARGIN_X, y);
+      y += 4.8;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.6);
+      doc.setTextColor(...COLOR_MUTED);
+      doc.text(noteLines, MARGIN_X, y);
+      y += noteLines.length * 4.2 + 5;
+    }
   }
 
   const hasBank = Boolean(
@@ -274,15 +315,15 @@ function drawBankAndTerms(
     doc.setFontSize(8.4);
     doc.setTextColor(...COLOR_MUTED);
     const line1 = [
-      profile.accountName ? `Account Name: ${profile.accountName}` : '',
-      profile.bankName ? `Bank: ${profile.bankName}` : '',
+      profile.accountName ? `Account Name: ${sanitizePdfText(profile.accountName)}` : '',
+      profile.bankName ? `Bank: ${sanitizePdfText(profile.bankName)}` : '',
     ]
       .filter(Boolean)
       .join('   |   ');
     const line2 = [
-      profile.accountNumber ? `A/c No: ${profile.accountNumber}` : '',
-      profile.ifscCode ? `IFSC: ${profile.ifscCode}` : '',
-      profile.upiId ? `UPI ID: ${profile.upiId}` : '',
+      profile.accountNumber ? `A/c No: ${sanitizePdfText(profile.accountNumber)}` : '',
+      profile.ifscCode ? `IFSC: ${sanitizePdfText(profile.ifscCode)}` : '',
+      profile.upiId ? `UPI ID: ${sanitizePdfText(profile.upiId)}` : '',
     ]
       .filter(Boolean)
       .join('   |   ');
@@ -293,18 +334,21 @@ function drawBankAndTerms(
   }
 
   if (opts.terms?.trim()) {
-    const termLines = doc.splitTextToSize(opts.terms.trim(), CONTENT_W) as string[];
-    y = ensureSpace(doc, y, 10 + termLines.length * 4.2);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...COLOR_DARK);
-    doc.text('Terms & Conditions', MARGIN_X, y);
-    y += 4.8;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.4);
-    doc.setTextColor(...COLOR_MUTED);
-    doc.text(termLines, MARGIN_X, y);
-    y += termLines.length * 4.2 + 8;
+    const cleanTerms = sanitizePdfText(opts.terms);
+    if (cleanTerms) {
+      const termLines = doc.splitTextToSize(cleanTerms, CONTENT_W) as string[];
+      y = ensureSpace(doc, y, 10 + termLines.length * 4.2);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(...COLOR_DARK);
+      doc.text('Terms & Conditions', MARGIN_X, y);
+      y += 4.8;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.4);
+      doc.setTextColor(...COLOR_MUTED);
+      doc.text(termLines, MARGIN_X, y);
+      y += termLines.length * 4.2 + 8;
+    }
   }
 
   y = ensureSpace(doc, y, 18);
@@ -358,8 +402,14 @@ export function buildQuotationPdf(quotation: QuotationDTO, profile: BillingProfi
     { label: 'Proposal Subject', value: quotation.title }
   );
 
+  const hasChecklistSection = quotation.includedRequiredDocs.length > 0;
   const tableBody = quotation.lineItems.map((li, idx) => {
-    const desc = li.description ? `${li.title}\n${li.description}` : li.title;
+    const cleanTitle = sanitizePdfText(li.title);
+    let cleanDescription = sanitizePdfText(li.description);
+    if (hasChecklistSection && /^required docs:/i.test(cleanDescription)) {
+      cleanDescription = '';
+    }
+    const desc = cleanDescription ? `${cleanTitle}\n${cleanDescription}` : cleanTitle;
     return [
       String(idx + 1),
       desc,
@@ -506,18 +556,24 @@ export function buildInvoicePdf(payment: PaymentRecordDTO, profile: BillingProfi
 
   const rows =
     payment.lineItems && payment.lineItems.length > 0
-      ? payment.lineItems.map((li, idx) => [
-          String(idx + 1),
-          li.description ? `${li.title}\n${li.description}` : li.title,
-          QUOTATION_FEE_TYPE_LABELS[li.feeType] || 'Professional Fee',
-          String(li.qty),
-          formatRs(li.rate),
-          formatRs(li.amount),
-        ])
+      ? payment.lineItems.map((li, idx) => {
+          const cleanTitle = sanitizePdfText(li.title);
+          const cleanDesc = sanitizePdfText(li.description);
+          return [
+            String(idx + 1),
+            cleanDesc ? `${cleanTitle}\n${cleanDesc}` : cleanTitle,
+            QUOTATION_FEE_TYPE_LABELS[li.feeType] || 'Professional Fee',
+            String(li.qty),
+            formatRs(li.rate),
+            formatRs(li.amount),
+          ];
+        })
       : [
           [
             '1',
-            payment.taskCode ? `${payment.title} (${payment.taskCode})` : payment.title,
+            sanitizePdfText(
+              payment.taskCode ? `${payment.title} (${payment.taskCode})` : payment.title
+            ),
             'Consultancy Fee',
             '1',
             formatRs(payment.billedAmount + (payment.discount || 0)),
@@ -618,10 +674,10 @@ export function buildInvoicePdf(payment: PaymentRecordDTO, profile: BillingProfi
       startY: y,
       head: [['Receipt No.', 'Date', 'Mode', 'UTR / Reference', 'Amount']],
       body: payment.installments.map((inst, i) => [
-        inst.receiptNo || `RCP-${payment.code}-${i + 1}`,
+        sanitizePdfText(inst.receiptNo || `RCP-${payment.code}-${i + 1}`),
         formatDate(inst.paidAt),
         PAYMENT_MODE_LABELS[inst.mode] || inst.mode,
-        inst.reference || '-',
+        sanitizePdfText(inst.reference) || '-',
         formatRs(inst.amount),
       ]),
       theme: 'striped',
@@ -709,19 +765,19 @@ export function buildReceiptPdf(
     startY: y,
     head: [['Particulars', 'Details']],
     body: [
-      ['Against Invoice', `${payment.code} — ${payment.title}`],
-      ...(payment.taskCode ? [['Linked Task', payment.taskCode]] : []),
+      ['Against Invoice', sanitizePdfText(`${payment.code} - ${payment.title}`)],
+      ...(payment.taskCode ? [['Linked Task', sanitizePdfText(payment.taskCode)]] : []),
       ['Payment Date', formatDate(installment.paidAt)],
       ['Payment Mode', PAYMENT_MODE_LABELS[installment.mode] || installment.mode],
-      ['UTR / Reference No.', installment.reference || 'N/A'],
-      ...(installment.note ? [['Receipt Note', installment.note]] : []),
+      ['UTR / Reference No.', sanitizePdfText(installment.reference) || 'N/A'],
+      ...(installment.note ? [['Receipt Note', sanitizePdfText(installment.note)]] : []),
       ['Total Invoice Billed', formatRs(payment.billedAmount)],
       ['Total Paid To Date', formatRs(payment.paidAmount)],
       [
         'Remaining Balance',
         payment.balanceAmount > 0 ? formatRs(payment.balanceAmount) : 'Rs. 0.00 (Settled in Full)',
       ],
-      ['Recorded By', installment.recordedByName],
+      ['Recorded By', sanitizePdfText(installment.recordedByName)],
     ],
     theme: 'grid',
     margin: { left: MARGIN_X, right: MARGIN_X },

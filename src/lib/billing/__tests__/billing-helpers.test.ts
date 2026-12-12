@@ -6,6 +6,7 @@ import {
   buildWhatsAppReceiptUrl,
 } from '../whatsapp-messages';
 import { formatPaymentReminderMessage } from '@/lib/utils';
+import { sanitizePdfText } from '@/lib/pdf/billing-pdf';
 import { createQuotationSchema } from '@/lib/validation/quotation';
 
 describe('NGO Billing & Quotation Pure Helpers', () => {
@@ -152,5 +153,11 @@ describe('NGO Billing & Quotation Pure Helpers', () => {
     expect(receiptWa.message).toContain('RCP-101');
     expect(receiptWa.message).toContain('INV-101');
     expect(receiptWa.message).toContain('₹2,500');
+  });
+
+  it('sanitizes markdown and non-WinAnsi Unicode characters for jsPDF Helvetica rendering', () => {
+    const dirty = '**Registration Certificate (RC)** – Copy’s “Official” ₹10,000 📄';
+    const cleaned = sanitizePdfText(dirty);
+    expect(cleaned).toBe('Registration Certificate (RC) - Copy\'s "Official" Rs.10,000');
   });
 });

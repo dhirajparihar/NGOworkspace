@@ -134,17 +134,13 @@ export function expandServiceToLineItems(service: {
   rate: number;
 }> {
   const fees = getEffectiveServiceFees(service);
-  const docsHint =
-    service.requiredDocuments && service.requiredDocuments.length > 0
-      ? `Required docs: ${service.requiredDocuments.join(', ')}`
-      : '';
 
   if (fees.length === 0) {
     return [
       {
         serviceCategoryId: service.id,
         title: service.name.slice(0, 160),
-        description: docsHint,
+        description: '',
         feeType: 'PROFESSIONAL',
         qty: 1,
         rate: 0,
@@ -152,7 +148,7 @@ export function expandServiceToLineItems(service: {
     ];
   }
 
-  return fees.map((item, idx) => {
+  return fees.map((item) => {
     const isGenericSingle =
       fees.length === 1 &&
       (item.label.toLowerCase() === 'consultancy fee' ||
@@ -161,7 +157,7 @@ export function expandServiceToLineItems(service: {
     return {
       serviceCategoryId: service.id,
       title: rawTitle.slice(0, 160),
-      description: idx === 0 ? docsHint : '',
+      description: '',
       feeType: item.feeType,
       qty: 1,
       rate: item.amount,

@@ -117,6 +117,7 @@ describe('Service validation & INR formatting', () => {
     expect(expanded).toHaveLength(2);
     expect(expanded[0]).toMatchObject({
       title: 'NGO Trust Registration — Consultancy Fee',
+      description: '',
       feeType: 'PROFESSIONAL',
       rate: 8000,
     });
