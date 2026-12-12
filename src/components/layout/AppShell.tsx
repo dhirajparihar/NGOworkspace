@@ -398,15 +398,6 @@ export function AppShell({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md transition-colors duration-state-change"
-        >
-          {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          <span>{dark ? 'Light theme' : 'Dark theme'}</span>
-        </button>
-
         <div className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded hover:bg-surface-container transition-colors duration-state-change">
           <div className="w-7 h-7 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
             <span className="font-label text-label-sm">{getInitials(user.name)}</span>
@@ -415,16 +406,31 @@ export function AppShell({
             <p className="font-label text-label-md text-on-surface truncate">{user.name}</p>
             <p className="font-body text-body-sm text-outline truncate">{user.title}</p>
           </div>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={loggingOut}
-            title="Sign out"
-            aria-label="Sign out"
-            className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0 disabled:opacity-50"
-          >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0"
+            >
+              {dark ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={loggingOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0 disabled:opacity-50"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
