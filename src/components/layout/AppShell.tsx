@@ -12,7 +12,6 @@ import {
   FileText,
   History,
   IndianRupee,
-  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -28,6 +27,7 @@ import {
 import { cn, getInitials } from '@/lib/utils';
 import { AuthUserDTO } from '@/lib/auth/session';
 import { NumericBadge } from '@/components/ui/Badge';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { CommandPalette } from './CommandPalette';
 
 interface NavItem {
@@ -262,9 +262,7 @@ export function AppShell({
             prefetch={false}
             className="flex items-center gap-gutter-sm min-w-0"
           >
-            <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary shrink-0">
-              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            </div>
+            <BrandLogo size="compact" />
             <span className="font-headline text-headline-sm text-on-surface whitespace-nowrap truncate">
               NJI Manager
             </span>
@@ -391,9 +389,7 @@ export function AppShell({
             <Menu className="w-5 h-5" aria-hidden="true" />
           </button>
           <div className="flex items-center gap-gutter-sm">
-            <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary">
-              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            </div>
+            <BrandLogo size="compact" />
             <span className="font-headline text-headline-sm text-on-surface">NJI Manager</span>
           </div>
         </div>

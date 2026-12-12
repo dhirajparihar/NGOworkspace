@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Layers } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { cn } from '@/lib/utils';
 
 export function ErrorStateView({
@@ -28,9 +28,7 @@ export function ErrorStateView({
     <div className="min-h-screen flex flex-col justify-between bg-background">
       <header className="h-[52px] px-gutter-lg lg:px-gutter-xl border-b border-outline-variant bg-surface flex items-center justify-between">
         <div className="flex items-center gap-gutter-sm">
-          <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary">
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-          </div>
+          <BrandLogo size="compact" />
           <span className="font-headline text-headline-sm text-on-surface">NJI Manager</span>
         </div>
         <Link href="/" className="font-label text-label-md text-primary hover:underline">

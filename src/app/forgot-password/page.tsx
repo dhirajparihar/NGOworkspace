@@ -3,7 +3,8 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, Layers, Link2Off, MailCheck } from 'lucide-react';
+import { ArrowLeft, Link2Off, MailCheck } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Button } from '@/components/ui/Button';
 
 function ForgotPasswordContent() {
@@ -52,10 +53,8 @@ function ForgotPasswordContent() {
             className="w-full bg-surface border border-outline-variant rounded-md p-gutter-xl sm:p-section flex flex-col gap-gutter-xl"
           >
             <div className="flex flex-col gap-gutter-lg">
-              <div className="flex items-center gap-gutter-sm">
-                <div className="w-8 h-8 rounded bg-primary flex items-center justify-center text-on-primary shrink-0">
-                  <Layers className="w-[18px] h-[18px]" aria-hidden="true" />
-                </div>
+              <div className="flex items-center gap-gutter-md">
+                <BrandLogo size="auth" />
                 <span className="font-headline text-headline-md text-on-surface">
                   NJI Manager
                 </span>

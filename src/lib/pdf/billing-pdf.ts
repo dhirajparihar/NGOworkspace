@@ -3,6 +3,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { amountToIndianWords } from '@/lib/billing/amount-in-words';
+import { NGO_LOGO_DATA_URI, NGO_LOGO_HEIGHT, NGO_LOGO_WIDTH } from './logo-data';
 import { BillingProfileDTO } from '@/lib/billing/billing-types';
 import { QuotationDTO } from '@/lib/billing/quotation-helpers';
 import { PaymentInstallmentDTO, PaymentRecordDTO } from '@/lib/payments/payment-helpers';
@@ -77,28 +78,40 @@ function drawDocumentHeader(
     metaLines: Array<{ label: string; value: string }>;
   }
 ): number {
+  const logoH = 14;
+  const logoW = logoH * (NGO_LOGO_WIDTH / NGO_LOGO_HEIGHT);
+  let hasLogo = false;
+  try {
+    doc.addImage(NGO_LOGO_DATA_URI, 'PNG', MARGIN_X, 13, logoW, logoH);
+    hasLogo = true;
+  } catch {
+    hasLogo = false;
+  }
+
+  const textX = hasLogo ? MARGIN_X + logoW + 4 : MARGIN_X;
+  const maxTextW = hasLogo ? 82 : 112;
   let leftY = 18;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(...COLOR_DARK);
-  const nameLines = doc.splitTextToSize(profile.consultancyName.toUpperCase(), 112) as string[];
-  doc.text(nameLines, MARGIN_X, leftY);
+  const nameLines = doc.splitTextToSize(profile.consultancyName.toUpperCase(), maxTextW) as string[];
+  doc.text(nameLines, textX, leftY);
   leftY += nameLines.length * 5.2 + 1;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(...COLOR_MUTED);
   if (profile.address) {
-    const addrLines = doc.splitTextToSize(profile.address, 112) as string[];
-    doc.text(addrLines, MARGIN_X, leftY);
+    const addrLines = doc.splitTextToSize(profile.address, maxTextW) as string[];
+    doc.text(addrLines, textX, leftY);
     leftY += addrLines.length * 4.2;
   }
   if (profile.phone) {
-    doc.text(`Phone: ${profile.phone}`, MARGIN_X, leftY);
+    doc.text(`Phone: ${profile.phone}`, textX, leftY);
     leftY += 4.2;
   }
   if (profile.contactEmail) {
-    doc.text(`Email: ${profile.contactEmail}`, MARGIN_X, leftY);
+    doc.text(`Email: ${profile.contactEmail}`, textX, leftY);
     leftY += 4.2;
   }
 
@@ -124,7 +137,8 @@ function drawDocumentHeader(
     rightY += 4.5;
   }
 
-  const bottomY = Math.max(leftY, rightY) + 4;
+  const logoBottomY = hasLogo ? 13 + logoH + 2 : 0;
+  const bottomY = Math.max(leftY, rightY, logoBottomY) + 4;
   doc.setDrawColor(...COLOR_BORDER);
   doc.setLineWidth(0.4);
   doc.line(MARGIN_X, bottomY, PAGE_W - MARGIN_X, bottomY);

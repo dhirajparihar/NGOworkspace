@@ -10,8 +10,8 @@ import {
   Circle,
   Eye,
   EyeOff,
-  Layers,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Button } from '@/components/ui/Button';
 import { validatePasswordStrength } from '@/lib/auth/password-rules';
 import { cn } from '@/lib/utils';
@@ -106,10 +106,8 @@ function ChangePasswordContent() {
           >
             <div className="flex flex-col gap-gutter-lg">
               <div className="flex items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm">
-                  <div className="w-8 h-8 rounded bg-primary flex items-center justify-center text-on-primary shrink-0">
-                    <Layers className="w-[18px] h-[18px]" aria-hidden="true" />
-                  </div>
+                <div className="flex items-center gap-gutter-md">
+                  <BrandLogo size="auth" />
                   <span className="font-headline text-headline-md text-on-surface">
                     NJI Manager
                   </span>
