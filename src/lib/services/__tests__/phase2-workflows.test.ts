@@ -10,7 +10,7 @@ import {
   UserSession,
   WorkspaceSettings,
 } from '@/models';
-import { hashPassword } from '@/lib/auth/password';
+import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import {
   addTaskProgressUpdate,
   changeTaskStatus,
@@ -24,7 +24,12 @@ import {
 } from '@/lib/services/task-service';
 import { getTasksWorkspaceData } from '@/lib/services/task-view-service';
 import { getShellCounts } from '@/lib/services/shell-counts';
-import { deactivateEmployeeAccount } from '@/lib/services/employee-service';
+import {
+  createEmployeeAccount,
+  deactivateEmployeeAccount,
+  getEmployeeWorkloadMap,
+  resetEmployeePassword,
+} from '@/lib/services/employee-service';
 import { encryptCredentialList } from '@/lib/auth/credentials-crypto';
 import { getClientDetailPageData } from '@/lib/services/client-view-service';
 
@@ -386,5 +391,62 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
       { key: 'default' },
       { $set: { allowEmployeeTransfer: true, requireAdminApprovalForCompletion: false } }
     );
+  });
+
+  it('creates employee with direct strong password (no forced change by default), resets password + revokes sessions, and counts overdue workload', async () => {
+    const { user: empDoc, password } = await createEmployeeAccount({
+      name: 'Direct Pass Employee',
+      email: 'direct.pass@ngojankari.in',
+      phone: '9876543210',
+      password: 'DirectPass1!',
+    });
+    expect(password).toBe('DirectPass1!');
+    expect(empDoc.mustChangePassword).toBe(false);
+    expect(await verifyPassword('DirectPass1!', empDoc.passwordHash)).toBe(true);
+
+    await UserSession.create({
+      userId: empDoc._id,
+      tokenHash: 'tok-hash-direct-reset-test',
+      expiresAt: new Date(Date.now() + 3600_000),
+      lastSeenAt: new Date(),
+    });
+
+    const reset = await resetEmployeePassword(String(empDoc._id), {
+      password: 'UpdatedPass2!',
+      requirePasswordChange: true,
+    });
+    expect(reset.password).toBe('UpdatedPass2!');
+    expect(reset.user.mustChangePassword).toBe(true);
+    expect(await verifyPassword('UpdatedPass2!', reset.user.passwordHash)).toBe(true);
+
+    const revokedSess = await UserSession.findOne({ tokenHash: 'tok-hash-direct-reset-test' });
+    expect(revokedSess?.revokedAt).toBeInstanceOf(Date);
+
+    // Assign an overdue task and verify getEmployeeWorkloadMap counts active + overdueTasks
+    const adminDoc = await User.findOne({ role: 'ADMIN' });
+    const client = await Client.findOne();
+    const service = await ServiceCategory.findOne();
+    await createTaskRecord(
+      {
+        id: String(adminDoc!._id),
+        name: adminDoc!.name,
+        email: adminDoc!.email,
+        phone: '',
+        title: 'Director',
+        role: 'ADMIN',
+        mustChangePassword: false,
+      },
+      {
+        clientId: String(client!._id),
+        serviceCategoryId: String(service!._id),
+        initialOwnerId: String(empDoc._id),
+        dueDate: '2020-01-01',
+      }
+    );
+
+    const map = await getEmployeeWorkloadMap();
+    const metrics = map.get(String(empDoc._id));
+    expect(metrics?.activeTasks).toBeGreaterThanOrEqual(1);
+    expect(metrics?.overdueTasks).toBeGreaterThanOrEqual(1);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { changePasswordSchema, forgotPasswordSchema, loginSchema } from '../auth';
+import { createEmployeeSchema, resetEmployeePasswordSchema } from '../employee';
 
 describe('auth Zod validation schemas', () => {
   it('validates login payloads', () => {
@@ -40,5 +41,37 @@ describe('auth Zod validation schemas', () => {
         confirmPassword: 'StrongPass1!',
       }).success
     ).toBe(true);
+  });
+
+  it('validates direct admin employee passwords with strong rule and optional password-change flag', () => {
+    const validCreate = createEmployeeSchema.safeParse({
+      name: 'Rohan Sharma',
+      email: 'rohan@ngojankari.in',
+      password: 'Rohan@2026!',
+    });
+    expect(validCreate.success).toBe(true);
+    if (validCreate.success) {
+      expect(validCreate.data.requirePasswordChange).toBe(false);
+    }
+
+    expect(
+      createEmployeeSchema.safeParse({
+        name: 'Rohan Sharma',
+        email: 'rohan@ngojankari.in',
+        password: 'weak',
+      }).success
+    ).toBe(false);
+
+    expect(
+      resetEmployeePasswordSchema.safeParse({
+        password: 'weakpassword',
+      }).success
+    ).toBe(false);
+
+    const validReset = resetEmployeePasswordSchema.safeParse({
+      password: 'NewStrong1!',
+      requirePasswordChange: true,
+    });
+    expect(validReset.success).toBe(true);
   });
 });

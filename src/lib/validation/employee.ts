@@ -8,7 +8,14 @@ export const createEmployeeSchema = z.object({
   phone: z.string().trim().optional().default(''),
   title: z.string().trim().optional().default('Compliance Consultant'),
   role: z.enum(USER_ROLES).optional().default('EMPLOYEE'),
+  password: strongPasswordSchema.optional(),
   temporaryPassword: strongPasswordSchema.optional(),
+  requirePasswordChange: z.boolean().optional().default(false),
+});
+
+export const resetEmployeePasswordSchema = z.object({
+  password: strongPasswordSchema.optional(),
+  requirePasswordChange: z.boolean().optional().default(false),
 });
 
 export const updateEmployeeSchema = z.object({
