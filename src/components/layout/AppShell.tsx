@@ -341,11 +341,6 @@ export function AppShell({
               </Link>
             )}
             <div className="flex items-center gap-1 shrink-0">
-              {!showMobileClose && !isCompact && (
-                <span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-sm">
-                  {isAdmin ? 'Admin' : 'Employee'}
-                </span>
-              )}
               {!showMobileClose && (
                 <button
                   type="button"
@@ -530,7 +525,9 @@ export function AppShell({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-label text-label-md text-on-surface truncate">{user.name}</p>
-                  <p className="font-body text-body-sm text-outline truncate">{user.title}</p>
+                  <p className="font-body text-body-sm text-outline truncate">
+                    {user.title} · {isAdmin ? 'Admin' : 'Employee'}
+                  </p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button
@@ -596,7 +593,7 @@ export function AppShell({
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full border-r border-outline-variant bg-surface-container-low">
+          <aside className="relative z-10 w-64 max-w-[85vw] h-full border-r border-outline-variant bg-surface-container-low">
             {renderSidebarContent(true)}
           </aside>
         </div>
@@ -606,7 +603,7 @@ export function AppShell({
       <aside
         className={cn(
           'hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-outline-variant bg-surface-container-low transition-[width] duration-150 ease-out',
-          collapsed ? 'lg:w-[64px]' : 'lg:w-[268px]'
+          collapsed ? 'lg:w-[64px]' : 'lg:w-60'
         )}
         aria-label="Primary navigation"
       >
