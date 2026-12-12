@@ -271,6 +271,7 @@ export function TaskPaymentsSection({
           if (!isOpen) setEditTarget(null);
         }}
         onUpdated={upsertPayment}
+        isAdmin={isAdmin}
       />
 
       <PaymentDetailDrawer

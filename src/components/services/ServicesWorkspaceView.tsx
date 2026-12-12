@@ -205,8 +205,10 @@ function ServiceStringListField({
 
 export function ServicesWorkspaceView({
   initialServices,
+  isAdmin = true,
 }: {
   initialServices: ServiceItemDTO[];
+  isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
 
@@ -253,7 +255,7 @@ export function ServicesWorkspaceView({
   });
 
   const canDragReorder =
-    sortBy === 'order' && statusFilter === 'all' && search.trim() === '' && !saving;
+    isAdmin && sortBy === 'order' && statusFilter === 'all' && search.trim() === '' && !saving;
 
   const summary = useMemo(() => {
     const total = services.length;
@@ -548,10 +550,12 @@ export function ServicesWorkspaceView({
           </span>
         }
         actions={
-          <Button onClick={openCreateDrawer}>
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Add Service</span>
-          </Button>
+          isAdmin ? (
+            <Button onClick={openCreateDrawer}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Add Service</span>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -599,11 +603,13 @@ export function ServicesWorkspaceView({
             <option value="duration">Sort: Duration (Shortest)</option>
             <option value="tasks">Sort: Active Tasks</option>
           </select>
-          <span className="font-body text-body-sm text-outline hidden md:inline">
-            {canDragReorder
-              ? 'Drag rows to reorder'
-              : 'Clear filters & use Custom Order to drag'}
-          </span>
+          {isAdmin && (
+            <span className="font-body text-body-sm text-outline hidden md:inline">
+              {canDragReorder
+                ? 'Drag rows to reorder'
+                : 'Clear filters & use Custom Order to drag'}
+            </span>
+          )}
         </div>
       </div>
 
@@ -726,21 +732,23 @@ export function ServicesWorkspaceView({
                     >
                       <td className="px-gutter-md py-2.5 max-w-[260px]">
                         <div className="flex items-center gap-gutter-sm min-w-0">
-                          <span
-                            title={
-                              canDragReorder
-                                ? 'Drag to reorder'
-                                : 'Switch to Custom Order and clear filters to drag'
-                            }
-                            className={cn(
-                              'shrink-0 inline-flex items-center',
-                              canDragReorder
-                                ? 'cursor-grab active:cursor-grabbing text-on-surface-variant'
-                                : 'text-outline/50'
-                            )}
-                          >
-                            <GripVertical className="w-4 h-4" aria-hidden="true" />
-                          </span>
+                          {isAdmin && (
+                            <span
+                              title={
+                                canDragReorder
+                                  ? 'Drag to reorder'
+                                  : 'Switch to Custom Order and clear filters to drag'
+                              }
+                              className={cn(
+                                'shrink-0 inline-flex items-center',
+                                canDragReorder
+                                  ? 'cursor-grab active:cursor-grabbing text-on-surface-variant'
+                                  : 'text-outline/50'
+                              )}
+                            >
+                              <GripVertical className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                          )}
                           <div className="min-w-0">
                             <span className="font-label text-label-lg text-on-surface block truncate">
                               {svc.name}
@@ -837,52 +845,56 @@ export function ServicesWorkspaceView({
                                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Copy Required Docs</span>
                               </DropdownMenu.Item>
-                              <DropdownMenu.Item
-                                onSelect={() => openEditDrawer(svc)}
-                                className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                              >
-                                <Edit className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Edit Service</span>
-                              </DropdownMenu.Item>
-                              <DropdownMenu.Item
-                                onSelect={() => openDuplicateDrawer(svc)}
-                                className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                              >
-                                Duplicate Service
-                              </DropdownMenu.Item>
-                              <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
-                              <DropdownMenu.Item
-                                onSelect={() => moveService(svc, 'UP')}
-                                className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                              >
-                                <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Move Up</span>
-                              </DropdownMenu.Item>
-                              <DropdownMenu.Item
-                                onSelect={() => moveService(svc, 'DOWN')}
-                                className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
-                              >
-                                <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Move Down</span>
-                              </DropdownMenu.Item>
-                              <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
-                              <DropdownMenu.Item
-                                onSelect={() => {
-                                  if (svc.isActive) {
-                                    setDeactivateTarget(svc);
-                                  } else {
-                                    toggleServiceActive(svc);
-                                  }
-                                }}
-                                className={cn(
-                                  'px-gutter-md py-1.5 font-body text-body-md cursor-pointer outline-none',
-                                  svc.isActive
-                                    ? 'text-error hover:bg-error-container/40'
-                                    : 'text-success hover:bg-success-container/40'
-                                )}
-                              >
-                                {svc.isActive ? 'Deactivate Service' : 'Activate Service'}
-                              </DropdownMenu.Item>
+                              {isAdmin && (
+                                <>
+                                  <DropdownMenu.Item
+                                    onSelect={() => openEditDrawer(svc)}
+                                    className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                                  >
+                                    <Edit className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Edit Service</span>
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Item
+                                    onSelect={() => openDuplicateDrawer(svc)}
+                                    className="px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                                  >
+                                    Duplicate Service
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                                  <DropdownMenu.Item
+                                    onSelect={() => moveService(svc, 'UP')}
+                                    className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                                  >
+                                    <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Move Up</span>
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Item
+                                    onSelect={() => moveService(svc, 'DOWN')}
+                                    className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-on-surface hover:bg-surface-container-low cursor-pointer outline-none"
+                                  >
+                                    <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Move Down</span>
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Separator className="my-1 border-t border-outline-variant" />
+                                  <DropdownMenu.Item
+                                    onSelect={() => {
+                                      if (svc.isActive) {
+                                        setDeactivateTarget(svc);
+                                      } else {
+                                        toggleServiceActive(svc);
+                                      }
+                                    }}
+                                    className={cn(
+                                      'px-gutter-md py-1.5 font-body text-body-md cursor-pointer outline-none',
+                                      svc.isActive
+                                        ? 'text-error hover:bg-error-container/40'
+                                        : 'text-success hover:bg-success-container/40'
+                                    )}
+                                  >
+                                    {svc.isActive ? 'Deactivate Service' : 'Activate Service'}
+                                  </DropdownMenu.Item>
+                                </>
+                              )}
                             </DropdownMenu.Content>
                           </DropdownMenu.Portal>
                         </DropdownMenu.Root>
@@ -1030,23 +1042,27 @@ export function ServicesWorkspaceView({
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Copy Req. Docs</span>
                   </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => openEditDrawer(selectedService)}
-                  >
-                    <Edit className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Edit</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openDuplicateDrawer(selectedService)}
-                  >
-                    <span>Duplicate</span>
-                  </Button>
+                  {isAdmin && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openEditDrawer(selectedService)}
+                      >
+                        <Edit className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Edit</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openDuplicateDrawer(selectedService)}
+                      >
+                        <span>Duplicate</span>
+                      </Button>
+                    </>
+                  )}
                 </div>
 
                 {/* Required Documents Full List */}

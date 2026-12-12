@@ -1447,7 +1447,7 @@ export function QuotationDetailDrawer({
             )}
           </div>
 
-          {!isLocked && (
+          {isAdmin && !isLocked && (
             <div className="p-gutter-md border-t border-outline-variant bg-surface-container-low flex items-center justify-between gap-gutter-sm">
               {!confirmDelete ? (
                 <Button

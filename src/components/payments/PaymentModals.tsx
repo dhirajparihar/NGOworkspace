@@ -901,11 +901,13 @@ export function EditPaymentModal({
   open,
   onOpenChange,
   onUpdated,
+  isAdmin = true,
 }: {
   payment: PaymentRecordDTO | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdated: (payment: PaymentRecordDTO) => void;
+  isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
   const [title, setTitle] = useState('');
@@ -936,16 +938,19 @@ export function EditPaymentModal({
 
     setSubmitting(true);
     try {
+      const payload: Record<string, unknown> = {
+        title: title.trim(),
+        billedAmount: parsedBilled,
+        dueDate: dueDate || null,
+        notes: notes.trim(),
+      };
+      if (isAdmin) {
+        payload.status = waived ? 'WAIVED' : 'UNPAID';
+      }
       const res = await fetch(`/api/payments/${payment.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: title.trim(),
-          billedAmount: parsedBilled,
-          dueDate: dueDate || null,
-          notes: notes.trim(),
-          status: waived ? 'WAIVED' : 'UNPAID',
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await readPaymentResponse(res, 'Failed to update payment.');
       showToast(`Updated ${data.payment.code}.`);
@@ -1019,17 +1024,19 @@ export function EditPaymentModal({
           />
         </div>
 
-        <label className="inline-flex items-center gap-gutter-sm cursor-pointer">
-          <input
-            type="checkbox"
-            checked={waived}
-            onChange={(e) => setWaived(e.target.checked)}
-            className="w-4 h-4 rounded border-outline bg-surface text-primary focus:ring-primary"
-          />
-          <span className="font-label text-label-lg text-on-surface">
-            Mark fee as Waived / Pro Bono
-          </span>
-        </label>
+        {isAdmin && (
+          <label className="inline-flex items-center gap-gutter-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={waived}
+              onChange={(e) => setWaived(e.target.checked)}
+              className="w-4 h-4 rounded border-outline bg-surface text-primary focus:ring-primary"
+            />
+            <span className="font-label text-label-lg text-on-surface">
+              Mark fee as Waived / Pro Bono
+            </span>
+          </label>
+        )}
 
         <div className="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
           <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
@@ -1217,10 +1224,10 @@ export function PaymentDetailDrawer({
                   <span>Send on WhatsApp</span>
                 </Button>
               )}
-              {onEdit && (
+              {onEdit && (isAdmin || payment.status !== 'WAIVED') && (
                 <Button size="sm" variant="secondary" onClick={() => onEdit(payment)}>
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit / Waive</span>
+                  <span>{isAdmin ? 'Edit / Waive' : 'Edit Charge'}</span>
                 </Button>
               )}
             </div>
@@ -1355,7 +1362,7 @@ export function PaymentDetailDrawer({
                         >
                           <WhatsAppIcon className="w-4 h-4" />
                         </button>
-                        {payment.status !== 'WAIVED' && (
+                        {isAdmin && payment.status !== 'WAIVED' && (
                           <button
                             type="button"
                             onClick={() => handleDeleteInstallment(inst.id)}
@@ -1375,7 +1382,7 @@ export function PaymentDetailDrawer({
             </div>
           </div>
 
-          {onDeleted && (
+          {isAdmin && onDeleted && (
             <div className="p-gutter-md border-t border-outline-variant bg-surface-container-low flex items-center justify-between gap-gutter-sm">
               {!confirmDelete ? (
                 <Button

@@ -6,7 +6,7 @@ import { reorderServiceCatalog } from '@/lib/services/service-catalog-service';
 
 export async function POST(req: NextRequest) {
   try {
-    await requireApiAuth();
+    await requireApiAuth({ role: 'ADMIN' });
     await connectDB();
 
     const body = await req.json();

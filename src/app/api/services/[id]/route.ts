@@ -11,7 +11,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireApiAuth();
+    await requireApiAuth({ role: 'ADMIN' });
     const { id } = await params;
     if (!Types.ObjectId.isValid(id)) {
       throw new ApiError(400, 'INVALID_ID', 'Invalid service ID.');

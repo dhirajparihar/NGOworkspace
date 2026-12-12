@@ -675,7 +675,10 @@ export async function updateQuotationRecord(
   return getQuotationById(quotationId);
 }
 
-export async function deleteQuotationRecord(_actor: AuthUserDTO, quotationId: string): Promise<void> {
+export async function deleteQuotationRecord(actor: AuthUserDTO, quotationId: string): Promise<void> {
+  if (actor.role !== 'ADMIN') {
+    throw new ApiError(403, 'FORBIDDEN', 'Only admins can delete quotations.');
+  }
   if (!Types.ObjectId.isValid(quotationId)) {
     throw new ApiError(404, 'QUOTATION_NOT_FOUND', 'Quotation was not found.');
   }

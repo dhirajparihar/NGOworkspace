@@ -39,12 +39,30 @@ afterAll(async () => {
 describe('NGO Quotation Lifecycle & Atomic Conversion', () => {
   it('creates QT-### quotations, updates line items, promotes Lead -> Client, and converts into Tasks + INV-### + RCP-###', async () => {
     const pwHash = await hashPassword('Secret123!');
-    const empDoc = await User.create({
-      name: 'Neha Consultant',
-      email: 'neha.qt@ngo.org',
-      role: 'EMPLOYEE',
-      passwordHash: pwHash,
-    });
+    const [adminDoc, empDoc] = await User.create([
+      {
+        name: 'Elena Admin',
+        email: 'elena.qt@ngo.org',
+        role: 'ADMIN',
+        passwordHash: pwHash,
+      },
+      {
+        name: 'Neha Consultant',
+        email: 'neha.qt@ngo.org',
+        role: 'EMPLOYEE',
+        passwordHash: pwHash,
+      },
+    ]);
+
+    const admin: AuthUserDTO = {
+      id: String(adminDoc._id),
+      name: adminDoc.name,
+      email: adminDoc.email,
+      phone: '',
+      title: 'Director',
+      role: 'ADMIN',
+      mustChangePassword: false,
+    };
 
     const employee: AuthUserDTO = {
       id: String(empDoc._id),
@@ -160,19 +178,23 @@ describe('NGO Quotation Lifecycle & Atomic Conversion', () => {
       })
     ).rejects.toMatchObject({ status: 409, code: 'ALREADY_CONVERTED' });
 
-    await expect(deleteQuotationRecord(employee, qt1.id)).rejects.toMatchObject({
+    await expect(deleteQuotationRecord(admin, qt1.id)).rejects.toMatchObject({
       status: 400,
       code: 'QUOTATION_CONVERTED',
     });
 
-    // 5. Draft quotation can be deleted cleanly
+    // 5. Employee cannot delete quotations, but Admin can delete draft quotation cleanly
     const qt2 = await createQuotationRecord(employee, {
       clientId: String(lead._id),
       title: 'Draft Only',
       lineItems: [{ title: 'Consultation', feeType: 'PROFESSIONAL', qty: 1, rate: 1000 }],
     });
     expect(qt2.code).toBe('QT-102');
-    await deleteQuotationRecord(employee, qt2.id);
+    await expect(deleteQuotationRecord(employee, qt2.id)).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    await deleteQuotationRecord(admin, qt2.id);
 
     const list = await listAllQuotations();
     expect(list.quotations).toHaveLength(1);

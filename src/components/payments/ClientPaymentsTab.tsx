@@ -265,6 +265,7 @@ export function ClientPaymentsTab({
           if (!isOpen) setEditTarget(null);
         }}
         onUpdated={upsertPayment}
+        isAdmin={isAdmin}
       />
 
       <PaymentDetailDrawer

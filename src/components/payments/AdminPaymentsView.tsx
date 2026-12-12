@@ -265,15 +265,17 @@ export function AdminPaymentsView({
         }
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="md"
-              loading={exporting}
-              onClick={handleExportCsv}
-            >
-              <Download className="w-4 h-4" />
-              <span>Export CSV</span>
-            </Button>
+            {isAdmin && (
+              <Button
+                variant="secondary"
+                size="md"
+                loading={exporting}
+                onClick={handleExportCsv}
+              >
+                <Download className="w-4 h-4" />
+                <span>Export CSV</span>
+              </Button>
+            )}
             <Button size="md" onClick={() => setCreateOpen(true)}>
               <Plus className="w-4 h-4" />
               <span>Record Charge / Payment</span>
@@ -677,6 +679,7 @@ export function AdminPaymentsView({
           if (!isOpen) setEditTarget(null);
         }}
         onUpdated={upsertPayment}
+        isAdmin={isAdmin}
       />
 
       <PaymentDetailDrawer

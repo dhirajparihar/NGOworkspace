@@ -51,7 +51,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { user } = await requireApiAuth();
+    const { user } = await requireApiAuth({ role: 'ADMIN' });
     await connectDB();
 
     const { id } = await params;

@@ -56,7 +56,10 @@ export default async function ServicesPage() {
 
   return (
     <AppShell user={user} {...counts}>
-      <ServicesWorkspaceView initialServices={initialServices} />
+      <ServicesWorkspaceView
+        initialServices={initialServices}
+        isAdmin={user.role === 'ADMIN'}
+      />
     </AppShell>
   );
 }

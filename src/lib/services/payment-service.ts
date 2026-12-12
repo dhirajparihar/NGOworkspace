@@ -429,6 +429,14 @@ export async function updatePaymentRecord(
       throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
     }
 
+    const existingIsWaived = payment.status === 'WAIVED';
+    const wantsWaiveChange =
+      (input.status === 'WAIVED' && !existingIsWaived) ||
+      (input.status !== undefined && input.status !== 'WAIVED' && existingIsWaived);
+    if (wantsWaiveChange && actor.role !== 'ADMIN') {
+      throw new ApiError(403, 'FORBIDDEN', 'Only admins can waive or un-waive fee charges.');
+    }
+
     if (
       input.billedAmount !== undefined &&
       input.billedAmount < payment.paidAmount
@@ -493,6 +501,9 @@ export async function deleteInstallmentRecord(
   paymentId: string,
   installmentId: string
 ): Promise<PaymentRecordDTO> {
+  if (actor.role !== 'ADMIN') {
+    throw new ApiError(403, 'FORBIDDEN', 'Only admins can delete recorded payment receipts.');
+  }
   if (!Types.ObjectId.isValid(paymentId) || !Types.ObjectId.isValid(installmentId)) {
     throw new ApiError(404, 'INSTALLMENT_NOT_FOUND', 'Payment or installment was not found.');
   }
@@ -553,7 +564,10 @@ export async function deleteInstallmentRecord(
   return getPaymentById(paymentId);
 }
 
-export async function deletePaymentRecord(_actor: AuthUserDTO, paymentId: string): Promise<void> {
+export async function deletePaymentRecord(actor: AuthUserDTO, paymentId: string): Promise<void> {
+  if (actor.role !== 'ADMIN') {
+    throw new ApiError(403, 'FORBIDDEN', 'Only admins can delete invoices or fee records.');
+  }
   if (!Types.ObjectId.isValid(paymentId)) {
     throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment record was not found.');
   }

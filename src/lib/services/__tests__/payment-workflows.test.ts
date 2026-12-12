@@ -167,30 +167,52 @@ describe('Payment Ledger Workflows & Role-Based Scoping', () => {
       updatePaymentRecord(employee, pay1Settled.id, { billedAmount: 12000 })
     ).rejects.toMatchObject({ status: 400, code: 'BILLED_BELOW_PAID' });
 
-    // 4. Employee CAN remove an installment -> pay1 returns to PARTIAL
+    // 4. Only Admin can remove an installment -> pay1 returns to PARTIAL
     const neftTx = pay1Settled.installments.find((i) => i.reference === 'NEFT/884422')!;
-    const pay1Reverted = await deleteInstallmentRecord(employee, pay1.id, neftTx.id);
+    await expect(
+      deleteInstallmentRecord(employee, pay1.id, neftTx.id)
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+
+    const pay1Reverted = await deleteInstallmentRecord(admin, pay1.id, neftTx.id);
     expect(pay1Reverted.status).toBe('PARTIAL');
     expect(pay1Reverted.paidAmount).toBe(5000);
     expect(pay1Reverted.balanceAmount).toBe(10000);
 
-    // 5. Employee CAN create, waive, and delete a payment record
+    // 5. Employee can create and edit normal details, but only Admin can waive or delete a payment record
     const pay3 = await createPaymentRecord(employee, {
       clientId: String(clientB._id),
       taskId: String(task2._id),
       title: 'Pro Bono Consultation',
       billedAmount: 3000,
     });
-    const pay3Waived = await updatePaymentRecord(employee, pay3.id, { status: 'WAIVED' });
+    const pay3EditedByEmp = await updatePaymentRecord(employee, pay3.id, {
+      notes: 'Pending admin waiver',
+      status: 'UNPAID',
+    });
+    expect(pay3EditedByEmp.notes).toBe('Pending admin waiver');
+
+    await expect(
+      updatePaymentRecord(employee, pay3.id, { status: 'WAIVED' })
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+
+    const pay3Waived = await updatePaymentRecord(admin, pay3.id, { status: 'WAIVED' });
     expect(pay3Waived.status).toBe('WAIVED');
     expect(pay3Waived.balanceAmount).toBe(0);
+
+    await expect(
+      updatePaymentRecord(employee, pay3.id, { status: 'UNPAID' })
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
 
     const tempPay = await createPaymentRecord(admin, {
       clientId: String(clientB._id),
       title: 'Duplicate Test Charge',
       billedAmount: 1000,
     });
-    await deletePaymentRecord(employee, tempPay.id);
+    await expect(deletePaymentRecord(employee, tempPay.id)).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    await deletePaymentRecord(admin, tempPay.id);
 
     // 6. Verify KPI aggregation & search/scope filters
     const allView = await listAllPayments();

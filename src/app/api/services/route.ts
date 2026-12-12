@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireApiAuth();
+    await requireApiAuth({ role: 'ADMIN' });
     const body = await req.json();
     const parsed = createServiceSchema.safeParse(body);
     if (!parsed.success) {

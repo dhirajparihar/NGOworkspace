@@ -8,7 +8,7 @@ import { parsePaginationInput } from '@/lib/utils';
 
 export async function GET(req: NextRequest) {
   try {
-    await requireApiAuth();
+    const { user } = await requireApiAuth();
     await connectDB();
 
     const sp = req.nextUrl.searchParams;
@@ -20,6 +20,9 @@ export async function GET(req: NextRequest) {
     const sort = sp.get('sort') || 'created_desc';
 
     if (format === 'csv') {
+      if (user.role !== 'ADMIN') {
+        throw new ApiError(403, 'FORBIDDEN', 'Only admins can export full payments CSV reports.');
+      }
       const { payments } = await listAllPayments({
         scope,
         clientId,
