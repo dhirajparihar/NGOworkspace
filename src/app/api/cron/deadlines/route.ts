@@ -135,7 +135,7 @@ async function runDeadlineSweep() {
   return { checkedTasks: tasks.length, notificationsCreated: toInsert.length };
 }
 
-export async function POST(req: NextRequest) {
+async function executeDeadlineCron(req: NextRequest) {
   try {
     const authHeader = req.headers.get('authorization');
     const cronSecret = process.env.CRON_SECRET;
@@ -151,4 +151,12 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return handleApiError(err);
   }
+}
+
+export async function GET(req: NextRequest) {
+  return executeDeadlineCron(req);
+}
+
+export async function POST(req: NextRequest) {
+  return executeDeadlineCron(req);
 }

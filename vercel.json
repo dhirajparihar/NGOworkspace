@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/recurring",
       "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/cron/deadlines",
+      "schedule": "45 0 * * *"
     }
   ]
 }

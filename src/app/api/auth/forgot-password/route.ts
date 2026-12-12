@@ -4,6 +4,8 @@ import { PasswordResetToken, User } from '@/models';
 import { forgotPasswordSchema } from '@/lib/validation/auth';
 import { generateOpaqueToken, hashToken } from '@/lib/auth/tokens';
 import { checkRateLimit, getRateLimitClientIp } from '@/lib/rate-limit';
+import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
+import { DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
 
 export async function POST(req: NextRequest) {
   try {
@@ -45,7 +47,10 @@ export async function POST(req: NextRequest) {
     }
 
     await connectDB();
-    const user = await User.findOne({ email: parsed.data.email, status: 'ACTIVE' });
+    const [user, settings] = await Promise.all([
+      User.findOne({ email: parsed.data.email, status: 'ACTIVE' }),
+      getCachedWorkspaceSettings(),
+    ]);
 
     if (user) {
       const now = new Date();
@@ -64,8 +69,16 @@ export async function POST(req: NextRequest) {
         expiresAt,
       });
 
-      const appUrl = process.env.APP_URL || 'http://localhost:3000';
+      const appUrl = (
+        process.env.APP_URL ||
+        (process.env.VERCEL_PROJECT_PRODUCTION_URL
+          ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+          : req.nextUrl.origin)
+      ).replace(/\/+$/, '');
       const resetLink = `${appUrl}/change-password?token=${encodeURIComponent(rawToken)}`;
+      const brandName = settings?.consultancyName || DEFAULT_BILLING_PROFILE.consultancyName;
+      const supportEmail = settings?.contactEmail || DEFAULT_BILLING_PROFILE.contactEmail;
+      const website = settings?.website || DEFAULT_BILLING_PROFILE.website;
 
       if (process.env.RESEND_API_KEY) {
         await fetch('https://api.resend.com/emails', {
@@ -75,10 +88,18 @@ export async function POST(req: NextRequest) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: process.env.EMAIL_FROM || 'NGO Workspace <noreply@ngoworkspace.org>',
+            from: process.env.EMAIL_FROM || `${brandName} <noreply@ngojankari.in>`,
             to: user.email,
-            subject: 'Reset your NGO Workspace password',
-            text: `Reset your password using this link (valid for 30 minutes): ${resetLink}`,
+            subject: `Reset your ${brandName} (NJI Manager) password`,
+            text: [
+              `Hello ${user.name},`,
+              '',
+              `Reset your NJI Manager password using the link below (valid for 30 minutes):`,
+              resetLink,
+              '',
+              `If you did not request this, you can safely ignore this email or contact ${supportEmail}.`,
+              `${brandName} · ${website}`,
+            ].join('\n'),
           }),
         }).catch((e) => console.error('[forgot-password email error]', e));
       } else if (process.env.NODE_ENV !== 'production') {
