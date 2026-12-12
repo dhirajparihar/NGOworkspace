@@ -28,8 +28,46 @@ export interface SerializedRecurringRuleDTO {
   isActive: boolean;
 }
 
-export async function listRecurringRules(): Promise<SerializedRecurringRuleDTO[]> {
+export interface RecurringRuleLookupMaps {
+  clientNames?: Map<string, string>;
+  serviceNames?: Map<string, string>;
+  userNames?: Map<string, string>;
+}
+
+export async function listRecurringRules(
+  lookupMaps?: RecurringRuleLookupMaps
+): Promise<SerializedRecurringRuleDTO[]> {
   await connectDB();
+
+  if (lookupMaps) {
+    const rules = await RecurringComplianceRule.find().sort({ nextSpawnAt: 1 }).lean();
+    return rules.map((r) => {
+      const clientIdStr = r.clientId ? String(r.clientId) : null;
+      const svcIdStr = String(r.serviceCategoryId);
+      const ownerIdStr = r.defaultOwnerId ? String(r.defaultOwnerId) : null;
+
+      return {
+        id: String(r._id),
+        name: r.name,
+        clientId: clientIdStr,
+        clientName: clientIdStr
+          ? lookupMaps.clientNames?.get(clientIdStr) || 'All Active Clients'
+          : 'All Active Clients',
+        serviceCategoryId: svcIdStr,
+        serviceName: lookupMaps.serviceNames?.get(svcIdStr) || 'General',
+        cadence: r.cadence,
+        leadTimeDays: r.leadTimeDays,
+        defaultOwnerId: ownerIdStr,
+        defaultOwnerName: ownerIdStr
+          ? lookupMaps.userNames?.get(ownerIdStr) || 'Open Pool'
+          : 'Open Pool',
+        priority: r.priority,
+        checklistTemplate: Array.isArray(r.checklistTemplate) ? r.checklistTemplate : [],
+        nextSpawnAt: r.nextSpawnAt.toISOString(),
+        isActive: r.isActive,
+      };
+    });
+  }
 
   const rules = await RecurringComplianceRule.find()
     .populate('clientId', 'name')

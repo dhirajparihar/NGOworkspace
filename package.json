@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "tsx src/scripts/seed.ts"
+    "seed": "tsx src/scripts/seed.ts",
+    "sync-indexes": "tsx src/scripts/sync-indexes.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.6",

@@ -46,55 +46,56 @@ export async function getTasksWorkspaceData(options?: {
   const includeOlderCompleted = Boolean(options?.includeOlderCompleted);
   const { query, cutoff } = buildTaskListFilter(includeOlderCompleted);
 
-  const [tasks, hiddenCompletedCount, clients, services, users, settings] = await Promise.all([
-    Task.find(query)
-      .select(TASK_LIST_PROJECTION)
-      .populate('clientId', 'name')
-      .populate('serviceCategoryId', 'name')
-      .populate('currentOwnerId', 'name')
-      .sort({ dueDate: 1 })
-      .lean(),
-    includeOlderCompleted
-      ? Promise.resolve(0)
-      : Task.countDocuments({ status: 'COMPLETED', lastUpdatedAt: { $lt: cutoff } }),
-    Client.find({ status: 'ACTIVE', clientType: { $ne: 'LEAD' } })
-      .sort({ name: 1 })
-      .select('_id name')
-      .lean(),
-    ServiceCategory.find({ isActive: true })
-      .sort({ sortOrder: 1 })
-      .select('_id name price feeStructure durationDays requiredDocuments')
-      .lean(),
-    User.find({ status: 'ACTIVE' }).sort({ name: 1 }).select('_id name').lean(),
-    getCachedWorkspaceSettings(),
-  ]);
+  const [tasks, hiddenCompletedCount, allClients, allServices, allUsers, settings] =
+    await Promise.all([
+      Task.find(query).select(TASK_LIST_PROJECTION).sort({ dueDate: 1 }).lean(),
+      includeOlderCompleted
+        ? Promise.resolve(0)
+        : Task.countDocuments({ status: 'COMPLETED', lastUpdatedAt: { $lt: cutoff } }),
+      Client.find().sort({ name: 1 }).select('_id name status clientType').lean(),
+      ServiceCategory.find()
+        .sort({ sortOrder: 1 })
+        .select('_id name price feeStructure durationDays requiredDocuments isActive')
+        .lean(),
+      User.find().sort({ name: 1 }).select('_id name status').lean(),
+      getCachedWorkspaceSettings(),
+    ]);
 
-  const initialTasks: TaskRowDTO[] = tasks.map((t) => ({
-    id: String(t._id),
-    code: t.code,
-    clientId: String((t.clientId as unknown as { _id?: unknown })?._id || t.clientId),
-    clientName: (t.clientId as unknown as { name?: string })?.name || 'NGO Client',
-    serviceCategoryId: String(
-      (t.serviceCategoryId as unknown as { _id?: unknown })?._id || t.serviceCategoryId
-    ),
-    serviceName: (t.serviceCategoryId as unknown as { name?: string })?.name || 'General',
-    ownerId: t.currentOwnerId
-      ? String((t.currentOwnerId as unknown as { _id?: unknown })?._id || t.currentOwnerId)
-      : null,
-    ownerName: (t.currentOwnerId as unknown as { name?: string } | null)?.name || null,
-    status: t.status,
-    priority: t.priority,
-    progressPercent: t.progressPercent,
-    dueDate: t.dueDate.toISOString(),
-    lastUpdatedAt: t.lastUpdatedAt.toISOString(),
-    latestHandoverNote: t.latestHandoverNote
-      ? {
-          authorName: t.latestHandoverNote.authorName,
-          note: t.latestHandoverNote.note,
-          releasedAt: t.latestHandoverNote.releasedAt.toISOString(),
-        }
-      : null,
-  }));
+  const clientNameMap = new Map(allClients.map((c) => [String(c._id), c.name]));
+  const serviceNameMap = new Map(allServices.map((s) => [String(s._id), s.name]));
+  const userNameMap = new Map(allUsers.map((u) => [String(u._id), u.name]));
+
+  const clients = allClients.filter((c) => c.status === 'ACTIVE' && c.clientType !== 'LEAD');
+  const services = allServices.filter((s) => s.isActive);
+  const users = allUsers.filter((u) => u.status === 'ACTIVE');
+
+  const initialTasks: TaskRowDTO[] = tasks.map((t) => {
+    const clientId = String(t.clientId);
+    const serviceCategoryId = String(t.serviceCategoryId);
+    const ownerId = t.currentOwnerId ? String(t.currentOwnerId) : null;
+    return {
+      id: String(t._id),
+      code: t.code,
+      clientId,
+      clientName: clientNameMap.get(clientId) || 'NGO Client',
+      serviceCategoryId,
+      serviceName: serviceNameMap.get(serviceCategoryId) || 'General',
+      ownerId,
+      ownerName: (ownerId && userNameMap.get(ownerId)) || null,
+      status: t.status,
+      priority: t.priority,
+      progressPercent: t.progressPercent,
+      dueDate: t.dueDate.toISOString(),
+      lastUpdatedAt: t.lastUpdatedAt.toISOString(),
+      latestHandoverNote: t.latestHandoverNote
+        ? {
+            authorName: t.latestHandoverNote.authorName,
+            note: t.latestHandoverNote.note,
+            releasedAt: t.latestHandoverNote.releasedAt.toISOString(),
+          }
+        : null,
+    };
+  });
 
   return {
     initialTasks,

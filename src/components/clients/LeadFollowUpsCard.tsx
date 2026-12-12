@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from '@/components/ui/AppLink';
 import { CalendarClock, Plus } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';

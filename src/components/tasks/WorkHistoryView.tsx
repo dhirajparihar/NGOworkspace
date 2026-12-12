@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from '@/components/ui/AppLink';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ExternalLink, Search } from 'lucide-react';
 import { SlideOverDrawer } from '@/components/ui/Drawer';

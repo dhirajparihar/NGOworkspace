@@ -16,7 +16,7 @@ import {
 import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
 import { getBillingProfile } from '@/lib/billing/billing-profile';
-import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
+import { getEffectiveServiceFees } from '@/lib/services/service-fees';
 import { escapeRegex } from '@/lib/utils';
 import type { PaginationMeta } from '@/components/ui/PaginationControls';
 import {
@@ -661,6 +661,14 @@ export async function listAllPayments(params: PaymentFilterParams = {}): Promise
     totalCount: kpiAgg?.totalCount ?? 0,
   };
 
+  if (kpis.totalCount === 0) {
+    return {
+      payments: [],
+      kpis,
+      pagination: { page: 1, limit: hasPagination ? limit : 25, totalItems: 0, totalPages: 1 },
+    };
+  }
+
   if (clientId !== 'all' && !Types.ObjectId.isValid(clientId)) {
     return {
       payments: [],
@@ -866,16 +874,19 @@ export async function getAdminPaymentsWorkspaceData(
   params: PaymentFilterParams = { page: 1, limit: 25 }
 ) {
   await connectDB();
-  const [{ payments, kpis, pagination }, clientDocs, taskDocs, billingProfile] = await Promise.all([
-    listAllPayments({ page: params.page ?? 1, limit: params.limit ?? 25, ...params }),
-    Client.find({ status: 'ACTIVE' }).select('name clientType').sort({ name: 1 }).lean(),
-    Task.find({ status: { $ne: 'ARCHIVED' } })
-      .populate('serviceCategoryId', 'name price feeStructure')
-      .select('code clientId dueDate serviceCategoryId')
-      .sort({ createdAt: -1 })
-      .lean(),
-    getBillingProfile(),
-  ]);
+  const [{ payments, kpis, pagination }, clientDocs, taskDocs, serviceDocs, billingProfile] =
+    await Promise.all([
+      listAllPayments({ page: params.page ?? 1, limit: params.limit ?? 25, ...params }),
+      Client.find({ status: 'ACTIVE' }).select('name clientType').sort({ name: 1 }).lean(),
+      Task.find({ status: { $ne: 'ARCHIVED' } })
+        .select('code clientId dueDate serviceCategoryId')
+        .sort({ createdAt: -1 })
+        .lean(),
+      ServiceCategory.find().select('_id name price feeStructure').lean(),
+      getBillingProfile(),
+    ]);
+
+  const serviceMap = new Map(serviceDocs.map((s) => [String(s._id), s]));
 
   const clients = clientDocs.map((c) => ({
     id: String(c._id),
@@ -884,14 +895,7 @@ export async function getAdminPaymentsWorkspaceData(
   }));
 
   const tasks = taskDocs.map((t) => {
-    const svc =
-      t.serviceCategoryId && typeof t.serviceCategoryId === 'object'
-        ? (t.serviceCategoryId as unknown as {
-            name?: string;
-            price?: number;
-            feeStructure?: ServiceFeeItemDTO[];
-          })
-        : null;
+    const svc = t.serviceCategoryId ? serviceMap.get(String(t.serviceCategoryId)) || null : null;
     return {
       id: String(t._id),
       code: t.code,

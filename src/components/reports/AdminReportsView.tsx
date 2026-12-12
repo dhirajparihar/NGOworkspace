@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { AppLink as Link } from '@/components/ui/AppLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/FormControls';
 import { cn, formatInr } from '@/lib/utils';

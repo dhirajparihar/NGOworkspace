@@ -1,10 +1,19 @@
-import Link from 'next/link';
+import { AppLink as Link } from '@/components/ui/AppLink';
 import { Plus } from 'lucide-react';
 import { Types } from 'mongoose';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { connectDB } from '@/lib/db';
-import { Client, CLIENT_TYPE_LABELS, MONTH_OPTIONS, Task, TaskActivity, User } from '@/models';
+import {
+  Client,
+  CLIENT_TYPE_LABELS,
+  MONTH_OPTIONS,
+  ServiceCategory,
+  Task,
+  TaskActivity,
+  TaskStatus,
+  User,
+} from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/Badge';
@@ -124,39 +133,144 @@ export default async function AdminDashboardPage({
       currentOwnerId: new Types.ObjectId(user.id),
       status: { $nin: ['COMPLETED', 'ARCHIVED'] },
     }),
-    Task.find({
-      currentOwnerId: new Types.ObjectId(user.id),
-      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
-    })
-      .select('code clientId serviceCategoryId status dueDate')
-      .populate('clientId', 'name')
-      .populate('serviceCategoryId', 'name')
-      .sort({ dueDate: 1 })
-      .limit(4)
-      .lean(),
-    Task.find({
-      status: { $nin: ['COMPLETED', 'ARCHIVED'] },
-      $or: [
-        { dueDate: { $lt: istTodayStart } },
-        { status: { $in: ['RELEASED', 'AVAILABLE', 'AWAITING_CLIENT'] } },
-      ],
-    })
-      .select('code clientId serviceCategoryId currentOwnerId status dueDate')
-      .populate('clientId', 'name')
-      .populate('serviceCategoryId', 'name')
-      .populate('currentOwnerId', 'name')
-      .sort({ dueDate: 1 })
-      .limit(6)
-      .lean(),
+    Task.aggregate<{
+      _id: Types.ObjectId;
+      code: string;
+      status: TaskStatus;
+      dueDate: Date;
+      clientName?: string;
+      serviceName?: string;
+    }>([
+      {
+        $match: {
+          currentOwnerId: new Types.ObjectId(user.id),
+          status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+        },
+      },
+      { $sort: { dueDate: 1 } },
+      { $limit: 4 },
+      {
+        $lookup: {
+          from: Client.collection.collectionName,
+          localField: 'clientId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'clientDoc',
+        },
+      },
+      {
+        $lookup: {
+          from: ServiceCategory.collection.collectionName,
+          localField: 'serviceCategoryId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'serviceDoc',
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          code: 1,
+          status: 1,
+          dueDate: 1,
+          clientName: { $arrayElemAt: ['$clientDoc.name', 0] },
+          serviceName: { $arrayElemAt: ['$serviceDoc.name', 0] },
+        },
+      },
+    ]),
+    Task.aggregate<{
+      _id: Types.ObjectId;
+      code: string;
+      status: TaskStatus;
+      dueDate: Date;
+      clientName?: string;
+      serviceName?: string;
+      ownerName?: string;
+    }>([
+      {
+        $match: {
+          status: { $nin: ['COMPLETED', 'ARCHIVED'] },
+          $or: [
+            { dueDate: { $lt: istTodayStart } },
+            { status: { $in: ['RELEASED', 'AVAILABLE', 'AWAITING_CLIENT'] } },
+          ],
+        },
+      },
+      { $sort: { dueDate: 1 } },
+      { $limit: 6 },
+      {
+        $lookup: {
+          from: Client.collection.collectionName,
+          localField: 'clientId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'clientDoc',
+        },
+      },
+      {
+        $lookup: {
+          from: ServiceCategory.collection.collectionName,
+          localField: 'serviceCategoryId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'serviceDoc',
+        },
+      },
+      {
+        $lookup: {
+          from: User.collection.collectionName,
+          localField: 'currentOwnerId',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1 } }],
+          as: 'ownerDoc',
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          code: 1,
+          status: 1,
+          dueDate: 1,
+          clientName: { $arrayElemAt: ['$clientDoc.name', 0] },
+          serviceName: { $arrayElemAt: ['$serviceDoc.name', 0] },
+          ownerName: { $arrayElemAt: ['$ownerDoc.name', 0] },
+        },
+      },
+    ]),
     User.find({ status: 'ACTIVE' })
       .select('_id name role lastActivityAt')
       .sort({ name: 1 })
       .lean(),
-    TaskActivity.find()
-      .populate('taskId', 'code')
-      .sort({ createdAt: -1 })
-      .limit(8)
-      .lean(),
+    TaskActivity.aggregate<{
+      _id: Types.ObjectId;
+      actorName: string;
+      createdAt: Date;
+      note: string;
+      taskId: Types.ObjectId;
+      taskCode?: string;
+    }>([
+      { $sort: { createdAt: -1 } },
+      { $limit: 8 },
+      {
+        $lookup: {
+          from: Task.collection.collectionName,
+          localField: 'taskId',
+          foreignField: '_id',
+          pipeline: [{ $project: { code: 1 } }],
+          as: 'taskDoc',
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          actorName: 1,
+          createdAt: 1,
+          note: 1,
+          taskId: 1,
+          taskCode: { $arrayElemAt: ['$taskDoc.code', 0] },
+        },
+      },
+    ]),
     Client.find({
       organizationRegDate: { $ne: null },
       $expr: {
@@ -348,6 +462,7 @@ export default async function AdminDashboardPage({
                       <Link
                         key={String(t._id)}
                         href={`/tasks/${t._id}`}
+                        prefetch={false}
                         className="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low"
                       >
                         <div className="min-w-0">
@@ -356,11 +471,11 @@ export default async function AdminDashboardPage({
                               {t.code}
                             </span>
                             <span className="font-label text-label-lg text-on-surface truncate">
-                              {(t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable'}
+                              {t.serviceName || 'Deliverable'}
                             </span>
                           </div>
                           <p className="font-body text-body-sm text-on-surface-variant truncate">
-                            {(t.clientId as unknown as { name?: string })?.name}
+                            {t.clientName}
                           </p>
                         </div>
                         <div className="flex items-center gap-gutter-sm shrink-0">
@@ -428,22 +543,22 @@ export default async function AdminDashboardPage({
                         return (
                           <tr key={String(t._id)} className="hover:bg-surface-container-low">
                             <td className="px-gutter-md py-gutter-sm">
-                              <Link href={`/tasks/${t._id}`} className="block space-y-0.5">
+                              <Link href={`/tasks/${t._id}`} prefetch={false} className="block space-y-0.5">
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <span className="font-mono text-mono-sm text-outline shrink-0">
                                     {t.code}
                                   </span>
                                   <span className="font-label text-label-lg text-on-surface truncate">
-                                    {(t.serviceCategoryId as unknown as { name?: string })?.name || 'Deliverable'}
+                                    {t.serviceName || 'Deliverable'}
                                   </span>
                                 </div>
                                 <span className="font-body text-body-sm text-on-surface-variant block truncate">
-                                  {(t.clientId as unknown as { name?: string })?.name}
+                                  {t.clientName}
                                 </span>
                               </Link>
                             </td>
                             <td className="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface">
-                              {(t.currentOwnerId as unknown as { name?: string } | null)?.name || (
+                              {t.ownerName || (
                                 <span
                                   className={cn(
                                     'font-label text-label-sm',
@@ -625,6 +740,7 @@ export default async function AdminDashboardPage({
                     <li key={String(c._id)} className="py-2 first:pt-0 last:pb-0">
                       <Link
                         href={`/admin/clients/${c._id}`}
+                        prefetch={false}
                         className="flex items-center justify-between gap-2 group"
                       >
                         <div className="min-w-0">
@@ -665,9 +781,7 @@ export default async function AdminDashboardPage({
                 </p>
               ) : (
                 <ol className="space-y-gutter-md border-l border-outline-variant ml-2 pl-gutter-md">
-                  {recentActivities.map((a) => {
-                    const t = a.taskId as unknown as { _id?: unknown; code?: string } | null;
-                    return (
+                  {recentActivities.map((a) => (
                       <li key={String(a._id)} className="text-body-sm">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-label text-label-md text-on-surface">
@@ -677,18 +791,18 @@ export default async function AdminDashboardPage({
                             {formatRelativeTime(a.createdAt)}
                           </span>
                         </div>
-                        {t?.code && (
+                        {a.taskCode && (
                           <Link
-                            href={`/tasks/${t._id}`}
+                            href={`/tasks/${a.taskId}`}
+                            prefetch={false}
                             className="font-mono text-mono-sm text-primary hover:underline"
                           >
-                            {t.code}
+                            {a.taskCode}
                           </Link>
                         )}
                         <p className="text-on-surface-variant mt-0.5">{a.note}</p>
                       </li>
-                    );
-                  })}
+                  ))}
                 </ol>
               )}
             </section>

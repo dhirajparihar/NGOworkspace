@@ -105,14 +105,49 @@ async function lookupSessionUncached(): Promise<SessionLookupResult> {
   await connectDB();
   const tokenHash = hashToken(rawToken);
 
-  // Single populated session + user query instead of sequential round-trips
-  const [session, settings] = await Promise.all([
-    UserSession.findOne({ tokenHash })
-      .populate('userId', '_id name email phone title role status mustChangePassword')
-      .lean(),
+  // Single $lookup aggregation instead of sequential populate round-trips
+  const [sessionRows, settings] = await Promise.all([
+    UserSession.aggregate<{
+      _id: Types.ObjectId;
+      revokedAt?: Date | null;
+      expiresAt: Date;
+      rememberMe: boolean;
+      lastSeenAt: Date;
+      userDoc?: Pick<
+        IUser,
+        '_id' | 'name' | 'email' | 'phone' | 'title' | 'role' | 'status' | 'mustChangePassword'
+      > | null;
+    }>([
+      { $match: { tokenHash } },
+      { $limit: 1 },
+      {
+        $lookup: {
+          from: User.collection.collectionName,
+          localField: 'userId',
+          foreignField: '_id',
+          pipeline: [
+            {
+              $project: {
+                _id: 1,
+                name: 1,
+                email: 1,
+                phone: 1,
+                title: 1,
+                role: 1,
+                status: 1,
+                mustChangePassword: 1,
+              },
+            },
+          ],
+          as: 'userDoc',
+        },
+      },
+      { $unwind: { path: '$userDoc', preserveNullAndEmptyArrays: true } },
+    ]),
     getCachedWorkspaceSettings(),
   ]);
 
+  const session = sessionRows[0];
   if (!session) {
     return { status: 'unauthenticated', reason: 'missing' };
   }
@@ -134,13 +169,7 @@ async function lookupSessionUncached(): Promise<SessionLookupResult> {
     }
   }
 
-  const populatedUser =
-    session.userId && typeof session.userId === 'object' && 'email' in session.userId
-      ? (session.userId as unknown as Pick<
-          IUser,
-          '_id' | 'name' | 'email' | 'phone' | 'title' | 'role' | 'status' | 'mustChangePassword'
-        >)
-      : null;
+  const populatedUser = session.userDoc ?? null;
 
   if (!populatedUser || populatedUser.status !== 'ACTIVE') {
     await UserSession.updateOne({ _id: session._id }, { $set: { revokedAt: now } });

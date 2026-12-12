@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from '@/components/ui/AppLink';
 import { CalendarDays, Hand } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';

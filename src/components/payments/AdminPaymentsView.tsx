@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from '@/components/ui/AppLink';
 import {
   AlertCircle,
   CheckCircle2,
@@ -335,7 +335,7 @@ export function AdminPaymentsView({
       {/* Main Card: Scope Tabs + Filter Bar + Table */}
       <div className="border border-outline-variant rounded-md bg-surface flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* Scope Tabs */}
-        <div className="px-gutter-lg py-gutter-sm border-b border-outline-variant bg-surface-container-low flex items-center gap-gutter-xs overflow-x-auto shrink-0">
+        <div className="px-gutter-lg py-gutter-sm border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center gap-gutter-xs shrink-0">
           {scopeTabs.map((tab) => {
             const active = scope === tab.key;
             return (

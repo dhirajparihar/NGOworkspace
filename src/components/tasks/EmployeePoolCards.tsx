@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from '@/components/ui/AppLink';
 import { useRouter } from 'next/navigation';
 import { Hand } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
