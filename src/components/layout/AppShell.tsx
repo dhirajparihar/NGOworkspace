@@ -256,21 +256,23 @@ export function AppShell({
     <div className="flex flex-col h-full justify-between bg-surface-container-low">
       <div className="flex-1 min-h-0 flex flex-col">
         {/* Brand Header */}
-        <div className="h-[52px] px-gutter-lg flex items-center justify-between gap-gutter-xs border-b border-outline-variant shrink-0">
+        <div className="h-[52px] px-gutter-md flex items-center justify-between gap-1.5 border-b border-outline-variant shrink-0">
           <Link
             href={isAdmin ? '/admin' : '/workspace'}
             prefetch={false}
             className="flex items-center gap-gutter-sm min-w-0"
           >
             <BrandLogo size="compact" />
-            <span className="font-headline text-headline-sm text-on-surface whitespace-nowrap truncate">
+            <span className="font-headline text-headline-sm text-on-surface whitespace-nowrap">
               NJI Manager
             </span>
           </Link>
           <div className="flex items-center gap-gutter-xs shrink-0">
-            <span className="px-gutter-sm py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-sm">
-              {isAdmin ? 'Admin' : 'Employee'}
-            </span>
+            {!showMobileClose && (
+              <span className="px-gutter-sm py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-sm">
+                {isAdmin ? 'Admin' : 'Employee'}
+              </span>
+            )}
             {showMobileClose && (
               <button
                 type="button"
@@ -406,7 +408,7 @@ export function AppShell({
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-64 max-w-[85vw] h-full border-r border-outline-variant bg-surface-container-low">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full border-r border-outline-variant bg-surface-container-low">
             {renderSidebarContent(true)}
           </aside>
         </div>
@@ -414,7 +416,7 @@ export function AppShell({
 
       {/* Desktop Persistent Sidebar */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-outline-variant bg-surface-container-low"
+        className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-outline-variant bg-surface-container-low"
         aria-label="Primary navigation"
       >
         {renderSidebarContent(false)}
