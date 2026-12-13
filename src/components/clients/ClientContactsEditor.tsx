@@ -181,13 +181,13 @@ export function ClientContactsEditor({
                         className="flex-1 min-w-[145px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         <label
                           className={cn(
-                            'inline-flex items-center gap-1 px-2 py-1 rounded border font-label text-label-sm cursor-pointer select-none transition-colors',
+                            'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border font-label text-label-sm cursor-pointer select-none transition-colors',
                             phoneItem.isCall
-                              ? 'border-primary/40 bg-primary-container/50 text-on-primary-container'
-                              : 'border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low'
+                              ? 'border-primary bg-primary-container text-on-primary-container font-semibold'
+                              : 'border-outline-variant bg-surface text-outline hover:bg-surface-container-low hover:text-on-surface-variant'
                           )}
                         >
                           <input
@@ -196,18 +196,18 @@ export function ClientContactsEditor({
                             onChange={(e) =>
                               updatePhone(pIdx, nIdx, { isCall: e.target.checked })
                             }
-                            className="sr-only"
+                            className="w-3.5 h-3.5 rounded border-outline accent-primary cursor-pointer shrink-0"
                           />
-                          <Phone className="w-3 h-3" aria-hidden="true" />
+                          <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Call</span>
                         </label>
 
                         <label
                           className={cn(
-                            'inline-flex items-center gap-1 px-2 py-1 rounded border font-label text-label-sm cursor-pointer select-none transition-colors',
+                            'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border font-label text-label-sm cursor-pointer select-none transition-colors',
                             phoneItem.isWhatsApp
-                              ? 'border-success/50 bg-success-container text-on-success-container'
-                              : 'border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low'
+                              ? 'border-[#16A34A] bg-[#16A34A]/15 text-[#15803D] dark:border-[#25D366]/70 dark:bg-[#25D366]/15 dark:text-[#4ADE80] font-semibold'
+                              : 'border-outline-variant bg-surface text-outline hover:bg-surface-container-low hover:text-on-surface-variant'
                           )}
                         >
                           <input
@@ -216,9 +216,9 @@ export function ClientContactsEditor({
                             onChange={(e) =>
                               updatePhone(pIdx, nIdx, { isWhatsApp: e.target.checked })
                             }
-                            className="sr-only"
+                            className="w-3.5 h-3.5 rounded border-outline accent-[#16A34A] cursor-pointer shrink-0"
                           />
-                          <WhatsAppIcon className="w-3 h-3" />
+                          <WhatsAppIcon className="w-3.5 h-3.5 shrink-0" />
                           <span>WhatsApp</span>
                         </label>
 
