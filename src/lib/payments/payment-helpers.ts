@@ -5,6 +5,7 @@ import type {
   PaymentStatus,
   QuotationFeeType,
 } from '@/models/constants';
+import type { ClientContactPerson } from '@/lib/clients/contact-helpers';
 
 export interface PaymentLineItemDTO {
   id?: string;
@@ -34,6 +35,7 @@ export interface PaymentRecordDTO {
   clientId: string;
   clientName: string;
   clientPhone: string;
+  clientContacts?: ClientContactPerson[];
   clientType: ClientType;
   clientOrgType?: OrgType;
   clientRegistrationNumber?: string;

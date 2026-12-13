@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
+import { WhatsAppPickerProvider } from '@/components/ui/WhatsAppPicker';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -36,7 +37,9 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background text-on-background font-body antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          <WhatsAppPickerProvider>{children}</WhatsAppPickerProvider>
+        </ToastProvider>
       </body>
     </html>
   );

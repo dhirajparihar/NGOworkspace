@@ -34,6 +34,7 @@ import { NumericBadge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SortableTableHeader, TableSortDirection } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import {
   AddInstallmentModal,
@@ -63,6 +64,7 @@ export function AdminPaymentsView({
   isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
   const [kpis, setKpis] = useState<PaymentSummaryKPI>(initialKpis);
   const [pagination, setPagination] = useState<PaginationMeta>(
@@ -628,7 +630,7 @@ export function AdminPaymentsView({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              openWhatsAppReminder(p, showToast, billingProfile);
+                              openWhatsAppReminder(p, openWhatsAppWithPicker, billingProfile);
                             }}
                             title="Send Payment Reminder on WhatsApp"
                             aria-label="Send Payment Reminder on WhatsApp"

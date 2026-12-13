@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { OpenWhatsAppPickerParams, useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import {
   ClientType,
   ORG_TYPE_LABELS,
@@ -126,9 +127,9 @@ async function readApiResponse(res: Response, fallbackMessage: string) {
 export function openQuotationWhatsApp(
   quotation: QuotationDTO,
   profile: BillingProfileDTO,
-  showToast: (msg: string, tone?: 'success' | 'error' | 'info') => void
+  openWhatsAppWithPicker: (params: OpenWhatsAppPickerParams) => void
 ): void {
-  const { url, hasPhone } = buildWhatsAppQuotationUrl({
+  const { message } = buildWhatsAppQuotationUrl({
     phone: quotation.clientPhone,
     clientName: quotation.clientName,
     code: quotation.code,
@@ -143,10 +144,17 @@ export function openQuotationWhatsApp(
     website: profile.website,
     contactPhone: profile.phone,
   });
-  window.open(url, '_blank', 'noopener,noreferrer');
-  if (!hasPhone) {
-    showToast('No phone number saved — choose contact inside WhatsApp.', 'info');
-  }
+  openWhatsAppWithPicker({
+    clientName: quotation.clientName,
+    contacts: {
+      name: quotation.clientName,
+      contactPerson: quotation.clientContactPerson,
+      phone: quotation.clientPhone,
+      contacts: quotation.clientContacts,
+    },
+    message,
+    title: `Send Quotation ${quotation.code} on WhatsApp`,
+  });
 }
 
 interface QuotationDraftPayload {
@@ -1178,6 +1186,7 @@ export function QuotationDetailDrawer({
   onDeleted: (quotationId: string) => void;
 }) {
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -1286,7 +1295,7 @@ export function QuotationDetailDrawer({
                 size="sm"
                 variant="secondary"
                 className="text-[#16A34A] dark:text-[#25D366] border-[#25D366]/40 hover:bg-[#25D366]/10"
-                onClick={() => openQuotationWhatsApp(quotation, billingProfile, showToast)}
+                onClick={() => openQuotationWhatsApp(quotation, billingProfile, openWhatsAppWithPicker)}
               >
                 <WhatsAppIcon className="w-3.5 h-3.5" />
                 <span>WhatsApp</span>

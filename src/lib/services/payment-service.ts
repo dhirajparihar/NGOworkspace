@@ -20,6 +20,10 @@ import { getEffectiveServiceFees } from '@/lib/services/service-fees';
 import { escapeRegex } from '@/lib/utils';
 import type { PaginationMeta } from '@/components/ui/PaginationControls';
 import {
+  ClientContactPerson,
+  extractClientContacts,
+} from '@/lib/clients/contact-helpers';
+import {
   computePaymentKpis,
   computePaymentStatus,
   filterAndSortPayments,
@@ -64,6 +68,7 @@ interface PopulatedClientRef {
   _id: Types.ObjectId;
   name?: string;
   phone?: string;
+  contacts?: ClientContactPerson[];
   clientType?: ClientType;
   orgType?: OrgType;
   registrationNumber?: string;
@@ -73,7 +78,7 @@ interface PopulatedClientRef {
 }
 
 const CLIENT_POPULATE_FIELDS =
-  'name clientType phone orgType registrationNumber contactPerson email city';
+  'name clientType phone contacts orgType registrationNumber contactPerson email city';
 
 interface PopulatedTaskRef {
   _id: Types.ObjectId;
@@ -146,6 +151,7 @@ export function mapPaymentDocToDTO(doc: any): PaymentRecordDTO {
     clientId,
     clientName: clientObj?.name || 'Unknown Client',
     clientPhone: clientObj?.phone || '',
+    clientContacts: clientObj ? extractClientContacts(clientObj) : [],
     clientType: clientObj?.clientType || 'CLIENT',
     clientOrgType: clientObj?.orgType,
     clientRegistrationNumber: clientObj?.registrationNumber || '',

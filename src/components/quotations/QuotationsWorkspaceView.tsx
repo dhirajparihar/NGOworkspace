@@ -27,6 +27,7 @@ import { NumericBadge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SortableTableHeader, TableSortDirection } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import { QuotationStatusBadge } from './QuotationStatusBadge';
 import {
   ConvertQuotationModal,
@@ -60,6 +61,7 @@ export function QuotationsWorkspaceView({
   isAdmin?: boolean;
 }) {
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [quotations, setQuotations] = useState<QuotationDTO[]>(initialQuotations);
   const [kpis, setKpis] = useState<QuotationSummaryKPI>(initialKpis);
   const [pagination, setPagination] = useState<PaginationMeta>(
@@ -555,7 +557,7 @@ export function QuotationsWorkspaceView({
                             title="Send summary on WhatsApp"
                             aria-label={`Send ${q.code} on WhatsApp`}
                             className="text-[#16A34A] dark:text-[#25D366] hover:bg-[#25D366]/10"
-                            onClick={() => openQuotationWhatsApp(q, billingProfile, showToast)}
+                            onClick={() => openQuotationWhatsApp(q, billingProfile, openWhatsAppWithPicker)}
                           >
                             <WhatsAppIcon className="w-4 h-4" />
                           </Button>

@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
 import { Client, DocumentFile, ServiceCategory, Task, TaskActivity, User } from '@/models';
 import { decryptClientCredentials } from '@/lib/auth/credentials-crypto';
+import { extractClientContacts } from '@/lib/clients/contact-helpers';
 import { getClientPayments, PaymentRecordDTO } from '@/lib/services/payment-service';
 import { getClientQuotations, QuotationDTO } from '@/lib/services/quotation-service';
 import { getBillingProfile } from '@/lib/billing/billing-profile';
@@ -25,7 +26,7 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
   const [clients, taskAgg] = await Promise.all([
     Client.find()
       .select(
-        'name clientType orgType registrationNumber organizationRegDate leadFollowUpDate contactPerson phone email city credentials credentialId credentialPassword notes status lastActivityAt'
+        'name clientType orgType registrationNumber organizationRegDate leadFollowUpDate contactPerson phone contacts email city credentials credentialId credentialPassword notes status lastActivityAt'
       )
       .sort({ name: 1 })
       .lean(),
@@ -62,6 +63,7 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
       leadFollowUpDate: c.leadFollowUpDate ? new Date(c.leadFollowUpDate).toISOString() : null,
       contactPerson: c.contactPerson,
       phone: c.phone,
+      contacts: extractClientContacts(c),
       email: c.email,
       city: c.city || '',
       credentials: decryptClientCredentials(c),
@@ -181,6 +183,7 @@ export async function getClientDetailPageData(
         : null,
       contactPerson: client.contactPerson,
       phone: client.phone,
+      contacts: extractClientContacts(client),
       email: client.email,
       city: client.city || '',
       credentialId: decryptedCreds[0]?.credentialId || '',

@@ -11,9 +11,11 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Phone,
   Plus,
   Search,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +23,7 @@ import { DraftBanner } from '@/components/ui/DraftBanner';
 import { StatusBadge, PriorityIndicator } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import {
   cn,
@@ -28,8 +31,15 @@ import {
   formatRelativeTime,
   formatUtcDate,
   handleRowKeyDown,
-  normalizeWhatsAppPhone,
 } from '@/lib/utils';
+import {
+  ClientContactPerson,
+  extractClientContacts,
+  getWhatsAppRecipients,
+  normalizeSingleWhatsAppNumber,
+  sanitizeClientContacts,
+  syncLegacyContactFields,
+} from '@/lib/clients/contact-helpers';
 import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import {
   AccountStatus,
@@ -44,6 +54,7 @@ import {
 } from '@/models/constants';
 import { MpCityCombobox } from './MpCityCombobox';
 import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
+import { buildEmptyContactPerson, ClientContactsEditor } from './ClientContactsEditor';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { ClientPaymentsTab } from '@/components/payments/ClientPaymentsTab';
@@ -65,6 +76,7 @@ export interface ClientDetailDTO {
   leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
+  contacts?: ClientContactPerson[];
   email: string;
   city: string;
   credentialId: string;
@@ -126,6 +138,7 @@ export function ClientDetailsView({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
 
   const [client, setClient] = useState<ClientDetailDTO>(initialClient);
   const [documents, setDocuments] = useState<ClientDocDTO[]>(initialDocuments);
@@ -145,12 +158,9 @@ export function ClientDetailsView({
   const [savingFollowUp, setSavingFollowUp] = useState(false);
 
   const displayName = client.name || client.contactPerson || client.phone || 'Unnamed Record';
-  const waPhone = normalizeWhatsAppPhone(client.phone);
-  const waHref = waPhone
-    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
-        `Hello ${displayName}, reaching out from NGOJankari.`
-      )}`
-    : null;
+  const waRecipients = getWhatsAppRecipients(client);
+  const clientContacts = useMemo(() => extractClientContacts(client), [client]);
+  const waDefaultMessage = `Hello ${displayName}, reaching out from NGOJankari.`;
 
   async function handleQuickFollowUpChange(nextDate: string) {
     setSavingFollowUp(true);
@@ -200,6 +210,21 @@ export function ClientDetailsView({
     return [{ portal: 'Primary Portal', credentialId: '', credentialPassword: '' }];
   }
 
+  function toContactDrafts(c: ClientDetailDTO): ClientContactPerson[] {
+    const extracted = extractClientContacts(c);
+    if (extracted.length > 0) {
+      return extracted.map((person) => ({
+        name: person.name,
+        role: person.role,
+        phones:
+          person.phones.length > 0
+            ? person.phones
+            : [{ number: '', isCall: true, isWhatsApp: true }],
+      }));
+    }
+    return [buildEmptyContactPerson()];
+  }
+
   function buildEditFormFromClient(c: ClientDetailDTO) {
     return {
       name: c.name,
@@ -210,6 +235,7 @@ export function ClientDetailsView({
       leadFollowUpDate: c.leadFollowUpDate ? c.leadFollowUpDate.slice(0, 10) : '',
       contactPerson: c.contactPerson,
       phone: c.phone,
+      contacts: toContactDrafts(c),
       email: c.email,
       city: c.city || '',
       credentials: toCredentialDrafts(c),
@@ -230,6 +256,7 @@ export function ClientDetailsView({
       leadFollowUpDate: editForm.leadFollowUpDate,
       contactPerson: editForm.contactPerson,
       phone: editForm.phone,
+      contacts: editForm.contacts,
       email: editForm.email,
       city: editForm.city,
       notes: editForm.notes,
@@ -243,6 +270,7 @@ export function ClientDetailsView({
       editForm.leadFollowUpDate,
       editForm.contactPerson,
       editForm.phone,
+      editForm.contacts,
       editForm.email,
       editForm.city,
       editForm.notes,
@@ -324,11 +352,18 @@ export function ClientDetailsView({
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
+    const cleanedContacts = sanitizeClientContacts(editForm.contacts);
+    const syncedContacts = syncLegacyContactFields(cleanedContacts);
+
     if (editForm.clientType === 'CLIENT' && !editForm.name.trim()) {
       showToast('Organization name is required for Clients.', 'error');
       return;
     }
-    if (editForm.clientType === 'LEAD' && !editForm.contactPerson.trim() && !editForm.name.trim()) {
+    if (
+      editForm.clientType === 'LEAD' &&
+      !syncedContacts.contactPerson.trim() &&
+      !editForm.name.trim()
+    ) {
       showToast('Enter Contact Person or Organization Name for a Lead.', 'error');
       return;
     }
@@ -348,8 +383,9 @@ export function ClientDetailsView({
           organizationRegDate: editForm.organizationRegDate || null,
           leadFollowUpDate:
             editForm.clientType === 'LEAD' ? editForm.leadFollowUpDate || null : null,
-          contactPerson: editForm.contactPerson,
-          phone: editForm.phone,
+          contactPerson: syncedContacts.contactPerson,
+          phone: syncedContacts.phone,
+          contacts: cleanedContacts,
           email: editForm.email,
           city: editForm.city,
           credentials: cleanedCreds,
@@ -410,16 +446,22 @@ export function ClientDetailsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-gutter-sm">
-          {waHref && (
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
+          {waRecipients.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                openWhatsAppWithPicker({
+                  clientName: displayName,
+                  contacts: client,
+                  message: waDefaultMessage,
+                  title: `WhatsApp · ${displayName}`,
+                })
+              }
               className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded border border-success bg-success-container text-on-success-container hover:bg-success hover:text-on-success font-label text-label-md transition-colors"
             >
               <WhatsAppIcon className="w-4 h-4" />
-              <span>WhatsApp</span>
-            </a>
+              <span>WhatsApp{waRecipients.length > 1 ? ` (${waRecipients.length})` : ''}</span>
+            </button>
           )}
           <Button
             variant="secondary"
@@ -561,32 +603,6 @@ export function ClientDetailsView({
 
                 <div className="space-y-1">
                   <label className="block font-label text-label-sm text-on-surface-variant">
-                    Contact Person
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.contactPerson}
-                    onChange={(e) => setEditForm({ ...editForm, contactPerson: e.target.value })}
-                    placeholder="Full name"
-                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block font-label text-label-sm text-on-surface-variant">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={editForm.phone}
-                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                    placeholder="10-digit mobile"
-                    className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block font-label text-label-sm text-on-surface-variant">
                     City
                   </label>
                   <MpCityCombobox
@@ -652,6 +668,13 @@ export function ClientDetailsView({
                     />
                   </div>
                 )}
+              </div>
+
+              <div className="pt-gutter-sm border-t border-outline-variant">
+                <ClientContactsEditor
+                  contacts={editForm.contacts}
+                  onChange={(contacts) => setEditForm({ ...editForm, contacts })}
+                />
               </div>
 
               <div className="pt-gutter-sm border-t border-outline-variant">
@@ -721,18 +744,6 @@ export function ClientDetailsView({
               </dd>
             </div>
             <div>
-              <dt className="font-label text-label-sm text-on-surface-variant">Contact Person</dt>
-              <dd className="mt-0.5 font-body text-body-md text-on-surface">
-                {client.contactPerson || '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-label text-label-sm text-on-surface-variant">Phone Number</dt>
-              <dd className="mt-0.5 font-body text-body-md text-on-surface tabular-nums">
-                {client.phone || '—'}
-              </dd>
-            </div>
-            <div>
               <dt className="font-label text-label-sm text-on-surface-variant">Email Address</dt>
               <dd className="mt-0.5 font-body text-body-md text-primary">{client.email || '—'}</dd>
             </div>
@@ -764,6 +775,107 @@ export function ClientDetailsView({
               </div>
             )}
           </dl>
+
+          <div className="pt-gutter-sm border-t border-outline-variant space-y-gutter-sm">
+            <div className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+              <Users className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Contact Persons ({clientContacts.length})</span>
+            </div>
+            {clientContacts.length === 0 ? (
+              <p className="font-body text-body-sm text-outline">No contact persons saved.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                {clientContacts.map((person, pIdx) => (
+                  <div
+                    key={pIdx}
+                    className="rounded border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-label text-label-md text-on-surface">
+                        {person.name || 'Contact Person'}
+                      </span>
+                      {person.role && (
+                        <span className="px-1.5 py-0.5 rounded bg-surface border border-outline-variant font-label text-label-sm text-on-surface-variant">
+                          {person.role}
+                        </span>
+                      )}
+                    </div>
+                    {person.phones.length === 0 ? (
+                      <p className="font-body text-body-sm text-outline">No mobile numbers.</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {person.phones.map((ph, nIdx) => {
+                          const waDigits = ph.isWhatsApp
+                            ? normalizeSingleWhatsAppNumber(ph.number)
+                            : null;
+                          return (
+                            <div
+                              key={nIdx}
+                              className="flex flex-wrap items-center justify-between gap-2 text-body-sm"
+                            >
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span className="font-mono text-mono-sm text-on-surface tabular-nums">
+                                  {ph.number}
+                                </span>
+                                {ph.isCall && (
+                                  <span className="px-1.5 py-0.5 rounded bg-primary-container/50 text-on-primary-container font-label text-[10px]">
+                                    Call
+                                  </span>
+                                )}
+                                {ph.isWhatsApp && (
+                                  <span className="px-1.5 py-0.5 rounded bg-success-container text-on-success-container font-label text-[10px]">
+                                    WhatsApp
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {ph.isCall && (
+                                  <a
+                                    href={`tel:${ph.number.replace(/\s+/g, '')}`}
+                                    title={`Call ${ph.number}`}
+                                    aria-label={`Call ${ph.number}`}
+                                    className="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface"
+                                  >
+                                    <Phone className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+                                {waDigits && (
+                                  <a
+                                    href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                                      waDefaultMessage
+                                    )}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`WhatsApp ${ph.number}`}
+                                    aria-label={`WhatsApp ${ph.number}`}
+                                    className="p-1 rounded text-success hover:bg-success-container/50"
+                                  >
+                                    <WhatsAppIcon className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await navigator.clipboard.writeText(ph.number);
+                                    showToast('Phone number copied.');
+                                  }}
+                                  title="Copy number"
+                                  aria-label={`Copy ${ph.number}`}
+                                  className="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="pt-gutter-sm border-t border-outline-variant space-y-gutter-sm">
             <div className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">

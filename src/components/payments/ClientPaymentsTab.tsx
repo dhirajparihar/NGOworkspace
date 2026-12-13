@@ -17,7 +17,7 @@ import {
   handleRowKeyDown,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
-import { useToast } from '@/components/ui/Toast';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import {
   AddInstallmentModal,
@@ -43,7 +43,7 @@ export function ClientPaymentsTab({
   billingProfile?: BillingProfileDTO;
   isAdmin?: boolean;
 }) {
-  const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
   useEffect(() => {
     setPayments(initialPayments);
@@ -222,7 +222,7 @@ export function ClientPaymentsTab({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            openWhatsAppReminder(p, showToast, billingProfile);
+                            openWhatsAppReminder(p, openWhatsAppWithPicker, billingProfile);
                           }}
                           title="Send Payment Reminder on WhatsApp"
                           aria-label="Send Payment Reminder on WhatsApp"

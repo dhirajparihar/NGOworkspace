@@ -15,6 +15,18 @@ export interface IClientCredential {
   credentialPassword: string;
 }
 
+export interface IClientContactPhone {
+  number: string;
+  isCall: boolean;
+  isWhatsApp: boolean;
+}
+
+export interface IClientContact {
+  name: string;
+  role: string;
+  phones: IClientContactPhone[];
+}
+
 export interface IClient extends Document {
   name: string;
   clientType: ClientType;
@@ -24,6 +36,7 @@ export interface IClient extends Document {
   leadFollowUpDate?: Date | null;
   contactPerson: string;
   phone: string;
+  contacts: IClientContact[];
   email: string;
   city: string;
   credentialId: string;
@@ -45,6 +58,24 @@ const ClientCredentialSchema = new Schema<IClientCredential>(
   { _id: false }
 );
 
+const ClientContactPhoneSchema = new Schema<IClientContactPhone>(
+  {
+    number: { type: String, trim: true, default: '' },
+    isCall: { type: Boolean, default: true },
+    isWhatsApp: { type: Boolean, default: true },
+  },
+  { _id: false }
+);
+
+const ClientContactSchema = new Schema<IClientContact>(
+  {
+    name: { type: String, trim: true, default: '' },
+    role: { type: String, trim: true, default: '' },
+    phones: { type: [ClientContactPhoneSchema], default: [] },
+  },
+  { _id: false }
+);
+
 const ClientSchema = new Schema<IClient>(
   {
     name: { type: String, required: true, trim: true },
@@ -55,6 +86,7 @@ const ClientSchema = new Schema<IClient>(
     leadFollowUpDate: { type: Date, default: null },
     contactPerson: { type: String, trim: true, default: '' },
     phone: { type: String, trim: true, default: '' },
+    contacts: { type: [ClientContactSchema], default: [] },
     email: { type: String, trim: true, lowercase: true, default: '' },
     city: { type: String, trim: true, default: '' },
     credentialId: { type: String, trim: true, default: '' },
@@ -72,5 +104,7 @@ ClientSchema.index({ orgType: 1, status: 1 });
 ClientSchema.index({ clientType: 1, status: 1 });
 ClientSchema.index({ city: 1 });
 ClientSchema.index({ organizationRegDate: 1 });
+ClientSchema.index({ phone: 1 });
+ClientSchema.index({ 'contacts.phones.number': 1 });
 
 export const Client: Model<IClient> = compileModel('Client', ClientSchema);

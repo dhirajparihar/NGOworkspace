@@ -32,6 +32,7 @@ import {
 } from '@/lib/services/employee-service';
 import { encryptCredentialList } from '@/lib/auth/credentials-crypto';
 import { getClientDetailPageData } from '@/lib/services/client-view-service';
+import { assertNoDuplicateClient } from '@/lib/services/client-duplicate-service';
 
 let replset: MongoMemoryReplSet;
 
@@ -448,5 +449,49 @@ describe('Phase 2 Task Handover, Checklist Gate & Deactivation', () => {
     const metrics = map.get(String(empDoc._id));
     expect(metrics?.activeTasks).toBeGreaterThanOrEqual(1);
     expect(metrics?.overdueTasks).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects duplicate mobile numbers across formatted primary/secondary contacts while allowing self-updates', async () => {
+    const existing = await Client.create({
+      name: 'Sahyog Multi-Contact Trust',
+      clientType: 'CLIENT',
+      orgType: 'TRUST',
+      contactPerson: 'Suresh, Kavita',
+      phone: '9826099887, 9893088776',
+      contacts: [
+        {
+          name: 'Suresh',
+          role: 'President',
+          phones: [{ number: '9826099887', isCall: true, isWhatsApp: true }],
+        },
+        {
+          name: 'Kavita',
+          role: 'Treasurer',
+          phones: [{ number: '+91 98930-88776', isCall: true, isWhatsApp: false }],
+        },
+      ],
+      city: 'Indore',
+    });
+
+    await expect(
+      assertNoDuplicateClient({
+        name: 'Different Name Foundation',
+        contacts: [
+          {
+            name: 'New Person',
+            role: 'Member',
+            phones: [{ number: '09893088776', isCall: true, isWhatsApp: true }],
+          },
+        ],
+      })
+    ).rejects.toMatchObject({ status: 409, code: 'DUPLICATE_CLIENT' });
+
+    await expect(
+      assertNoDuplicateClient({
+        excludeId: String(existing._id),
+        name: 'Sahyog Multi-Contact Trust',
+        contacts: existing.contacts,
+      })
+    ).resolves.toBeUndefined();
   });
 });

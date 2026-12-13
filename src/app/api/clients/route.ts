@@ -8,6 +8,12 @@ import {
   encryptCredentialList,
   encryptSecret,
 } from '@/lib/auth/credentials-crypto';
+import {
+  extractClientContacts,
+  sanitizeClientContacts,
+  syncLegacyContactFields,
+} from '@/lib/clients/contact-helpers';
+import { assertNoDuplicateClient } from '@/lib/services/client-duplicate-service';
 
 let legacyPortalIndexDropped = false;
 
@@ -57,6 +63,9 @@ export async function GET(req: NextRequest) {
           { registrationNumber: regex },
           { contactPerson: regex },
           { phone: regex },
+          { 'contacts.name': regex },
+          { 'contacts.role': regex },
+          { 'contacts.phones.number': regex },
           { email: regex },
           { city: regex },
         ],
@@ -172,6 +181,8 @@ export async function GET(req: NextRequest) {
           : null,
         contactPerson: c.contactPerson as string,
         phone: c.phone as string,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        contacts: extractClientContacts(c as any),
         email: c.email as string,
         city: (c.city as string) || '',
         credentialId: decryptedCreds[0]?.credentialId || '',
@@ -211,34 +222,40 @@ export async function POST(req: NextRequest) {
     }
 
     await connectDB();
-    const resolvedName = (parsed.data.name || parsed.data.contactPerson || '').trim();
-    const escapedName = resolvedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const duplicateQuery =
-      parsed.data.clientType === 'LEAD' && !parsed.data.name && parsed.data.phone
-        ? { name: new RegExp(`^${escapedName}$`, 'i'), phone: parsed.data.phone }
-        : { name: new RegExp(`^${escapedName}$`, 'i') };
-    const duplicate = await Client.findOne(duplicateQuery).lean();
-    if (duplicate) {
-      throw new ApiError(
-        409,
-        'DUPLICATE_CLIENT',
-        `A client named "${duplicate.name}" already exists.`
-      );
-    }
-
-    if (!legacyPortalIndexDropped) {
-      await Client.collection.dropIndex('portalToken_1').catch(() => {});
-      legacyPortalIndexDropped = true;
-    }
-
     const {
       organizationRegDate,
       leadFollowUpDate,
       credentialId,
       credentialPassword,
       credentials,
+      contacts: rawContacts,
+      contactPerson: rawContactPerson,
+      phone: rawPhone,
       ...rest
     } = parsed.data;
+
+    const normalizedContacts =
+      rawContacts !== undefined
+        ? sanitizeClientContacts(rawContacts)
+        : extractClientContacts({ contactPerson: rawContactPerson, phone: rawPhone });
+    const syncedLegacy = syncLegacyContactFields(normalizedContacts, {
+      contactPerson: rawContactPerson,
+      phone: rawPhone,
+    });
+
+    const resolvedName = (parsed.data.name || syncedLegacy.contactPerson || '').trim();
+
+    await assertNoDuplicateClient({
+      name: resolvedName,
+      phone: syncedLegacy.phone,
+      contacts: normalizedContacts,
+      isUnnamedLead: parsed.data.clientType === 'LEAD' && !parsed.data.name,
+    });
+
+    if (!legacyPortalIndexDropped) {
+      await Client.collection.dropIndex('portalToken_1').catch(() => {});
+      legacyPortalIndexDropped = true;
+    }
 
     const normalizedInput =
       credentials && credentials.length > 0
@@ -258,6 +275,9 @@ export async function POST(req: NextRequest) {
     const client = await Client.create({
       ...rest,
       name: resolvedName,
+      contactPerson: syncedLegacy.contactPerson,
+      phone: syncedLegacy.phone,
+      contacts: normalizedContacts,
       orgType: resolvedOrgType,
       organizationRegDate: parseOptionalUtcDate(organizationRegDate),
       leadFollowUpDate: parseOptionalUtcDate(leadFollowUpDate),
@@ -286,6 +306,7 @@ export async function POST(req: NextRequest) {
             : null,
           contactPerson: client.contactPerson,
           phone: client.phone,
+          contacts: extractClientContacts(client),
           email: client.email,
           city: client.city || '',
           notes: client.notes,

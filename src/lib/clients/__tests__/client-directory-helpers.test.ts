@@ -94,6 +94,36 @@ describe('client-directory-helpers', () => {
     expect(matchesClientSearch(SAMPLE_ITEMS[2], 'rohit')).toBe(true);
     expect(matchesClientSearch(SAMPLE_ITEMS[3], 'Gramin')).toBe(true);
     expect(matchesClientSearch(SAMPLE_ITEMS[2], 'Mumbai')).toBe(false);
+    expect(
+      matchesClientSearch(
+        {
+          ...SAMPLE_ITEMS[0],
+          contacts: [
+            {
+              name: 'Anita Joshi',
+              role: 'Treasurer',
+              phones: [{ number: '+91 98930-55555', isCall: true, isWhatsApp: true }],
+            },
+          ],
+        },
+        '9893055555'
+      )
+    ).toBe(true);
+    expect(
+      matchesClientSearch(
+        {
+          ...SAMPLE_ITEMS[0],
+          contacts: [
+            {
+              name: 'Anita Joshi',
+              role: 'Treasurer',
+              phones: [{ number: '+91 98930-55555', isCall: true, isWhatsApp: true }],
+            },
+          ],
+        },
+        'Treasurer'
+      )
+    ).toBe(true);
   });
 
   it('classifies follow-up states relative to today IST date', () => {

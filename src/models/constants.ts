@@ -32,6 +32,20 @@ export const CREDENTIAL_PORTAL_PRESETS = [
   'Other',
 ] as const;
 
+export const CONTACT_ROLE_PRESETS = [
+  'President',
+  'Secretary',
+  'Treasurer',
+  'Trustee',
+  'Director',
+  'Coordinator',
+  'Accountant',
+  'Authorized Signatory',
+  'Founder',
+  'Member',
+  'Other',
+] as const;
+
 export const MONTH_OPTIONS = [
   { value: '1', label: 'January', short: 'Jan' },
   { value: '2', label: 'February', short: 'Feb' },

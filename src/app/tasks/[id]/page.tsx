@@ -10,6 +10,7 @@ import { connectDB } from '@/lib/db';
 import { DocumentFile, Task, TaskActivity, User, WorkspaceSettings } from '@/models';
 import { AppShell } from '@/components/layout/AppShell';
 import { TaskDetailsView } from '@/components/tasks/TaskDetailsView';
+import { extractClientContacts } from '@/lib/clients/contact-helpers';
 
 export default async function TaskDetailPage({
   params,
@@ -22,7 +23,7 @@ export default async function TaskDetailPage({
   await connectDB();
 
   const task = await Task.findById(id)
-    .populate('clientId', 'name contactPerson phone')
+    .populate('clientId', 'name contactPerson phone contacts')
     .populate('serviceCategoryId', 'name price feeStructure durationDays requiredDocuments')
     .populate('currentOwnerId', 'name')
     .populate('createdById', 'name')
@@ -66,6 +67,14 @@ export default async function TaskDetailPage({
             (task.clientId as unknown as { contactPerson?: string })?.contactPerson ||
             'NGO Client',
           clientPhone: (task.clientId as unknown as { phone?: string })?.phone || '',
+          clientContacts: extractClientContacts(
+            (task.clientId as unknown as {
+              name?: string;
+              contactPerson?: string;
+              phone?: string;
+              contacts?: never;
+            }) || {}
+          ),
           serviceName: serviceObj?.name || 'General',
           servicePrice: serviceObj?.price ?? null,
           serviceFeeStructure: getEffectiveServiceFees(serviceObj || {}),

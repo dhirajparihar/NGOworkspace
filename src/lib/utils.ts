@@ -164,10 +164,17 @@ export function formatPaymentReminderMessage(params: {
 
 export function normalizeWhatsAppPhone(phone?: string | null): string | null {
   if (!phone) return null;
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length === 10) return `91${digits}`;
-  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
-  if (digits.length >= 10) return digits;
+  const parts = phone
+    .split(/[,;/\n]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  for (const part of parts) {
+    const digits = part.replace(/\D/g, '');
+    if (digits.length === 10) return `91${digits}`;
+    if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+    if (digits.length >= 10) return digits;
+  }
   return null;
 }
 

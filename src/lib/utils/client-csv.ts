@@ -6,6 +6,7 @@ import {
   AccountStatus,
 } from '@/models/constants';
 import { formatUtcDate, sanitizeCsvCell } from '@/lib/utils';
+import { ClientContactPerson, formatContactsCsvSummary } from '@/lib/clients/contact-helpers';
 
 export interface ClientCsvCredential {
   portal: string;
@@ -23,6 +24,7 @@ export interface ClientCsvRow {
   leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
+  contacts?: ClientContactPerson[];
   email: string;
   credentials?: ClientCsvCredential[];
   notes?: string;
@@ -42,6 +44,7 @@ export function formatClientsCsv(rows: ClientCsvRow[]): string {
     'Lead Follow-Up Date',
     'Contact Person',
     'Phone',
+    'All Contacts',
     'Email',
     'Primary Portal',
     'Portal ID',
@@ -75,6 +78,11 @@ export function formatClientsCsv(rows: ClientCsvRow[]): string {
         r.leadFollowUpDate ? formatUtcDate(r.leadFollowUpDate) : '',
         r.contactPerson || '',
         r.phone || '',
+        formatContactsCsvSummary({
+          contactPerson: r.contactPerson,
+          phone: r.phone,
+          contacts: r.contacts,
+        }),
         r.email || '',
         primary?.portal || '',
         primary?.credentialId || '',

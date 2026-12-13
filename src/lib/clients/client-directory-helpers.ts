@@ -1,4 +1,5 @@
 import { ORG_TYPE_LABELS, type AccountStatus, type ClientType, type OrgType } from '@/models/constants';
+import type { ClientContactPerson } from './contact-helpers';
 
 export type ClientTabScope = 'CLIENT' | 'LEAD' | 'all';
 export type FollowUpFilter = 'all' | 'overdue' | 'today' | 'upcoming' | 'unscheduled';
@@ -26,6 +27,7 @@ export interface ClientDirectoryItem {
   leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
+  contacts?: ClientContactPerson[];
   email: string;
   city: string;
   status: AccountStatus;
@@ -103,21 +105,33 @@ export function getFollowUpState(
 export function matchesClientSearch(
   client: Pick<
     ClientDirectoryItem,
-    'name' | 'contactPerson' | 'phone' | 'registrationNumber' | 'city' | 'email'
+    'name' | 'contactPerson' | 'phone' | 'contacts' | 'registrationNumber' | 'city' | 'email'
   >,
   query: string
 ): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
 
+  const contactText = Array.isArray(client.contacts)
+    ? client.contacts
+        .map((c) => `${c.name} ${c.role} ${(c.phones || []).map((p) => p.number).join(' ')}`)
+        .join(' ')
+    : '';
   const hay =
-    `${client.name} ${client.contactPerson} ${client.phone} ${client.registrationNumber} ${client.city} ${client.email}`.toLowerCase();
+    `${client.name} ${client.contactPerson} ${client.phone} ${contactText} ${client.registrationNumber} ${client.city} ${client.email}`.toLowerCase();
   if (hay.includes(q)) return true;
 
   const queryDigits = q.replace(/\D/g, '');
   if (queryDigits.length >= 3) {
-    const phoneDigits = (client.phone || '').replace(/\D/g, '');
-    if (phoneDigits.includes(queryDigits)) return true;
+    const rawPhones = [
+      ...(client.phone ? client.phone.split(/[,;/\n]+/) : []),
+      ...(Array.isArray(client.contacts)
+        ? client.contacts.flatMap((c) => (c.phones || []).map((p) => p.number))
+        : []),
+    ];
+    for (const raw of rawPhones) {
+      if (raw.replace(/\D/g, '').includes(queryDigits)) return true;
+    }
   }
 
   return false;

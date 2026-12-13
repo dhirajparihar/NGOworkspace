@@ -8,6 +8,12 @@ import {
   encryptCredentialList,
   encryptSecret,
 } from '@/lib/auth/credentials-crypto';
+import {
+  extractClientContacts,
+  sanitizeClientContacts,
+  syncLegacyContactFields,
+} from '@/lib/clients/contact-helpers';
+import { assertNoDuplicateClient } from '@/lib/services/client-duplicate-service';
 import { getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 
 export async function GET(
@@ -65,6 +71,7 @@ export async function GET(
           : null,
         contactPerson: client.contactPerson,
         phone: client.phone,
+        contacts: extractClientContacts(client),
         email: client.email,
         city: client.city || '',
         credentialId: decryptedCreds[0]?.credentialId || '',
@@ -131,26 +138,49 @@ export async function PATCH(
 
     await connectDB();
 
-    if (parsed.data.name) {
-      const escapedName = parsed.data.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const duplicate = await Client.findOne({
-        _id: { $ne: id },
-        name: new RegExp(`^${escapedName}$`, 'i'),
-      }).lean();
-      if (duplicate) {
-        throw new ApiError(409, 'CLIENT_EXISTS', 'Another NGO / client with this name already exists.');
-      }
-    }
-
     const {
       organizationRegDate,
       leadFollowUpDate,
       credentials,
       credentialId,
       credentialPassword,
+      contacts: rawContacts,
       ...rest
     } = parsed.data;
     const updatePayload: Record<string, unknown> = { ...rest };
+
+    let nextContactsForDuplicate = rawContacts !== undefined ? sanitizeClientContacts(rawContacts) : undefined;
+    let nextPhoneForDuplicate = parsed.data.phone;
+
+    if (rawContacts !== undefined) {
+      const cleanedContacts = sanitizeClientContacts(rawContacts);
+      const synced = syncLegacyContactFields(cleanedContacts);
+      updatePayload.contacts = cleanedContacts;
+      updatePayload.contactPerson = synced.contactPerson;
+      updatePayload.phone = synced.phone;
+      nextContactsForDuplicate = cleanedContacts;
+      nextPhoneForDuplicate = synced.phone;
+    } else if (parsed.data.contactPerson !== undefined || parsed.data.phone !== undefined) {
+      const existingForSync = await Client.findById(id).select('contactPerson phone contacts').lean();
+      if (existingForSync) {
+        const synthesized = extractClientContacts({
+          contactPerson:
+            parsed.data.contactPerson !== undefined
+              ? parsed.data.contactPerson
+              : existingForSync.contactPerson,
+          phone: parsed.data.phone !== undefined ? parsed.data.phone : existingForSync.phone,
+        });
+        updatePayload.contacts = synthesized;
+        nextContactsForDuplicate = synthesized;
+      }
+    }
+
+    await assertNoDuplicateClient({
+      excludeId: id,
+      name: parsed.data.name,
+      phone: nextPhoneForDuplicate,
+      contacts: nextContactsForDuplicate,
+    });
     if (organizationRegDate !== undefined) {
       updatePayload.organizationRegDate = parseOptionalUtcDate(organizationRegDate);
     }
@@ -213,6 +243,7 @@ export async function PATCH(
           : null,
         contactPerson: updated.contactPerson,
         phone: updated.phone,
+        contacts: extractClientContacts(updated),
         email: updated.email,
         city: updated.city || '',
         credentialId: decryptedCreds[0]?.credentialId || '',

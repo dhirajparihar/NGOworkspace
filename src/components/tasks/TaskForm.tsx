@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/Button';
 import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
+import type { ClientContactPerson } from '@/lib/clients/contact-helpers';
 import { clearDraft, readDraft, writeDraft } from '@/lib/draft-storage';
 import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import {
@@ -56,6 +58,7 @@ interface CreatedTaskSummaryDTO {
   requiredDocs: string[];
   clientName: string;
   clientPhone: string;
+  clientContacts?: ClientContactPerson[];
 }
 
 export function TaskForm({
@@ -79,6 +82,7 @@ export function TaskForm({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
 
   const [description, setDescription] = useState(initialData.description);
   const [clientOptions, setClientOptions] = useState<SelectOptionDTO[]>(clients);
@@ -305,6 +309,7 @@ export function TaskForm({
         const createdClientName =
           chosenClient?.label || chosenClient?.contactPerson || 'Client';
         const createdClientPhone = chosenClient?.phone || '';
+        const createdClientContacts = chosenClient?.contacts || [];
 
         const createdList: CreatedTaskSummaryDTO[] = Array.isArray(data.tasks)
           ? data.tasks.map(
@@ -318,6 +323,7 @@ export function TaskForm({
                   requiredDocs: svc?.requiredDocuments || [],
                   clientName: createdClientName,
                   clientPhone: createdClientPhone,
+                  clientContacts: createdClientContacts,
                 };
               }
             )
@@ -333,6 +339,7 @@ export function TaskForm({
                       ?.requiredDocuments || [],
                   clientName: createdClientName,
                   clientPhone: createdClientPhone,
+                  clientContacts: createdClientContacts,
                 },
               ]
             : [];
@@ -621,22 +628,32 @@ export function TaskForm({
                       );
                       if (docs.length === 0) return null;
                       const latest = createdTasks[0];
-                      const waUrl = buildWhatsAppDocsUrl({
+                      const waMessage = buildWhatsAppDocsUrl({
                         phone: latest.clientPhone,
                         clientName: latest.clientName,
                         serviceName: createdTasks.map((ct) => ct.serviceName).join(', '),
                         docs,
-                      }).url;
+                      }).message;
                       return (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openWhatsAppWithPicker({
+                              clientName: latest.clientName,
+                              contacts: {
+                                name: latest.clientName,
+                                phone: latest.clientPhone,
+                                contacts: latest.clientContacts,
+                              },
+                              message: waMessage,
+                              title: 'Send Required Docs on WhatsApp',
+                            })
+                          }
                           className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-success bg-surface text-success hover:bg-success hover:text-on-success font-label text-label-sm transition-colors"
                         >
                           <WhatsAppIcon className="w-3.5 h-3.5" />
                           <span>WhatsApp Docs ({docs.length})</span>
-                        </a>
+                        </button>
                       );
                     })()}
                   </div>

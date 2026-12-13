@@ -9,7 +9,7 @@ import { BillingProfileDTO } from '@/lib/billing/billing-types';
 import { downloadQuotationPdf } from '@/lib/pdf/billing-pdf-client';
 import { formatDate, formatInr, handleRowKeyDown } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
-import { useToast } from '@/components/ui/Toast';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import { QuotationStatusBadge } from './QuotationStatusBadge';
 import {
   ConvertQuotationModal,
@@ -39,7 +39,7 @@ export function ClientQuotationsTab({
   createTrigger?: number;
 }) {
   const router = useRouter();
-  const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [quotations, setQuotations] = useState<QuotationDTO[]>(initialQuotations);
   useEffect(() => {
     setQuotations(initialQuotations);
@@ -167,7 +167,7 @@ export function ClientQuotationsTab({
                         variant="ghost"
                         title="Send on WhatsApp"
                         className="text-[#16A34A] dark:text-[#25D366] hover:bg-[#25D366]/10"
-                        onClick={() => openQuotationWhatsApp(q, billingProfile, showToast)}
+                        onClick={() => openQuotationWhatsApp(q, billingProfile, openWhatsAppWithPicker)}
                       >
                         <WhatsAppIcon className="w-4 h-4" />
                       </Button>

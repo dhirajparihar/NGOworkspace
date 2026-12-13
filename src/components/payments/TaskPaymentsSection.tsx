@@ -13,7 +13,7 @@ import {
   formatInr,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
-import { useToast } from '@/components/ui/Toast';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import {
   AddInstallmentModal,
@@ -60,7 +60,7 @@ export function TaskPaymentsSection({
   billingProfile?: BillingProfileDTO;
   isAdmin: boolean;
 }) {
-  const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [payments, setPayments] = useState<PaymentRecordDTO[]>(initialPayments);
   useEffect(() => {
     setPayments(initialPayments);
@@ -208,7 +208,7 @@ export function TaskPaymentsSection({
                     className="text-[#16A34A] dark:text-[#25D366] border-[#25D366]/40 hover:bg-[#25D366]/10"
                     onClick={(e) => {
                       e.stopPropagation();
-                      openWhatsAppReminder(p, showToast, billingProfile);
+                      openWhatsAppReminder(p, openWhatsAppWithPicker, billingProfile);
                     }}
                   >
                     <WhatsAppIcon className="w-3.5 h-3.5" />

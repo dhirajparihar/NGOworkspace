@@ -4,6 +4,7 @@ import type {
   QuotationFeeType,
   QuotationStatus,
 } from '@/models/constants';
+import type { ClientContactPerson } from '@/lib/clients/contact-helpers';
 
 export interface QuotationLineItemDTO {
   id?: string;
@@ -27,6 +28,7 @@ export interface QuotationDTO {
   clientRegistrationNumber: string;
   clientContactPerson: string;
   clientPhone: string;
+  clientContacts?: ClientContactPerson[];
   clientEmail: string;
   clientCity: string;
   title: string;

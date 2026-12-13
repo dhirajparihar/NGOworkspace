@@ -20,6 +20,12 @@ import {
 } from '@/models/constants';
 import { MpCityCombobox } from './MpCityCombobox';
 import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
+import { buildEmptyContactPerson, ClientContactsEditor } from './ClientContactsEditor';
+import {
+  ClientContactPerson,
+  sanitizeClientContacts,
+  syncLegacyContactFields,
+} from '@/lib/clients/contact-helpers';
 
 export interface CreatedClientDTO {
   id: string;
@@ -31,6 +37,7 @@ export interface CreatedClientDTO {
   leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
+  contacts?: ClientContactPerson[];
   email: string;
   city: string;
   credentialId?: string;
@@ -50,6 +57,7 @@ function buildEmptyForm(defaultClientType: ClientType) {
     leadFollowUpDate: '',
     contactPerson: '',
     phone: '',
+    contacts: [buildEmptyContactPerson()] as ClientContactPerson[],
     email: '',
     city: '',
     credentials: [
@@ -101,6 +109,7 @@ export function ClientCreateForm({
       leadFollowUpDate: string;
       contactPerson: string;
       phone: string;
+      contacts?: ClientContactPerson[];
       email: string;
       city: string;
       notes: string;
@@ -122,6 +131,12 @@ export function ClientCreateForm({
       form.name.trim() !== '' ||
       form.contactPerson.trim() !== '' ||
       form.phone.trim() !== '' ||
+      form.contacts.some(
+        (c) =>
+          c.name.trim() !== '' ||
+          c.role.trim() !== '' ||
+          c.phones.some((p) => p.number.trim() !== '')
+      ) ||
       form.email.trim() !== '' ||
       form.city.trim() !== '' ||
       form.registrationNumber.trim() !== '' ||
@@ -140,6 +155,7 @@ export function ClientCreateForm({
         leadFollowUpDate: form.leadFollowUpDate,
         contactPerson: form.contactPerson,
         phone: form.phone,
+        contacts: form.contacts,
         email: form.email,
         city: form.city,
         notes: form.notes,
@@ -158,6 +174,7 @@ export function ClientCreateForm({
     form.leadFollowUpDate,
     form.contactPerson,
     form.phone,
+    form.contacts,
     form.email,
     form.city,
     form.notes,
@@ -166,14 +183,15 @@ export function ClientCreateForm({
   async function saveClientRecord(redirectToCreateTask: boolean) {
     setErrorMsg(null);
     const trimmedName = form.name.trim();
-    const trimmedContact = form.contactPerson.trim();
+    const cleanedContacts = sanitizeClientContacts(form.contacts);
+    const syncedContacts = syncLegacyContactFields(cleanedContacts);
 
     if (isLead) {
-      if (trimmedContact.length < 2 && trimmedName.length < 2) {
+      if (syncedContacts.contactPerson.length < 2 && trimmedName.length < 2) {
         setErrorMsg('Please enter the contact person name (or NGO name).');
         return;
       }
-      if (!form.phone.trim()) {
+      if (!syncedContacts.phone) {
         setErrorMsg('Mobile number is required for leads.');
         return;
       }
@@ -198,8 +216,9 @@ export function ClientCreateForm({
         registrationNumber: form.registrationNumber,
         organizationRegDate: form.organizationRegDate || null,
         leadFollowUpDate: isLead ? form.leadFollowUpDate || null : null,
-        contactPerson: trimmedContact,
-        phone: form.phone.trim(),
+        contactPerson: syncedContacts.contactPerson,
+        phone: syncedContacts.phone,
+        contacts: cleanedContacts,
         email: form.email.trim(),
         city: form.city,
         credentials: cleanedCreds,
@@ -300,35 +319,12 @@ export function ClientCreateForm({
         </div>
       </div>
 
-      {/* Contact Person, Phone, City (Prominent upfront for both Clients & Leads) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-        <div className="space-y-1">
-          <label className="block font-label text-label-md text-on-surface">
-            Contact Person {isLead && <span className="text-error">*</span>}
-          </label>
-          <Input
-            type="text"
-            required={isLead}
-            autoFocus={isLead}
-            value={form.contactPerson}
-            onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
-            placeholder="Primary coordinator name"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label className="block font-label text-label-md text-on-surface">
-            Mobile / Phone {isLead && <span className="text-error">*</span>}
-          </label>
-          <Input
-            type="tel"
-            required={isLead}
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            placeholder="e.g. 9826012345"
-          />
-        </div>
-      </div>
+      {/* Multi-Contact Persons & Numbers */}
+      <ClientContactsEditor
+        contacts={form.contacts}
+        onChange={(contacts) => setForm((prev) => ({ ...prev, contacts }))}
+        requiredPrimary={isLead}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
         <div className="space-y-1">

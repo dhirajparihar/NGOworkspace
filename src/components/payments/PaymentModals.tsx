@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { OpenWhatsAppPickerParams, useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import {
   PAYMENT_MODE_LABELS,
   PAYMENT_MODES,
@@ -103,10 +104,10 @@ async function readPaymentResponse(res: Response, fallbackMessage: string) {
 
 export function openWhatsAppReminder(
   payment: PaymentRecordDTO,
-  showToast: (message: string, tone?: 'success' | 'error' | 'info') => void,
+  openWhatsAppWithPicker: (params: OpenWhatsAppPickerParams) => void,
   billingProfile?: BillingProfileDTO
 ): void {
-  const { url, hasPhone } = buildWhatsAppReminderUrl({
+  const { message } = buildWhatsAppReminderUrl({
     phone: payment.clientPhone,
     clientName: payment.clientName,
     invoiceCode: payment.code,
@@ -121,19 +122,26 @@ export function openWhatsAppReminder(
     website: billingProfile?.website,
     contactPhone: billingProfile?.phone,
   });
-  window.open(url, '_blank', 'noopener,noreferrer');
-  if (!hasPhone) {
-    showToast('No phone saved on client — pick recipient in WhatsApp.', 'info');
-  }
+  openWhatsAppWithPicker({
+    clientName: payment.clientName,
+    contacts: {
+      name: payment.clientName,
+      contactPerson: payment.clientContactPerson,
+      phone: payment.clientPhone,
+      contacts: payment.clientContacts,
+    },
+    message,
+    title: `Send Reminder (${payment.code}) on WhatsApp`,
+  });
 }
 
 export function openWhatsAppReceipt(
   payment: PaymentRecordDTO,
   installment: PaymentInstallmentDTO,
   billingProfile: BillingProfileDTO,
-  showToast: (message: string, tone?: 'success' | 'error' | 'info') => void
+  openWhatsAppWithPicker: (params: OpenWhatsAppPickerParams) => void
 ): void {
-  const { url, hasPhone } = buildWhatsAppReceiptUrl({
+  const { message } = buildWhatsAppReceiptUrl({
     phone: payment.clientPhone,
     clientName: payment.clientName,
     receiptNo: installment.receiptNo,
@@ -149,10 +157,17 @@ export function openWhatsAppReceipt(
     website: billingProfile.website,
     contactPhone: billingProfile.phone,
   });
-  window.open(url, '_blank', 'noopener,noreferrer');
-  if (!hasPhone) {
-    showToast('No phone saved on client — pick recipient in WhatsApp.', 'info');
-  }
+  openWhatsAppWithPicker({
+    clientName: payment.clientName,
+    contacts: {
+      name: payment.clientName,
+      contactPerson: payment.clientContactPerson,
+      phone: payment.clientPhone,
+      contacts: payment.clientContacts,
+    },
+    message,
+    title: `Send Receipt ${installment.receiptNo} on WhatsApp`,
+  });
 }
 
 export function CreatePaymentModal({
@@ -1073,6 +1088,7 @@ export function PaymentDetailDrawer({
   onDeleted?: (paymentId: string) => void;
 }) {
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletingTxId, setDeletingTxId] = useState<string | null>(null);
@@ -1218,7 +1234,7 @@ export function PaymentDetailDrawer({
                   size="sm"
                   variant="secondary"
                   className="text-[#16A34A] dark:text-[#25D366] border-[#25D366]/40 hover:bg-[#25D366]/10"
-                  onClick={() => openWhatsAppReminder(payment, showToast, billingProfile)}
+                  onClick={() => openWhatsAppReminder(payment, openWhatsAppWithPicker, billingProfile)}
                 >
                   <WhatsAppIcon className="w-3.5 h-3.5" />
                   <span>Send on WhatsApp</span>
@@ -1354,7 +1370,7 @@ export function PaymentDetailDrawer({
                         <button
                           type="button"
                           onClick={() =>
-                            openWhatsAppReceipt(payment, inst, billingProfile, showToast)
+                            openWhatsAppReceipt(payment, inst, billingProfile, openWhatsAppWithPicker)
                           }
                           title={`Send Receipt ${inst.receiptNo} on WhatsApp`}
                           aria-label={`Send Receipt ${inst.receiptNo} on WhatsApp`}

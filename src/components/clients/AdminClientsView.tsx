@@ -20,6 +20,12 @@ import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { SortableTableHeader } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
+import {
+  ClientContactPerson,
+  extractClientContacts,
+  getWhatsAppRecipients,
+} from '@/lib/clients/contact-helpers';
 import {
   ClientSortBy,
   ClientTabScope,
@@ -37,7 +43,6 @@ import {
   formatRelativeTime,
   formatUtcDate,
   handleRowKeyDown,
-  normalizeWhatsAppPhone,
   triggerCsvDownload,
 } from '@/lib/utils';
 import { ClientCsvCredential, formatClientsCsv } from '@/lib/utils/client-csv';
@@ -63,6 +68,7 @@ export interface ClientRowDTO {
   leadFollowUpDate?: string | null;
   contactPerson: string;
   phone: string;
+  contacts?: ClientContactPerson[];
   email: string;
   city: string;
   credentials?: ClientCsvCredential[];
@@ -90,6 +96,7 @@ export function AdminClientsView({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
 
   const [clients, setClients] = useState<ClientRowDTO[]>(initialClients);
   useEffect(() => {
@@ -207,6 +214,7 @@ export function AdminClientsView({
       leadFollowUpDate: client.leadFollowUpDate ?? null,
       contactPerson: client.contactPerson,
       phone: client.phone,
+      contacts: client.contacts || [],
       email: client.email,
       city: client.city || '',
       credentials: client.credentials || [],
@@ -681,12 +689,12 @@ export function AdminClientsView({
                   const displayName = getClientDisplayTitle(client);
                   const isLeadRow = (client.clientType || 'CLIENT') === 'LEAD';
                   const followUpState = getFollowUpState(client.leadFollowUpDate, todayIst);
-                  const waPhone = normalizeWhatsAppPhone(client.phone);
-                  const waHref = waPhone
-                    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
-                        `Hello ${displayName}, reaching out from NGOJankari regarding your NGO inquiry.`
-                      )}`
-                    : null;
+                  const waRecipients = getWhatsAppRecipients(client);
+                  const hasWhatsApp = waRecipients.length > 0;
+                  const rowContacts = extractClientContacts(client);
+                  const primaryContact = rowContacts[0];
+                  const extraContactsCount = Math.max(0, rowContacts.length - 1);
+                  const clientWaMessage = `Hello ${displayName}, reaching out from NGOJankari regarding your NGO inquiry.`;
 
                   return (
                     <tr
@@ -918,11 +926,23 @@ export function AdminClientsView({
                           </td>
 
                           {/* Contact Person & Phone */}
-                          <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden md:table-cell max-w-[200px]">
+                          <td className="px-gutter-sm py-2.5 whitespace-nowrap hidden md:table-cell max-w-[220px]">
                             <div className="flex flex-col min-w-0">
-                              <span className="font-body text-body-md text-on-surface truncate">
-                                {client.contactPerson || client.phone || '—'}
-                              </span>
+                              <div className="flex items-center gap-1 min-w-0">
+                                <span className="font-body text-body-md text-on-surface truncate">
+                                  {primaryContact?.name || client.contactPerson || client.phone || '—'}
+                                </span>
+                                {primaryContact?.role && (
+                                  <span className="px-1 py-0.2 rounded bg-surface-container text-on-surface-variant font-label text-[10px] shrink-0">
+                                    {primaryContact.role}
+                                  </span>
+                                )}
+                                {extraContactsCount > 0 && (
+                                  <span className="px-1 py-0.2 rounded bg-primary-container/50 text-on-primary-container font-label text-[10px] shrink-0">
+                                    +{extraContactsCount}
+                                  </span>
+                                )}
+                              </div>
                               {(client.phone && client.contactPerson) || client.email ? (
                                 <span className="font-body text-body-sm text-outline truncate">
                                   {[
@@ -963,17 +983,23 @@ export function AdminClientsView({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center justify-end gap-1">
-                          {waHref && isLeadRow && (
-                            <a
-                              href={waHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                          {hasWhatsApp && isLeadRow && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openWhatsAppWithPicker({
+                                  clientName: displayName,
+                                  contacts: client,
+                                  message: clientWaMessage,
+                                  title: `WhatsApp · ${displayName}`,
+                                })
+                              }
                               title={`WhatsApp ${displayName}`}
                               aria-label={`WhatsApp ${displayName}`}
                               className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded border border-success/40 bg-success-container/30 text-success hover:bg-success hover:text-on-success transition-colors"
                             >
                               <WhatsAppIcon className="w-3.5 h-3.5" />
-                            </a>
+                            </button>
                           )}
 
                           {client.status === 'ACTIVE' && (
@@ -1032,17 +1058,20 @@ export function AdminClientsView({
                                     </Link>
                                   </DropdownMenu.Item>
                                 )}
-                                {waHref && (
-                                  <DropdownMenu.Item asChild>
-                                    <a
-                                      href={waHref}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-success hover:bg-surface-container-low outline-none"
-                                    >
-                                      <WhatsAppIcon className="w-3.5 h-3.5" />
-                                      <span>WhatsApp Chat</span>
-                                    </a>
+                                {hasWhatsApp && (
+                                  <DropdownMenu.Item
+                                    onSelect={() =>
+                                      openWhatsAppWithPicker({
+                                        clientName: displayName,
+                                        contacts: client,
+                                        message: clientWaMessage,
+                                        title: `WhatsApp · ${displayName}`,
+                                      })
+                                    }
+                                    className="flex items-center gap-1.5 px-gutter-md py-1.5 font-body text-body-md text-success hover:bg-surface-container-low cursor-pointer outline-none"
+                                  >
+                                    <WhatsAppIcon className="w-3.5 h-3.5" />
+                                    <span>WhatsApp Chat</span>
                                   </DropdownMenu.Item>
                                 )}
                                 {isLeadRow && (

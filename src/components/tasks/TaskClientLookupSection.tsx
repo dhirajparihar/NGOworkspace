@@ -15,6 +15,18 @@ import { Button } from '@/components/ui/Button';
 import { DraftBanner } from '@/components/ui/DraftBanner';
 import { useToast } from '@/components/ui/Toast';
 import { MpCityCombobox } from '@/components/clients/MpCityCombobox';
+import {
+  buildEmptyContactPerson,
+  ClientContactsEditor,
+} from '@/components/clients/ClientContactsEditor';
+import {
+  ClientContactPerson,
+  extractClientContacts,
+  normalizeSingleWhatsAppNumber,
+  sanitizeClientContacts,
+  syncLegacyContactFields,
+} from '@/lib/clients/contact-helpers';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import { cn, formatDate } from '@/lib/utils';
 import { ClientType, ORG_TYPE_LABELS, OrgType } from '@/models/constants';
@@ -28,6 +40,7 @@ export interface SelectOptionDTO {
   organizationRegDate?: string | null;
   contactPerson?: string;
   phone?: string;
+  contacts?: ClientContactPerson[];
   email?: string;
   city?: string;
   notes?: string;
@@ -52,8 +65,7 @@ export function TaskClientLookupSection({
   const [leadFormOpen, setLeadFormOpen] = useState(false);
   const [savingLead, setSavingLead] = useState(false);
   const [leadForm, setLeadForm] = useState({
-    contactPerson: '',
-    phone: '',
+    contacts: [buildEmptyContactPerson()] as ClientContactPerson[],
     city: '',
     name: '',
     orgType: '' as '' | OrgType,
@@ -71,8 +83,12 @@ export function TaskClientLookupSection({
     draftKey: 'ngo_draft:task:inline-lead',
     value: leadForm,
     hasUnsavedInput: (val) =>
-      val.contactPerson.trim() !== '' ||
-      val.phone.trim() !== '' ||
+      val.contacts.some(
+        (c) =>
+          c.name.trim() !== '' ||
+          c.role.trim() !== '' ||
+          c.phones.some((p) => p.number.trim() !== '')
+      ) ||
       val.city.trim() !== '' ||
       val.name.trim() !== '' ||
       val.orgType !== '' ||
@@ -117,10 +133,21 @@ export function TaskClientLookupSection({
     if (!q) return clientOptions.slice(0, 12);
     return clientOptions
       .filter((c) => {
+        const contactHay = Array.isArray(c.contacts)
+          ? c.contacts
+              .map(
+                (person) =>
+                  `${person.name} ${person.role} ${(person.phones || [])
+                    .map((p) => p.number)
+                    .join(' ')}`
+              )
+              .join(' ')
+          : '';
         const hay = [
           c.label,
           c.contactPerson || '',
           c.phone || '',
+          contactHay,
           c.registrationNumber || '',
           c.city || '',
           c.email || '',
@@ -134,12 +161,15 @@ export function TaskClientLookupSection({
 
   async function handleSaveLead(e: React.FormEvent) {
     e.preventDefault();
-    if (leadForm.contactPerson.trim().length < 2) {
+    const cleanedContacts = sanitizeClientContacts(leadForm.contacts);
+    const synced = syncLegacyContactFields(cleanedContacts);
+
+    if (synced.contactPerson.length < 2 && leadForm.name.trim().length < 2) {
       showToast('Please enter the person name (min 2 characters).', 'error');
       return;
     }
-    if (!leadForm.phone.trim()) {
-      showToast('Please enter the mobile number.', 'error');
+    if (!synced.phone) {
+      showToast('Please enter at least one mobile number.', 'error');
       return;
     }
     if (!leadForm.city.trim()) {
@@ -154,8 +184,9 @@ export function TaskClientLookupSection({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clientType: 'LEAD',
-          contactPerson: leadForm.contactPerson.trim(),
-          phone: leadForm.phone.trim(),
+          contactPerson: synced.contactPerson,
+          phone: synced.phone,
+          contacts: cleanedContacts,
           city: leadForm.city.trim(),
           name: leadForm.name.trim(),
           orgType: leadForm.orgType || null,
@@ -179,6 +210,7 @@ export function TaskClientLookupSection({
         organizationRegDate: c.organizationRegDate || null,
         contactPerson: c.contactPerson || '',
         phone: c.phone || '',
+        contacts: c.contacts || cleanedContacts,
         email: c.email || '',
         city: c.city || '',
         notes: c.notes || '',
@@ -192,8 +224,7 @@ export function TaskClientLookupSection({
       setDropdownOpen(false);
       setSearchQuery('');
       setLeadForm({
-        contactPerson: '',
-        phone: '',
+        contacts: [buildEmptyContactPerson()],
         city: '',
         name: '',
         orgType: '',
@@ -248,8 +279,7 @@ export function TaskClientLookupSection({
             onDiscard={() =>
               discardLeadDraft(() =>
                 setLeadForm({
-                  contactPerson: '',
-                  phone: '',
+                  contacts: [buildEmptyContactPerson()],
                   city: '',
                   name: '',
                   orgType: '',
@@ -259,34 +289,14 @@ export function TaskClientLookupSection({
               )
             }
           />
+          <ClientContactsEditor
+            compact
+            requiredPrimary
+            contacts={leadForm.contacts}
+            onChange={(contacts) => setLeadForm((prev) => ({ ...prev, contacts }))}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-            <div className="sm:col-span-4 space-y-1">
-              <label className="block font-label text-label-sm text-on-surface">
-                Person Name <span className="text-error">*</span>
-              </label>
-              <input
-                type="text"
-                value={leadForm.contactPerson}
-                onChange={(e) => setLeadForm({ ...leadForm, contactPerson: e.target.value })}
-                placeholder="e.g. Rajesh Verma"
-                className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <div className="sm:col-span-3 space-y-1">
-              <label className="block font-label text-label-sm text-on-surface">
-                Mobile No. <span className="text-error">*</span>
-              </label>
-              <input
-                type="tel"
-                value={leadForm.phone}
-                onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })}
-                placeholder="9826012345"
-                className="w-full px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <div className="sm:col-span-3 space-y-1">
+            <div className="sm:col-span-9 space-y-1">
               <label className="block font-label text-label-sm text-on-surface">
                 City <span className="text-error">*</span>
               </label>
@@ -298,7 +308,7 @@ export function TaskClientLookupSection({
               />
             </div>
 
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-3">
               <Button
                 type="button"
                 size="sm"
@@ -528,17 +538,6 @@ export function TaskClientLookupSection({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-body text-body-sm text-on-surface-variant">
-            {selectedClient.contactPerson && (
-              <span>
-                <strong className="font-medium text-on-surface">{selectedClient.contactPerson}</strong>
-              </span>
-            )}
-            {selectedClient.phone && (
-              <span className="inline-flex items-center gap-1 tabular-nums text-on-surface">
-                <Phone className="w-3 h-3 text-outline" />
-                {selectedClient.phone}
-              </span>
-            )}
             {selectedClient.city && (
               <span className="inline-flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-outline" />
@@ -563,6 +562,69 @@ export function TaskClientLookupSection({
               </span>
             )}
           </div>
+
+          {(() => {
+            const list = extractClientContacts({
+              contactPerson: selectedClient.contactPerson,
+              phone: selectedClient.phone,
+              contacts: selectedClient.contacts,
+            });
+            if (list.length === 0) return null;
+            return (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {list.map((person, idx) => (
+                  <div
+                    key={idx}
+                    className="inline-flex flex-wrap items-center gap-1.5 px-2 py-1 rounded border border-outline-variant bg-surface text-body-sm"
+                  >
+                    <span className="font-medium text-on-surface">
+                      {person.name || 'Contact'}
+                    </span>
+                    {person.role && (
+                      <span className="px-1 py-0.2 rounded bg-surface-container text-on-surface-variant font-label text-[10px]">
+                        {person.role}
+                      </span>
+                    )}
+                    {person.phones.map((ph, nIdx) => {
+                      const waNum = ph.isWhatsApp
+                        ? normalizeSingleWhatsAppNumber(ph.number)
+                        : null;
+                      return (
+                        <span
+                          key={nIdx}
+                          className="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-variant tabular-nums"
+                        >
+                          {ph.isCall ? (
+                            <a
+                              href={`tel:${ph.number.replace(/\s+/g, '')}`}
+                              className="inline-flex items-center gap-0.5 hover:text-primary"
+                              title={`Call ${ph.number}`}
+                            >
+                              <Phone className="w-2.5 h-2.5 text-primary" />
+                              {ph.number}
+                            </a>
+                          ) : (
+                            <span>{ph.number}</span>
+                          )}
+                          {waNum && (
+                            <a
+                              href={`https://wa.me/${waNum}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`WhatsApp ${ph.number}`}
+                              className="text-success hover:opacity-80"
+                            >
+                              <WhatsAppIcon className="w-3 h-3" />
+                            </a>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           {selectedClient.notes && (
             <p className="font-body text-body-sm text-outline truncate">{selectedClient.notes}</p>

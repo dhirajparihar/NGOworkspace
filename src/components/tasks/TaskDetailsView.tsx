@@ -27,6 +27,8 @@ import { useToast } from '@/components/ui/Toast';
 import { useAutoSaveDraft } from '@/lib/use-auto-save-draft';
 import { TaskDetailsModals } from './TaskDetailsModals';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
+import type { ClientContactPerson } from '@/lib/clients/contact-helpers';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { TaskPaymentsSection } from '@/components/payments/TaskPaymentsSection';
@@ -60,6 +62,7 @@ export interface TaskDetailFullDTO {
   clientId: string;
   clientName: string;
   clientPhone?: string;
+  clientContacts?: ClientContactPerson[];
   serviceName: string;
   servicePrice?: number | null;
   serviceFeeStructure?: ServiceFeeItemDTO[];
@@ -121,6 +124,7 @@ export function TaskDetailsView({
   void _allowEmployeeTransfer;
   const router = useRouter();
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
 
   const [task, setTask] = useState<TaskDetailFullDTO>(initialTask);
   const [activities, setActivities] = useState<ActivityDTO[]>(initialActivities);
@@ -723,22 +727,31 @@ export function TaskDetailsView({
                       </h2>
                     </div>
                     <div className="flex flex-wrap items-center gap-gutter-xs">
-                      <a
-                        href={
-                          buildWhatsAppDocsUrl({
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const { message } = buildWhatsAppDocsUrl({
                             phone: task.clientPhone,
                             clientName: task.clientName,
                             serviceName: task.serviceName,
                             docs: task.serviceRequiredDocuments || [],
-                          }).url
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
+                          });
+                          openWhatsAppWithPicker({
+                            clientName: task.clientName,
+                            contacts: {
+                              name: task.clientName,
+                              phone: task.clientPhone,
+                              contacts: task.clientContacts,
+                            },
+                            message,
+                            title: 'Send Required Docs on WhatsApp',
+                          });
+                        }}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-success bg-success-container text-on-success-container hover:bg-success hover:text-on-success font-label text-label-md transition-colors"
                       >
                         <WhatsAppIcon className="w-3.5 h-3.5" />
                         <span>WhatsApp Docs</span>
-                      </a>
+                      </button>
                       <Button
                         type="button"
                         variant="secondary"

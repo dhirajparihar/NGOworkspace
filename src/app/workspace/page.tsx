@@ -18,6 +18,7 @@ import { PriorityIndicator, StatusBadge } from '@/components/ui/Badge';
 import { EmployeePoolCards } from '@/components/tasks/EmployeePoolCards';
 import { LeadFollowUpsCard } from '@/components/clients/LeadFollowUpsCard';
 import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
+import { extractClientContacts } from '@/lib/clients/contact-helpers';
 import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
 
 export default async function EmployeeWorkspacePage() {
@@ -193,7 +194,7 @@ export default async function EmployeeWorkspacePage() {
     })
       .sort({ leadFollowUpDate: 1 })
       .limit(6)
-      .select('name contactPerson phone city leadFollowUpDate')
+      .select('name contactPerson phone contacts city leadFollowUpDate')
       .lean(),
   ]);
 
@@ -427,6 +428,7 @@ export default async function EmployeeWorkspacePage() {
                 name: l.name || '',
                 contactPerson: l.contactPerson || '',
                 phone: l.phone || '',
+                contacts: extractClientContacts(l),
                 city: l.city || '',
                 leadFollowUpDate: l.leadFollowUpDate
                   ? new Date(l.leadFollowUpDate).toISOString()

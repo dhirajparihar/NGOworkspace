@@ -6,6 +6,7 @@ import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { updateTaskSchema } from '@/lib/validation/task';
 import { changeTaskStatus } from '@/lib/services/task-service';
 import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
+import { extractClientContacts } from '@/lib/clients/contact-helpers';
 
 export async function GET(
   _req: NextRequest,
@@ -17,7 +18,7 @@ export async function GET(
     await connectDB();
 
     const task = await Task.findById(id)
-      .populate('clientId', 'name orgType registrationNumber')
+      .populate('clientId', 'name contactPerson phone contacts orgType registrationNumber')
       .populate('serviceCategoryId', 'name price feeStructure durationDays requiredDocuments')
       .populate('currentOwnerId', 'name email')
       .populate('createdById', 'name role')
@@ -48,6 +49,15 @@ export async function GET(
         description: task.description,
         clientId: String((task.clientId as unknown as { _id?: unknown })?._id || task.clientId),
         clientName: (task.clientId as unknown as { name?: string })?.name || 'NGO Client',
+        clientPhone: (task.clientId as unknown as { phone?: string })?.phone || '',
+        clientContacts: extractClientContacts(
+          (task.clientId as unknown as {
+            name?: string;
+            contactPerson?: string;
+            phone?: string;
+            contacts?: never;
+          }) || {}
+        ),
         serviceCategoryId: String(serviceObj?._id || task.serviceCategoryId),
         serviceName: serviceObj?.name || 'General',
         servicePrice: serviceObj?.price ?? null,

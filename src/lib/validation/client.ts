@@ -34,6 +34,18 @@ export const clientCredentialItemSchema = z.object({
   credentialPassword: z.string().optional().default(''),
 });
 
+export const contactPhoneItemSchema = z.object({
+  number: z.string().trim().optional().default(''),
+  isCall: z.boolean().optional().default(true),
+  isWhatsApp: z.boolean().optional().default(true),
+});
+
+export const clientContactItemSchema = z.object({
+  name: z.string().trim().optional().default(''),
+  role: z.string().trim().optional().default(''),
+  phones: z.array(contactPhoneItemSchema).optional().default([]),
+});
+
 export const clientBaseSchema = z.object({
   name: z.string().trim().optional().default(''),
   clientType: z.enum(CLIENT_TYPES).optional().default('CLIENT'),
@@ -43,6 +55,7 @@ export const clientBaseSchema = z.object({
   leadFollowUpDate: optionalDateInputSchema.default(null),
   contactPerson: z.string().trim().optional().default(''),
   phone: z.string().trim().optional().default(''),
+  contacts: z.array(clientContactItemSchema).optional(),
   email: z
     .string()
     .trim()
@@ -67,7 +80,13 @@ export const createClientSchema = clientBaseSchema.superRefine((data, ctx) => {
   }
 
   if (data.clientType === 'LEAD') {
-    if ((!data.contactPerson || data.contactPerson.length < 2) && (!data.name || data.name.length < 2)) {
+    const hasContactName =
+      Array.isArray(data.contacts) && data.contacts.some((c) => c.name.trim().length >= 2);
+    if (
+      !hasContactName &&
+      (!data.contactPerson || data.contactPerson.length < 2) &&
+      (!data.name || data.name.length < 2)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['contactPerson'],

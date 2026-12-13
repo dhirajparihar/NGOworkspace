@@ -29,6 +29,10 @@ import {
 import { getBillingProfile, BillingProfileDTO } from '@/lib/billing/billing-profile';
 import { calculateDueDateFromDuration, escapeRegex } from '@/lib/utils';
 import type { PaginationMeta } from '@/components/ui/PaginationControls';
+import {
+  ClientContactPerson,
+  extractClientContacts,
+} from '@/lib/clients/contact-helpers';
 import { createTaskRecord } from './task-service';
 
 export type { QuotationDTO, QuotationFilterParams, QuotationLineItemDTO, QuotationSummaryKPI };
@@ -58,6 +62,7 @@ interface PopulatedClient {
   registrationNumber?: string;
   contactPerson?: string;
   phone?: string;
+  contacts?: ClientContactPerson[];
   email?: string;
   city?: string;
 }
@@ -134,6 +139,7 @@ export function mapQuotationDocToDTO(doc: any): QuotationDTO {
     clientRegistrationNumber: clientObj?.registrationNumber || '',
     clientContactPerson: clientObj?.contactPerson || '',
     clientPhone: clientObj?.phone || '',
+    clientContacts: clientObj ? extractClientContacts(clientObj) : [],
     clientEmail: clientObj?.email || '',
     clientCity: clientObj?.city || '',
     title: doc.title,
@@ -174,7 +180,7 @@ export async function getQuotationById(quotationId: string): Promise<QuotationDT
   const doc = await Quotation.findById(quotationId)
     .populate(
       'clientId',
-      'name clientType orgType registrationNumber contactPerson phone email city'
+      'name clientType orgType registrationNumber contactPerson phone contacts email city'
     )
     .populate('convertedPaymentId', 'code')
     .populate('lineItems.serviceCategoryId', 'name')
@@ -413,7 +419,7 @@ export async function listAllQuotations(params: QuotationFilterParams = {}): Pro
     const docs = await Quotation.find({ _id: { $in: orderedIds } })
       .populate(
         'clientId',
-        'name clientType orgType registrationNumber contactPerson phone email city'
+        'name clientType orgType registrationNumber contactPerson phone contacts email city'
       )
       .populate('convertedPaymentId', 'code')
       .populate('lineItems.serviceCategoryId', 'name')
@@ -445,7 +451,7 @@ export async function getClientQuotations(clientId: string): Promise<QuotationDT
   const docs = await Quotation.find({ clientId })
     .populate(
       'clientId',
-      'name clientType orgType registrationNumber contactPerson phone email city'
+      'name clientType orgType registrationNumber contactPerson phone contacts email city'
     )
     .populate('convertedPaymentId', 'code')
     .populate('lineItems.serviceCategoryId', 'name')
@@ -963,7 +969,7 @@ export async function getQuotationsWorkspaceData(
     await Promise.all([
       listAllQuotations({ page: params.page ?? 1, limit: params.limit ?? 25, ...params }),
       Client.find({ status: 'ACTIVE' })
-        .select('name clientType orgType registrationNumber contactPerson phone email city')
+        .select('name clientType orgType registrationNumber contactPerson phone contacts email city')
         .sort({ name: 1 })
         .lean(),
       ServiceCategory.find({ isActive: true })

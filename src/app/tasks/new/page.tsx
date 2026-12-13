@@ -6,6 +6,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { TaskForm } from '@/components/tasks/TaskForm';
 import { getEffectiveServiceFees } from '@/lib/services/service-fees';
 import { calculateDueDateFromDuration } from '@/lib/utils';
+import { extractClientContacts } from '@/lib/clients/contact-helpers';
 
 export default async function NewTaskPage({
   searchParams,
@@ -60,6 +61,7 @@ export default async function NewTaskPage({
             : null,
           contactPerson: c.contactPerson || '',
           phone: c.phone || '',
+          contacts: extractClientContacts(c),
           email: c.email || '',
           city: c.city || '',
           notes: c.notes || '',

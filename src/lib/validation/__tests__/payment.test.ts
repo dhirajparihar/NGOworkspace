@@ -111,6 +111,7 @@ describe('payment validation & formatting helpers', () => {
     expect(normalizeWhatsAppPhone('9876543210')).toBe('919876543210');
     expect(normalizeWhatsAppPhone('09876543210')).toBe('919876543210');
     expect(normalizeWhatsAppPhone('+91 98765-43210')).toBe('919876543210');
+    expect(normalizeWhatsAppPhone('9876543210, 9123456780')).toBe('919876543210');
     expect(normalizeWhatsAppPhone('12345')).toBeNull();
 
     const withPhone = buildWhatsAppReminderUrl({

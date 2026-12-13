@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/Badge';
 import { LeadFollowUpsCard } from '@/components/clients/LeadFollowUpsCard';
 import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
+import { extractClientContacts } from '@/lib/clients/contact-helpers';
 import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
 
 function getIstStartOfToday(nowMs: number): Date {
@@ -288,7 +289,7 @@ export default async function AdminDashboardPage({
     })
       .sort({ leadFollowUpDate: 1 })
       .limit(6)
-      .select('name contactPerson phone city leadFollowUpDate')
+      .select('name contactPerson phone contacts city leadFollowUpDate')
       .lean(),
   ]);
 
@@ -711,6 +712,7 @@ export default async function AdminDashboardPage({
                 name: l.name || '',
                 contactPerson: l.contactPerson || '',
                 phone: l.phone || '',
+                contacts: extractClientContacts(l),
                 city: l.city || '',
                 leadFollowUpDate: l.leadFollowUpDate
                   ? new Date(l.leadFollowUpDate).toISOString()

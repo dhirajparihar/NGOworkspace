@@ -5,17 +5,23 @@ import { AppLink as Link } from '@/components/ui/AppLink';
 import { CalendarClock, Plus } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
+import {
+  ClientContactPerson,
+  getWhatsAppRecipients,
+} from '@/lib/clients/contact-helpers';
 import {
   getFollowUpState,
   getTodayIstDayString,
 } from '@/lib/clients/client-directory-helpers';
-import { cn, formatUtcDate, normalizeWhatsAppPhone } from '@/lib/utils';
+import { cn, formatUtcDate } from '@/lib/utils';
 
 export interface LeadFollowUpCardItem {
   id: string;
   name: string;
   contactPerson: string;
   phone: string;
+  contacts?: ClientContactPerson[];
   city: string;
   leadFollowUpDate: string | null;
 }
@@ -28,6 +34,7 @@ export function LeadFollowUpsCard({
   basePath: '/admin/clients' | '/workspace/clients';
 }) {
   const { showToast } = useToast();
+  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const [leads, setLeads] = useState<LeadFollowUpCardItem[]>(initialLeads);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -98,12 +105,8 @@ export function LeadFollowUpsCard({
           {leads.map((lead) => {
             const displayName = lead.contactPerson || lead.name || lead.phone || 'Lead';
             const state = getFollowUpState(lead.leadFollowUpDate, todayIst);
-            const waPhone = normalizeWhatsAppPhone(lead.phone);
-            const waHref = waPhone
-              ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
-                  `Hello ${displayName}, following up from NGOJankari regarding your inquiry.`
-                )}`
-              : null;
+            const waRecipients = getWhatsAppRecipients(lead);
+            const waMessage = `Hello ${displayName}, following up from NGOJankari regarding your inquiry.`;
             const currentInputVal = lead.leadFollowUpDate
               ? lead.leadFollowUpDate.slice(0, 10)
               : todayIst;
@@ -154,16 +157,22 @@ export function LeadFollowUpsCard({
 
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1">
-                    {waHref && (
-                      <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    {waRecipients.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openWhatsAppWithPicker({
+                            clientName: displayName,
+                            contacts: lead,
+                            message: waMessage,
+                            title: `WhatsApp · ${displayName}`,
+                          })
+                        }
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-success bg-success-container text-on-success-container hover:bg-success hover:text-on-success font-label text-label-sm transition-colors"
                       >
                         <WhatsAppIcon className="w-3 h-3" />
                         <span>WhatsApp</span>
-                      </a>
+                      </button>
                     )}
                     <Link
                       href={`/tasks/new?clientId=${lead.id}`}
