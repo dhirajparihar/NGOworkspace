@@ -72,6 +72,13 @@ export interface GlobalFollowUpLeadDTO {
   interestedServices: string[];
   openTodosCount: number;
   lastActivityAt: string | null;
+  latestLog?: {
+    channel: FollowUpChannel;
+    outcome: FollowUpOutcome;
+    note: string;
+    loggedByName: string;
+    createdAt: string;
+  } | null;
 }
 
 export interface GlobalLeadTodoDTO extends LeadTodoDTO {
@@ -91,7 +98,6 @@ export interface GlobalFollowUpDeskData {
   todos: GlobalLeadTodoDTO[];
   logs: GlobalFollowUpLogDTO[];
   employees: Array<{ id: string; name: string }>;
-  leadPickerOptions: Array<{ id: string; label: string; clientType: ClientType }>;
 }
 
 function inferStageFromOutcome(
@@ -442,7 +448,7 @@ export async function getDashboardOpenLeadTodos(limit = 12): Promise<DashboardLe
 export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskData> {
   await connectDB();
 
-  const [todosDocs, logsDocs, employeesDocs, activeLeadsDocs] = await Promise.all([
+  const [todosDocs, logsDocs, employeesDocs] = await Promise.all([
     LeadTodo.find({})
       .populate('clientId', 'name contactPerson clientType leadStage status')
       .populate('assignedToId', 'name')
@@ -456,16 +462,11 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
       .limit(150)
       .lean(),
     User.find({ status: 'ACTIVE' }).select('name').sort({ name: 1 }).lean(),
-    Client.find({ clientType: 'LEAD', status: 'ACTIVE' })
-      .select(
-        'name contactPerson phone contacts city leadFollowUpDate leadStage leadOwnerId interestedServices lastActivityAt'
-      )
-      .sort({ leadFollowUpDate: 1, lastActivityAt: -1 })
-      .lean(),
   ]);
 
   const empMap = new Map(employeesDocs.map((u) => [String(u._id), u.name]));
   const openTodoCounts = new Map<string, number>();
+  const referencedClientObjectIds = new Map<string, Types.ObjectId>();
 
   const todos: GlobalLeadTodoDTO[] = [];
   for (const t of todosDocs) {
@@ -481,6 +482,7 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
     const cid = String(c._id);
     if (!t.isDone) {
       openTodoCounts.set(cid, (openTodoCounts.get(cid) || 0) + 1);
+      referencedClientObjectIds.set(cid, c._id);
     }
     const assignee = t.assignedToId as unknown as { _id?: Types.ObjectId; name?: string } | null;
     const completer = t.completedById as unknown as { name?: string } | null;
@@ -503,7 +505,6 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
     });
   }
 
-  // Put open dated todos first, then open undated, then completed
   todos.sort((a, b) => {
     if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
     if (!a.isDone) {
@@ -515,7 +516,7 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
   });
 
   const logs: GlobalFollowUpLogDTO[] = [];
-  const loggedClientIds = new Set<string>();
+  const latestLogByClient = new Map<string, GlobalFollowUpLeadDTO['latestLog']>();
   for (const l of logsDocs) {
     const c = l.clientId as unknown as {
       _id?: Types.ObjectId;
@@ -527,7 +528,17 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
     } | null;
     if (!c?._id || c.status === 'INACTIVE') continue;
     const cid = String(c._id);
-    loggedClientIds.add(cid);
+    referencedClientObjectIds.set(cid, c._id);
+    const createdIso = l.createdAt.toISOString();
+    if (!latestLogByClient.has(cid)) {
+      latestLogByClient.set(cid, {
+        channel: l.channel,
+        outcome: l.outcome,
+        note: l.note || '',
+        loggedByName: l.loggedByName,
+        createdAt: createdIso,
+      });
+    }
     logs.push({
       id: String(l._id),
       clientId: cid,
@@ -537,37 +548,34 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
       nextFollowUpDate: l.nextFollowUpDate ? new Date(l.nextFollowUpDate).toISOString() : null,
       loggedById: String(l.loggedById),
       loggedByName: l.loggedByName,
-      createdAt: l.createdAt.toISOString(),
+      createdAt: createdIso,
       clientName: c.name || c.contactPerson || 'NGO',
       clientType: c.clientType || 'LEAD',
       leadStage: c.leadStage || 'NEW',
     });
   }
 
-  // Queue includes leads with followUpDate, active stage (CONTACTED/FOLLOW_UP/QUOTED/HOT), open todos, or recent call logs
-  const queueLeads: GlobalFollowUpLeadDTO[] = [];
-  const leadPickerOptions: Array<{ id: string; label: string; clientType: ClientType }> = [];
+  const refIds = Array.from(referencedClientObjectIds.values());
+  const activeLeadsDocs = await Client.find({
+    clientType: 'LEAD',
+    status: 'ACTIVE',
+    $or: [
+      { leadFollowUpDate: { $ne: null } },
+      { leadStage: { $in: ['CONTACTED', 'FOLLOW_UP', 'QUOTED', 'HOT'] } },
+      ...(refIds.length > 0 ? [{ _id: { $in: refIds } }] : []),
+    ],
+  })
+    .select(
+      'name contactPerson phone contacts city leadFollowUpDate leadStage leadOwnerId interestedServices lastActivityAt'
+    )
+    .sort({ leadFollowUpDate: 1, lastActivityAt: -1 })
+    .lean();
 
-  for (const l of activeLeadsDocs) {
+  const queueLeads: GlobalFollowUpLeadDTO[] = activeLeadsDocs.map((l) => {
     const id = String(l._id);
     const openCount = openTodoCounts.get(id) || 0;
-    const stage = (l.leadStage || 'NEW') as LeadStage;
-    leadPickerOptions.push({
-      id,
-      label: l.contactPerson && l.name ? `${l.name} (${l.contactPerson})` : l.name || l.contactPerson || l.phone || 'Lead',
-      clientType: 'LEAD',
-    });
-
-    const inActiveQueue =
-      Boolean(l.leadFollowUpDate) ||
-      openCount > 0 ||
-      loggedClientIds.has(id) ||
-      (stage !== 'NEW' && stage !== 'COLD');
-
-    if (!inActiveQueue) continue;
-
     const ownerId = l.leadOwnerId ? String(l.leadOwnerId) : null;
-    queueLeads.push({
+    return {
       id,
       name: l.name || '',
       contactPerson: l.contactPerson || '',
@@ -575,16 +583,16 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
       contacts: extractClientContacts(l),
       city: l.city || '',
       leadFollowUpDate: l.leadFollowUpDate ? new Date(l.leadFollowUpDate).toISOString() : null,
-      leadStage: stage,
+      leadStage: (l.leadStage || 'NEW') as LeadStage,
       leadOwnerId: ownerId,
       leadOwnerName: ownerId ? empMap.get(ownerId) || null : null,
       interestedServices: Array.isArray(l.interestedServices) ? l.interestedServices : [],
       openTodosCount: openCount,
       lastActivityAt: l.lastActivityAt ? l.lastActivityAt.toISOString() : null,
-    });
-  }
+      latestLog: latestLogByClient.get(id) || null,
+    };
+  });
 
-  // Scheduled follow-ups sorted earliest first, unscheduled active queue leads sorted by open todos / recent activity
   queueLeads.sort((a, b) => {
     const ta = a.leadFollowUpDate ? new Date(a.leadFollowUpDate).getTime() : Number.POSITIVE_INFINITY;
     const tb = b.leadFollowUpDate ? new Date(b.leadFollowUpDate).getTime() : Number.POSITIVE_INFINITY;
@@ -593,13 +601,10 @@ export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskDat
     return (a.name || a.contactPerson).localeCompare(b.name || b.contactPerson);
   });
 
-  leadPickerOptions.sort((a, b) => a.label.localeCompare(b.label));
-
   return {
     leads: queueLeads,
     todos,
     logs,
     employees: employeesDocs.map((u) => ({ id: String(u._id), name: u.name })),
-    leadPickerOptions,
   };
 }

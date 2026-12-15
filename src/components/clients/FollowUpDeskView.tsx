@@ -1,42 +1,25 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AppLink as Link } from '@/components/ui/AppLink';
-import {
-  CalendarClock,
-  CheckCircle2,
-  Circle,
-  History,
-  ListTodo,
-  Phone,
-  PhoneCall,
-  Plus,
-  Search,
-  Trash2,
-  UserCheck,
-} from 'lucide-react';
+import { CalendarClock, History, ListTodo, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Input, Select } from '@/components/ui/FormControls';
+import { Input } from '@/components/ui/FormControls';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PaginationControls } from '@/components/ui/PaginationControls';
 import { useToast } from '@/components/ui/Toast';
-import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
-import { useWhatsAppSender } from '@/components/ui/WhatsAppPicker';
 import {
   getFollowUpState,
   getTodayIstDayString,
 } from '@/lib/clients/client-directory-helpers';
-import { getWhatsAppRecipients } from '@/lib/clients/contact-helpers';
 import type {
   GlobalFollowUpDeskData,
   GlobalFollowUpLeadDTO,
   GlobalFollowUpLogDTO,
   GlobalLeadTodoDTO,
 } from '@/lib/services/lead-followup-service';
-import { cn, formatRelativeTime, formatUtcDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import {
-  FOLLOWUP_CHANNEL_LABELS,
-  FOLLOWUP_CHANNELS,
   FOLLOWUP_OUTCOME_LABELS,
   FOLLOWUP_OUTCOMES,
   FollowUpChannel,
@@ -45,20 +28,16 @@ import {
   LEAD_STAGES,
   LeadStage,
 } from '@/models/constants';
+import { FollowUpLogsTab } from './follow-ups/FollowUpLogsTab';
+import { FollowUpQueueTab } from './follow-ups/FollowUpQueueTab';
+import { FollowUpTodosTab } from './follow-ups/FollowUpTodosTab';
+import { SelectedLeadOption } from './follow-ups/LeadSearchPicker';
 
 type DeskTab = 'queue' | 'todos' | 'logs';
 type UrgencyFilter = 'all' | 'overdue' | 'today' | 'upcoming';
 
 const PAGE_SIZE = 50;
-
-const OUTCOME_BADGE: Record<FollowUpOutcome, string> = {
-  CONNECTED: 'bg-success-container text-on-success-container border-success/30',
-  CALL_BACK: 'bg-warning-container text-on-warning-container border-warning/30',
-  NO_RESPONSE: 'bg-surface-container text-on-surface-variant border-outline-variant',
-  PHONE_OFF: 'bg-surface-container text-outline border-outline-variant',
-  QUOTED: 'bg-primary-container text-on-primary-container border-primary/30',
-  NOT_INTERESTED: 'bg-error-container text-on-error-container border-error/30',
-};
+const SCOPE_STORAGE_KEY = 'ngo_followup_scope_mine';
 
 export function FollowUpDeskView({
   initialData,
@@ -70,7 +49,6 @@ export function FollowUpDeskView({
   baseClientsPath: '/admin/clients' | '/workspace/clients';
 }) {
   const { showToast } = useToast();
-  const { openWhatsAppWithPicker } = useWhatsAppSender();
   const todayIst = useMemo(() => getTodayIstDayString(), []);
 
   const [leads, setLeads] = useState<GlobalFollowUpLeadDTO[]>(initialData.leads);
@@ -87,34 +65,44 @@ export function FollowUpDeskView({
   const [logOutcomeFilter, setLogOutcomeFilter] = useState<'all' | FollowUpOutcome>('all');
   const [page, setPage] = useState(1);
 
-  // Inline Call Logging state (on Follow-Up Queue rows)
-  const [loggingLeadId, setLoggingLeadId] = useState<string | null>(null);
-  const [logChannel, setLogChannel] = useState<FollowUpChannel>('CALL');
-  const [logOutcome, setLogOutcome] = useState<FollowUpOutcome>('CONNECTED');
-  const [logStage, setLogStage] = useState<LeadStage | ''>('');
-  const [logNextDate, setLogNextDate] = useState('');
-  const [logNote, setLogNote] = useState('');
   const [busyLeadId, setBusyLeadId] = useState<string | null>(null);
-
-  // Quick Add TODO-### form (in To-Dos tab)
-  const [newTodoClientId, setNewTodoClientId] = useState('');
-  const [newTodoTitle, setNewTodoTitle] = useState('');
-  const [newTodoDueDate, setNewTodoDueDate] = useState('');
-  const [newTodoAssignee, setNewTodoAssignee] = useState(currentUserId);
   const [addingTodo, setAddingTodo] = useState(false);
-
-  // Quick inline +To-Do on a Lead row
-  const [inlineTodoLeadId, setInlineTodoLeadId] = useState<string | null>(null);
-  const [inlineTodoTitle, setInlineTodoTitle] = useState('');
-  const [inlineTodoDueDate, setInlineTodoDueDate] = useState('');
-
-  // Confirm delete state
   const [busyTodoId, setBusyTodoId] = useState<string | null>(null);
-  const [confirmDeleteTodoId, setConfirmDeleteTodoId] = useState<string | null>(null);
-  const [confirmDeleteLogId, setConfirmDeleteLogId] = useState<string | null>(null);
   const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
 
-  // KPI Metrics across active non-cold leads & open todos
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(SCOPE_STORAGE_KEY) === '1') {
+        setScopeMine(true);
+      }
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, []);
+
+  function updateScopeMine(next: boolean) {
+    setScopeMine(next);
+    setPage(1);
+    try {
+      window.localStorage.setItem(SCOPE_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+
+  const localLeadOptions = useMemo<SelectedLeadOption[]>(
+    () =>
+      leads.slice(0, 12).map((l) => ({
+        id: l.id,
+        label:
+          l.name && l.contactPerson
+            ? `${l.name} (${l.contactPerson})`
+            : l.name || l.contactPerson || l.phone || 'Lead',
+        clientType: 'LEAD',
+      })),
+    [leads]
+  );
+
   const kpis = useMemo(() => {
     let overdue = 0;
     let today = 0;
@@ -134,13 +122,7 @@ export function FollowUpDeskView({
       const st = getFollowUpState(t.dueDate, todayIst);
       return st === 'overdue' || st === 'today';
     });
-    return {
-      overdue,
-      today,
-      upcoming,
-      openTodosCount: openTodos.length,
-      urgentTodos,
-    };
+    return { overdue, today, upcoming, openTodosCount: openTodos.length, urgentTodos };
   }, [leads, todos, scopeMine, currentUserId, todayIst]);
 
   const effectiveCaller = scopeMine ? currentUserId : callerFilter;
@@ -161,8 +143,7 @@ export function FollowUpDeskView({
       }
 
       if (urgencyFilter !== 'all') {
-        const st = getFollowUpState(l.leadFollowUpDate, todayIst);
-        if (st !== urgencyFilter) return false;
+        if (getFollowUpState(l.leadFollowUpDate, todayIst) !== urgencyFilter) return false;
       }
 
       if (q) {
@@ -190,8 +171,7 @@ export function FollowUpDeskView({
       if (stageFilter !== 'all' && t.leadStage !== stageFilter) return false;
 
       if (urgencyFilter !== 'all') {
-        const st = getFollowUpState(t.dueDate, todayIst);
-        if (st !== urgencyFilter) return false;
+        if (getFollowUpState(t.dueDate, todayIst) !== urgencyFilter) return false;
       }
 
       if (q) {
@@ -248,7 +228,7 @@ export function FollowUpDeskView({
     setPage(1);
   }
 
-  async function patchLead(
+  async function handlePatchLead(
     leadId: string,
     patch: Record<string, unknown>,
     successMsg: string
@@ -286,16 +266,27 @@ export function FollowUpDeskView({
     }
   }
 
-  async function submitCallLog(lead: GlobalFollowUpLeadDTO) {
+  async function handleSubmitCallLog(
+    lead: GlobalFollowUpLeadDTO,
+    input: {
+      channel: FollowUpChannel;
+      outcome: FollowUpOutcome;
+      leadStage?: LeadStage;
+      nextFollowUpDate?: string | null;
+      note: string;
+    }
+  ): Promise<boolean> {
     setBusyLeadId(lead.id);
     try {
       const payload: Record<string, unknown> = {
-        channel: logChannel,
-        outcome: logOutcome,
-        note: logNote.trim(),
+        channel: input.channel,
+        outcome: input.outcome,
+        note: input.note.trim(),
       };
-      if (logNextDate) payload.nextFollowUpDate = logNextDate;
-      if (logStage) payload.leadStage = logStage;
+      if (input.nextFollowUpDate !== undefined && input.nextFollowUpDate !== null) {
+        payload.nextFollowUpDate = input.nextFollowUpDate;
+      }
+      if (input.leadStage) payload.leadStage = input.leadStage;
 
       const res = await fetch(`/api/clients/${lead.id}/follow-ups`, {
         method: 'POST',
@@ -305,7 +296,7 @@ export function FollowUpDeskView({
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error?.message || 'Unable to log call.', 'error');
-        return;
+        return false;
       }
       const nextDisplay = lead.name || lead.contactPerson || lead.phone || 'Lead';
       setLogs((prev) => [
@@ -324,24 +315,34 @@ export function FollowUpDeskView({
                 ...l,
                 leadStage: data.leadStage || l.leadStage,
                 leadFollowUpDate:
-                  logNextDate && data.leadFollowUpDate ? data.leadFollowUpDate : l.leadFollowUpDate,
+                  input.nextFollowUpDate !== undefined && data.leadFollowUpDate
+                    ? data.leadFollowUpDate
+                    : l.leadFollowUpDate,
+                latestLog: {
+                  channel: data.log.channel,
+                  outcome: data.log.outcome,
+                  note: data.log.note,
+                  loggedByName: data.log.loggedByName,
+                  createdAt: data.log.createdAt,
+                },
               }
             : l
         )
       );
-      setLoggingLeadId(null);
-      setLogNote('');
-      setLogNextDate('');
       showToast(`Logged follow-up for ${nextDisplay}.`);
+      return true;
     } catch {
       showToast('Network error logging follow-up.', 'error');
+      return false;
     } finally {
       setBusyLeadId(null);
     }
   }
 
-  async function submitTodo(params: {
+  async function handleAddTodo(params: {
     clientId: string;
+    clientLabel: string;
+    clientType: 'CLIENT' | 'LEAD';
     title: string;
     dueDate: string;
     assignedToId: string;
@@ -349,7 +350,7 @@ export function FollowUpDeskView({
   }) {
     const cleanTitle = params.title.trim();
     if (!params.clientId) {
-      showToast('Please select a lead.', 'error');
+      showToast('Please search and select a lead.', 'error');
       return;
     }
     if (cleanTitle.length < 2) {
@@ -372,15 +373,12 @@ export function FollowUpDeskView({
         showToast(data.error?.message || 'Unable to add to-do.', 'error');
         return;
       }
-      const pickerMatch = initialData.leadPickerOptions.find((p) => p.id === params.clientId);
       const leadMatch = leads.find((l) => l.id === params.clientId);
-      const clientName =
-        leadMatch?.name || leadMatch?.contactPerson || pickerMatch?.label || 'Lead';
       setTodos((prev) => [
         {
           ...data.todo,
-          clientName,
-          clientType: pickerMatch?.clientType || 'LEAD',
+          clientName: leadMatch?.name || leadMatch?.contactPerson || params.clientLabel,
+          clientType: params.clientType,
           leadStage: leadMatch?.leadStage || 'NEW',
         },
         ...prev,
@@ -412,16 +410,7 @@ export function FollowUpDeskView({
         showToast(data.error?.message || 'Unable to update to-do.', 'error');
         return;
       }
-      setTodos((prev) =>
-        prev.map((t) =>
-          t.id === todo.id
-            ? {
-                ...t,
-                ...data.todo,
-              }
-            : t
-        )
-      );
+      setTodos((prev) => prev.map((t) => (t.id === todo.id ? { ...t, ...data.todo } : t)));
       const delta = data.todo.isDone ? -1 : 1;
       setLeads((prev) =>
         prev.map((l) =>
@@ -458,7 +447,6 @@ export function FollowUpDeskView({
           )
         );
       }
-      setConfirmDeleteTodoId(null);
       showToast(`Deleted ${todo.code}`);
     } catch {
       showToast('Network error deleting to-do.', 'error');
@@ -478,7 +466,6 @@ export function FollowUpDeskView({
         return;
       }
       setLogs((prev) => prev.filter((l) => l.id !== log.id));
-      setConfirmDeleteLogId(null);
       showToast('Follow-up log deleted.');
     } catch {
       showToast('Network error deleting log.', 'error');
@@ -509,12 +496,7 @@ export function FollowUpDeskView({
             >
               <span>Leads Directory</span>
             </Link>
-            <Button
-              size="sm"
-              onClick={() => {
-                switchTab('todos');
-              }}
-            >
+            <Button size="sm" onClick={() => switchTab('todos')}>
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>New Lead To-Do</span>
             </Button>
@@ -610,7 +592,7 @@ export function FollowUpDeskView({
           </button>
         </section>
 
-        {/* Urgent Due To-Dos Strip on Queue View */}
+        {/* Urgent Due To-Dos Strip */}
         {activeTab === 'queue' && kpis.urgentTodos.length > 0 && (
           <section className="rounded-lg border border-warning/40 bg-warning-container/25 px-gutter-md py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -645,7 +627,7 @@ export function FollowUpDeskView({
           </section>
         )}
 
-        {/* Main Card: Tabs + Shared Filter Bar + Content */}
+        {/* Main Workspace Card */}
         <section className="rounded-lg border border-outline-variant bg-surface overflow-hidden">
           <div className="px-gutter-lg pt-2 border-b border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-gutter-lg overflow-x-auto">
@@ -702,10 +684,7 @@ export function FollowUpDeskView({
             <div className="inline-flex rounded border border-outline-variant bg-surface p-0.5 mb-2 sm:mb-0">
               <button
                 type="button"
-                onClick={() => {
-                  setScopeMine(false);
-                  setPage(1);
-                }}
+                onClick={() => updateScopeMine(false)}
                 className={cn(
                   'px-2.5 py-0.5 rounded font-label text-label-sm transition-colors',
                   !scopeMine ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
@@ -715,10 +694,7 @@ export function FollowUpDeskView({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setScopeMine(true);
-                  setPage(1);
-                }}
+                onClick={() => updateScopeMine(true)}
                 className={cn(
                   'px-2.5 py-0.5 rounded font-label text-label-sm transition-colors',
                   scopeMine ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
@@ -853,614 +829,44 @@ export function FollowUpDeskView({
             )}
           </div>
 
-          {/* TAB 1: Follow-Up Queue */}
           {activeTab === 'queue' && (
-            <div>
-              {pagedLeads.length === 0 ? (
-                <div className="p-gutter-xl text-center space-y-1.5">
-                  <p className="font-headline text-headline-sm text-on-surface">
-                    No active follow-ups match these filters
-                  </p>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    Schedule a follow-up date, set a stage, or add a TODO-### on any lead in the{' '}
-                    <Link
-                      href={`${baseClientsPath}?clientType=LEAD`}
-                      className="text-primary hover:underline"
-                    >
-                      Leads Directory
-                    </Link>
-                    .
-                  </p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-outline-variant">
-                  {pagedLeads.map((lead) => {
-                    const displayName = lead.name || lead.contactPerson || lead.phone || 'Lead';
-                    const st = getFollowUpState(lead.leadFollowUpDate, todayIst);
-                    const waRecipients = getWhatsAppRecipients(lead);
-                    const waMsg = `Hello ${displayName}, following up from NGOJankari regarding your inquiry.`;
-                    const busy = busyLeadId === lead.id;
-
-                    return (
-                      <li key={lead.id} className="p-gutter-md lg:px-gutter-lg space-y-2">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Link
-                                href={`${baseClientsPath}/${lead.id}`}
-                                className="font-label text-label-lg text-on-surface hover:text-primary"
-                              >
-                                {displayName}
-                              </Link>
-                              {st === 'overdue' && (
-                                <span className="px-1.5 py-0.2 rounded bg-error-container text-on-error-container font-label text-[11px]">
-                                  Overdue
-                                </span>
-                              )}
-                              {st === 'today' && (
-                                <span className="px-1.5 py-0.2 rounded bg-warning-container text-on-warning-container font-label text-[11px]">
-                                  Today
-                                </span>
-                              )}
-                              {lead.openTodosCount > 0 && (
-                                <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-mono text-[11px]">
-                                  {lead.openTodosCount} TODO
-                                </span>
-                              )}
-                            </div>
-
-                            <p className="font-body text-body-sm text-on-surface-variant">
-                              {[
-                                lead.contactPerson && lead.name ? lead.contactPerson : '',
-                                lead.phone,
-                                lead.city,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ') || 'No contact info'}
-                            </p>
-                          </div>
-
-                          {/* Inline Controls: Stage, Caller, Next Follow-Up Date */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <select
-                              aria-label={`Stage for ${displayName}`}
-                              disabled={busy}
-                              value={lead.leadStage}
-                              onChange={(e) =>
-                                patchLead(
-                                  lead.id,
-                                  { leadStage: e.target.value },
-                                  `Updated stage to ${
-                                    LEAD_STAGE_LABELS[e.target.value as LeadStage]
-                                  }`
-                                )
-                              }
-                              className="px-2 py-1 rounded border border-outline-variant bg-surface font-label text-label-sm text-on-surface"
-                            >
-                              {LEAD_STAGES.map((stage) => (
-                                <option key={stage} value={stage}>
-                                  {LEAD_STAGE_LABELS[stage]}
-                                </option>
-                              ))}
-                            </select>
-
-                            <select
-                              aria-label={`Caller for ${displayName}`}
-                              disabled={busy}
-                              value={lead.leadOwnerId || ''}
-                              onChange={(e) =>
-                                patchLead(
-                                  lead.id,
-                                  { leadOwnerId: e.target.value || null },
-                                  e.target.value ? 'Caller updated.' : 'Caller unassigned.'
-                                )
-                              }
-                              className="px-2 py-1 rounded border border-outline-variant bg-surface font-label text-label-sm text-on-surface max-w-[140px]"
-                            >
-                              <option value="">Unassigned</option>
-                              {initialData.employees.map((emp) => (
-                                <option key={emp.id} value={emp.id}>
-                                  {emp.name}
-                                </option>
-                              ))}
-                            </select>
-
-                            <input
-                              type="date"
-                              aria-label={`Follow-up date for ${displayName}`}
-                              disabled={busy}
-                              value={
-                                lead.leadFollowUpDate ? lead.leadFollowUpDate.slice(0, 10) : ''
-                              }
-                              onChange={(e) =>
-                                patchLead(
-                                  lead.id,
-                                  { leadFollowUpDate: e.target.value || null },
-                                  e.target.value
-                                    ? 'Follow-up date updated.'
-                                    : 'Follow-up date cleared.'
-                                )
-                              }
-                              className="px-2 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface tabular-nums"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {lead.phone && (
-                            <a
-                              href={`tel:${lead.phone.replace(/\s+/g, '')}`}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-outline-variant bg-surface hover:border-primary font-label text-label-sm text-on-surface"
-                            >
-                              <Phone className="w-3 h-3 text-primary" aria-hidden="true" />
-                              <span>Call</span>
-                            </a>
-                          )}
-                          {waRecipients.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openWhatsAppWithPicker({
-                                  clientName: displayName,
-                                  contacts: lead,
-                                  message: waMsg,
-                                  title: `WhatsApp · ${displayName}`,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-success bg-success-container text-on-success-container hover:bg-success hover:text-on-success font-label text-label-sm transition-colors"
-                            >
-                              <WhatsAppIcon className="w-3 h-3" />
-                              <span>WhatsApp</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInlineTodoLeadId(null);
-                              setLoggingLeadId(loggingLeadId === lead.id ? null : lead.id);
-                              setLogChannel('CALL');
-                              setLogOutcome('CONNECTED');
-                              setLogStage(lead.leadStage);
-                              setLogNextDate('');
-                              setLogNote('');
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-outline-variant bg-surface hover:border-primary font-label text-label-sm text-on-surface"
-                          >
-                            <PhoneCall className="w-3 h-3" aria-hidden="true" />
-                            <span>Log Call</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLoggingLeadId(null);
-                              setInlineTodoLeadId(inlineTodoLeadId === lead.id ? null : lead.id);
-                              setInlineTodoTitle('');
-                              setInlineTodoDueDate('');
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-outline-variant bg-surface hover:border-primary font-label text-label-sm text-on-surface"
-                          >
-                            <ListTodo className="w-3 h-3" aria-hidden="true" />
-                            <span>+ To-Do</span>
-                          </button>
-                          <Link
-                            href={`/tasks/new?clientId=${lead.id}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-primary/40 bg-primary-container/40 text-primary hover:bg-primary hover:text-on-primary font-label text-label-sm transition-colors"
-                          >
-                            <Plus className="w-3 h-3" aria-hidden="true" />
-                            <span>Create Task</span>
-                          </Link>
-                        </div>
-
-                        {/* Inline Call Logger */}
-                        {loggingLeadId === lead.id && (
-                          <div className="rounded border border-outline-variant bg-surface-container-low p-2.5 space-y-2">
-                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                              <select
-                                aria-label="Channel"
-                                value={logChannel}
-                                onChange={(e) => setLogChannel(e.target.value as FollowUpChannel)}
-                                className="px-2 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm"
-                              >
-                                {FOLLOWUP_CHANNELS.map((ch) => (
-                                  <option key={ch} value={ch}>
-                                    {FOLLOWUP_CHANNEL_LABELS[ch]}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                aria-label="Outcome"
-                                value={logOutcome}
-                                onChange={(e) => {
-                                  const next = e.target.value as FollowUpOutcome;
-                                  setLogOutcome(next);
-                                  if (next === 'NOT_INTERESTED') setLogStage('COLD');
-                                  else if (next === 'QUOTED') setLogStage('QUOTED');
-                                  else if (next === 'CALL_BACK') setLogStage('FOLLOW_UP');
-                                }}
-                                className="px-2 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm"
-                              >
-                                {FOLLOWUP_OUTCOMES.map((out) => (
-                                  <option key={out} value={out}>
-                                    {FOLLOWUP_OUTCOME_LABELS[out]}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                aria-label="Next Stage"
-                                value={logStage}
-                                onChange={(e) => setLogStage(e.target.value as LeadStage | '')}
-                                className="px-2 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm"
-                              >
-                                {LEAD_STAGES.map((stOpt) => (
-                                  <option key={stOpt} value={stOpt}>
-                                    {LEAD_STAGE_LABELS[stOpt]}
-                                  </option>
-                                ))}
-                              </select>
-                              <input
-                                type="date"
-                                aria-label="Next follow-up date"
-                                value={logNextDate}
-                                onChange={(e) => setLogNextDate(e.target.value)}
-                                className="px-2 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm tabular-nums"
-                              />
-                            </div>
-                            <div className="flex gap-2">
-                              <input
-                                type="text"
-                                value={logNote}
-                                onChange={(e) => setLogNote(e.target.value)}
-                                placeholder="Call notes..."
-                                className="flex-1 px-2.5 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm"
-                              />
-                              <Button
-                                type="button"
-                                size="sm"
-                                loading={busy}
-                                onClick={() => submitCallLog(lead)}
-                              >
-                                Save Log
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Inline Quick + To-Do */}
-                        {inlineTodoLeadId === lead.id && (
-                          <div className="rounded border border-outline-variant bg-surface-container-low p-2.5 flex flex-wrap items-center gap-2">
-                            <input
-                              type="text"
-                              value={inlineTodoTitle}
-                              onChange={(e) => setInlineTodoTitle(e.target.value)}
-                              placeholder="To-do title (e.g. Send 12A fee quote)..."
-                              className="flex-1 min-w-[200px] px-2.5 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm"
-                            />
-                            <input
-                              type="date"
-                              value={inlineTodoDueDate}
-                              onChange={(e) => setInlineTodoDueDate(e.target.value)}
-                              className="px-2 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm tabular-nums"
-                            />
-                            <Button
-                              type="button"
-                              size="sm"
-                              loading={addingTodo}
-                              onClick={() =>
-                                submitTodo({
-                                  clientId: lead.id,
-                                  title: inlineTodoTitle,
-                                  dueDate: inlineTodoDueDate,
-                                  assignedToId: currentUserId,
-                                  onDone: () => {
-                                    setInlineTodoLeadId(null);
-                                    setInlineTodoTitle('');
-                                    setInlineTodoDueDate('');
-                                  },
-                                })
-                              }
-                            >
-                              Add TODO
-                            </Button>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+            <FollowUpQueueTab
+              leads={pagedLeads}
+              todayIst={todayIst}
+              baseClientsPath={baseClientsPath}
+              currentUserId={currentUserId}
+              employees={initialData.employees}
+              busyLeadId={busyLeadId}
+              addingTodo={addingTodo}
+              onPatchLead={handlePatchLead}
+              onSubmitCallLog={handleSubmitCallLog}
+              onAddTodo={handleAddTodo}
+            />
           )}
 
-          {/* TAB 2: Global All Lead To-Dos (TODO-###) */}
           {activeTab === 'todos' && (
-            <div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitTodo({
-                    clientId: newTodoClientId,
-                    title: newTodoTitle,
-                    dueDate: newTodoDueDate,
-                    assignedToId: newTodoAssignee,
-                    onDone: () => {
-                      setNewTodoTitle('');
-                      setNewTodoDueDate('');
-                    },
-                  });
-                }}
-                className="p-gutter-md lg:px-gutter-lg border-b border-outline-variant bg-surface-container-low/40 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
-              >
-                <div className="sm:col-span-3">
-                  <Select
-                    aria-label="Select lead for to-do"
-                    value={newTodoClientId}
-                    onChange={(e) => setNewTodoClientId(e.target.value)}
-                    className="py-1.5 text-body-sm"
-                  >
-                    <option value="">Select Lead...</option>
-                    {initialData.leadPickerOptions.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="sm:col-span-4">
-                  <Input
-                    type="text"
-                    value={newTodoTitle}
-                    onChange={(e) => setNewTodoTitle(e.target.value)}
-                    placeholder="Action item (e.g. Call after 5 PM)..."
-                    className="py-1.5 text-body-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <Input
-                    type="date"
-                    aria-label="Due date"
-                    value={newTodoDueDate}
-                    onChange={(e) => setNewTodoDueDate(e.target.value)}
-                    className="py-1.5 text-body-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <Select
-                    aria-label="Assign to"
-                    value={newTodoAssignee}
-                    onChange={(e) => setNewTodoAssignee(e.target.value)}
-                    className="py-1.5 text-body-sm"
-                  >
-                    <option value="">Unassigned</option>
-                    {initialData.employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="sm:col-span-1">
-                  <Button type="submit" size="sm" loading={addingTodo} className="w-full">
-                    Add
-                  </Button>
-                </div>
-              </form>
-
-              {pagedTodos.length === 0 ? (
-                <p className="p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
-                  No lead to-dos match these filters.
-                </p>
-              ) : (
-                <ul className="divide-y divide-outline-variant">
-                  {pagedTodos.map((td) => {
-                    const st = td.isDone ? 'none' : getFollowUpState(td.dueDate, todayIst);
-                    const busy = busyTodoId === td.id;
-                    const confirming = confirmDeleteTodoId === td.id;
-
-                    return (
-                      <li
-                        key={td.id}
-                        className="p-gutter-md lg:px-gutter-lg flex items-start justify-between gap-2"
-                      >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleToggleTodo(td)}
-                            aria-label={td.isDone ? `Mark ${td.code} open` : `Complete ${td.code}`}
-                            className="mt-0.5 shrink-0"
-                          >
-                            {td.isDone ? (
-                              <CheckCircle2 className="w-4 h-4 text-success" />
-                            ) : (
-                              <Circle className="w-4 h-4 text-outline hover:text-primary" />
-                            )}
-                          </button>
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="px-1.5 py-0.2 rounded bg-surface-container border border-outline-variant font-mono text-[11px] text-on-surface-variant">
-                                {td.code}
-                              </span>
-                              <span
-                                className={cn(
-                                  'font-body text-body-md',
-                                  td.isDone ? 'line-through text-outline' : 'text-on-surface'
-                                )}
-                              >
-                                {td.title}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 font-body text-body-sm text-outline">
-                              <Link
-                                href={`${baseClientsPath}/${td.clientId}`}
-                                className="font-label text-primary hover:underline"
-                              >
-                                {td.clientName}
-                              </Link>
-                              {td.dueDate && (
-                                <span
-                                  className={cn(
-                                    'px-1.5 py-0.2 rounded font-label text-[11px] tabular-nums',
-                                    st === 'overdue'
-                                      ? 'bg-error-container text-on-error-container'
-                                      : st === 'today'
-                                        ? 'bg-warning-container text-on-warning-container'
-                                        : 'bg-surface-container text-on-surface-variant'
-                                  )}
-                                >
-                                  {st === 'overdue'
-                                    ? `Overdue · ${formatUtcDate(td.dueDate)}`
-                                    : st === 'today'
-                                      ? 'Due Today'
-                                      : `Due ${formatUtcDate(td.dueDate)}`}
-                                </span>
-                              )}
-                              {td.assignedToName && (
-                                <span className="inline-flex items-center gap-1">
-                                  <UserCheck className="w-3 h-3" aria-hidden="true" />
-                                  {td.assignedToName}
-                                </span>
-                              )}
-                              {td.isDone && td.completedByName && (
-                                <span>· Done by {td.completedByName}</span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          {confirming ? (
-                            <>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleDeleteTodo(td)}
-                                className="px-2 py-0.5 rounded bg-error text-on-error font-label text-[11px]"
-                              >
-                                Delete
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => setConfirmDeleteTodoId(null)}
-                                className="px-2 py-0.5 rounded border border-outline-variant font-label text-[11px]"
-                              >
-                                Cancel
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => setConfirmDeleteTodoId(td.id)}
-                              aria-label={`Delete ${td.code}`}
-                              className="p-1 rounded text-outline hover:text-error hover:bg-error-container/30"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+            <FollowUpTodosTab
+              todos={pagedTodos}
+              todayIst={todayIst}
+              baseClientsPath={baseClientsPath}
+              currentUserId={currentUserId}
+              employees={initialData.employees}
+              localLeadOptions={localLeadOptions}
+              addingTodo={addingTodo}
+              busyTodoId={busyTodoId}
+              onAddTodo={handleAddTodo}
+              onToggleTodo={handleToggleTodo}
+              onDeleteTodo={handleDeleteTodo}
+            />
           )}
 
-          {/* TAB 3: Call & Follow-Up History */}
           {activeTab === 'logs' && (
-            <div>
-              {pagedLogs.length === 0 ? (
-                <p className="p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
-                  No follow-up calls or messages logged yet.
-                </p>
-              ) : (
-                <ul className="divide-y divide-outline-variant">
-                  {pagedLogs.map((log) => {
-                    const confirming = confirmDeleteLogId === log.id;
-                    const deleting = deletingLogId === log.id;
-                    return (
-                      <li
-                        key={log.id}
-                        className="p-gutter-md lg:px-gutter-lg flex items-start justify-between gap-2"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Link
-                              href={`${baseClientsPath}/${log.clientId}`}
-                              className="font-label text-label-md text-primary hover:underline"
-                            >
-                              {log.clientName}
-                            </Link>
-                            <span className="px-1.5 py-0.2 rounded bg-surface-container font-label text-[11px] text-on-surface">
-                              {FOLLOWUP_CHANNEL_LABELS[log.channel]}
-                            </span>
-                            <span
-                              className={cn(
-                                'px-1.5 py-0.2 rounded border font-label text-[11px]',
-                                OUTCOME_BADGE[log.outcome]
-                              )}
-                            >
-                              {FOLLOWUP_OUTCOME_LABELS[log.outcome]}
-                            </span>
-                            <span className="font-label text-label-sm text-on-surface-variant">
-                              by {log.loggedByName}
-                            </span>
-                            <span className="font-body text-body-sm text-outline tabular-nums">
-                              · {formatRelativeTime(log.createdAt)}
-                            </span>
-                          </div>
-                          {log.note && (
-                            <p className="font-body text-body-sm text-on-surface-variant whitespace-pre-wrap">
-                              {log.note}
-                            </p>
-                          )}
-                          {log.nextFollowUpDate && (
-                            <p className="inline-flex items-center gap-1 font-body text-body-sm text-primary tabular-nums">
-                              <CalendarClock className="w-3 h-3" aria-hidden="true" />
-                              <span>Next follow-up: {formatUtcDate(log.nextFollowUpDate)}</span>
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          {confirming ? (
-                            <>
-                              <button
-                                type="button"
-                                disabled={deleting}
-                                onClick={() => handleDeleteLog(log)}
-                                className="px-2 py-0.5 rounded bg-error text-on-error font-label text-[11px]"
-                              >
-                                Delete
-                              </button>
-                              <button
-                                type="button"
-                                disabled={deleting}
-                                onClick={() => setConfirmDeleteLogId(null)}
-                                className="px-2 py-0.5 rounded border border-outline-variant font-label text-[11px]"
-                              >
-                                Cancel
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={deleting}
-                              onClick={() => setConfirmDeleteLogId(log.id)}
-                              aria-label="Delete log"
-                              className="p-1 rounded text-outline hover:text-error hover:bg-error-container/30"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+            <FollowUpLogsTab
+              logs={pagedLogs}
+              baseClientsPath={baseClientsPath}
+              deletingLogId={deletingLogId}
+              onDeleteLog={handleDeleteLog}
+            />
           )}
 
           <PaginationControls
@@ -1471,11 +877,7 @@ export function FollowUpDeskView({
               totalPages,
             }}
             itemLabel={
-              activeTab === 'queue'
-                ? 'leads'
-                : activeTab === 'todos'
-                  ? 'to-dos'
-                  : 'logs'
+              activeTab === 'queue' ? 'leads' : activeTab === 'todos' ? 'to-dos' : 'logs'
             }
             onPageChange={setPage}
           />

@@ -34,15 +34,12 @@ import {
   LeadTodoDTO,
 } from '@/lib/services/lead-followup-service';
 import { cn, formatRelativeTime, formatUtcDate } from '@/lib/utils';
-
-const OUTCOME_BADGE: Record<FollowUpOutcome, string> = {
-  CONNECTED: 'bg-success-container text-on-success-container border-success/30',
-  CALL_BACK: 'bg-warning-container text-on-warning-container border-warning/30',
-  NO_RESPONSE: 'bg-surface-container text-on-surface-variant border-outline-variant',
-  PHONE_OFF: 'bg-surface-container text-outline border-outline-variant',
-  QUOTED: 'bg-primary-container text-on-primary-container border-primary/30',
-  NOT_INTERESTED: 'bg-error-container text-on-error-container border-error/30',
-};
+import {
+  addDaysToIstDay,
+  FOLLOWUP_QUICK_PRESETS,
+  OUTCOME_BADGE_CLASSES,
+  QuickCallPreset,
+} from './follow-ups/FollowUpBadges';
 
 export function LeadFollowUpWorkspace({
   clientId,
@@ -169,25 +166,30 @@ export function LeadFollowUpWorkspace({
     }
   }
 
-  async function handleAddLog(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitLogPayload(payload: {
+    channel: FollowUpChannel;
+    outcome: FollowUpOutcome;
+    note: string;
+    nextFollowUpDate?: string;
+    leadStage?: LeadStage;
+  }) {
     setSavingLog(true);
     try {
-      const payload: Record<string, unknown> = {
-        channel: logChannel,
-        outcome: logOutcome,
-        note: logNote.trim(),
+      const body: Record<string, unknown> = {
+        channel: payload.channel,
+        outcome: payload.outcome,
+        note: payload.note.trim(),
       };
-      if (logNextDate) {
-        payload.nextFollowUpDate = logNextDate;
+      if (payload.nextFollowUpDate) {
+        body.nextFollowUpDate = payload.nextFollowUpDate;
       }
-      if (logStage) {
-        payload.leadStage = logStage;
+      if (payload.leadStage) {
+        body.leadStage = payload.leadStage;
       }
       const res = await fetch(`/api/clients/${clientId}/follow-ups`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -199,7 +201,7 @@ export function LeadFollowUpWorkspace({
       setLogNextDate('');
       setLogStage(data.leadStage);
       onClientMetaSynced?.({
-        ...(logNextDate ? { leadFollowUpDate: data.leadFollowUpDate } : {}),
+        ...(payload.nextFollowUpDate ? { leadFollowUpDate: data.leadFollowUpDate } : {}),
         leadStage: data.leadStage,
       });
       showToast('Follow-up logged.');
@@ -208,6 +210,29 @@ export function LeadFollowUpWorkspace({
     } finally {
       setSavingLog(false);
     }
+  }
+
+  async function handleAddLog(e: React.FormEvent) {
+    e.preventDefault();
+    await submitLogPayload({
+      channel: logChannel,
+      outcome: logOutcome,
+      note: logNote,
+      ...(logNextDate ? { nextFollowUpDate: logNextDate } : {}),
+      ...(logStage ? { leadStage: logStage } : {}),
+    });
+  }
+
+  async function handleQuickPreset(preset: QuickCallPreset) {
+    const nextDate =
+      preset.daysOffset !== null ? addDaysToIstDay(todayIst, preset.daysOffset) : undefined;
+    await submitLogPayload({
+      channel: 'CALL',
+      outcome: preset.outcome,
+      note: preset.note,
+      ...(nextDate ? { nextFollowUpDate: nextDate } : {}),
+      leadStage: preset.leadStage,
+    });
   }
 
   async function handleDeleteLog(logId: string) {
@@ -447,6 +472,20 @@ export function LeadFollowUpWorkspace({
           onSubmit={handleAddLog}
           className="p-gutter-md border-b border-outline-variant bg-surface-container-low/40 space-y-2"
         >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-label text-label-sm text-on-surface-variant">Quick Log:</span>
+            {FOLLOWUP_QUICK_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={savingLog}
+                onClick={() => void handleQuickPreset(preset)}
+                className="px-2 py-0.5 rounded border border-primary/35 bg-surface hover:bg-primary-container/30 font-label text-label-sm text-primary transition-colors disabled:opacity-50"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Select
               aria-label="Channel"
@@ -549,7 +588,7 @@ export function LeadFollowUpWorkspace({
                         <span
                           className={cn(
                             'px-1.5 py-0.2 rounded border font-label text-[11px]',
-                            OUTCOME_BADGE[log.outcome]
+                            OUTCOME_BADGE_CLASSES[log.outcome]
                           )}
                         >
                           {FOLLOWUP_OUTCOME_LABELS[log.outcome]}
