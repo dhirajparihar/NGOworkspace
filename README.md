@@ -3,9 +3,9 @@
 Operational task, compliance, and handover management platform for NGO consultancies, built with **Next.js (App Router, TypeScript)**, **Tailwind CSS**, and **MongoDB (Mongoose + Zod)**.
 
 ## Prerequisites
-
+   
 - **Node.js** 20+ (tested on Node v22.12.0)
-- **MongoDB** Replica Set (MongoDB Atlas M0/M10+, or local `mongod --replSet rs0`)
+- **MongoDB** Replica Set (MongoDB Atlas M0/M10+, or local `mongod --replSet rs0`) h
 
 ## Getting Started
 
