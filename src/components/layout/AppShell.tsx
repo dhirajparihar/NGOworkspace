@@ -25,6 +25,7 @@ import {
   Menu,
   Moon,
   Phone,
+  PhoneCall,
   Search,
   Settings,
   Sun,
@@ -62,12 +63,14 @@ interface NavGroup {
 export function AppShell({
   user,
   taskBadgeCount = 0,
+  followUpBadgeCount = 0,
   unreadNotificationCount = 0,
   orgInfo,
   children,
 }: {
   user: AuthUserDTO;
   taskBadgeCount?: number;
+  followUpBadgeCount?: number;
   unreadNotificationCount?: number;
   orgInfo?: ConsultancyPublicInfo;
   children: React.ReactNode;
@@ -162,6 +165,13 @@ export function AppShell({
               matchPrefix: true,
             },
             {
+              label: 'Follow-Ups',
+              href: '/follow-ups',
+              icon: <PhoneCall className="w-[18px] h-[18px]" />,
+              badge: followUpBadgeCount,
+              matchPrefix: true,
+            },
+            {
               label: 'Calendar',
               href: '/calendar',
               icon: <CalendarDays className="w-[18px] h-[18px]" />,
@@ -239,6 +249,13 @@ export function AppShell({
               label: 'Clients',
               href: '/workspace/clients',
               icon: <Building2 className="w-[18px] h-[18px]" />,
+              matchPrefix: true,
+            },
+            {
+              label: 'Follow-Ups',
+              href: '/follow-ups',
+              icon: <PhoneCall className="w-[18px] h-[18px]" />,
+              badge: followUpBadgeCount,
               matchPrefix: true,
             },
             {

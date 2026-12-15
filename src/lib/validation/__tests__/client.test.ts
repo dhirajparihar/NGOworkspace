@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth/credentials-crypto';
 import { formatClientsCsv } from '@/lib/utils/client-csv';
 import {
+  bulkUpdateLeadsSchema,
   createClientSchema,
   createLeadFollowUpLogSchema,
   createLeadTodoSchema,
@@ -237,5 +238,19 @@ describe('Client validation schema & helpers', () => {
       leadStage: 'CONTACTED',
     });
     expect(logRes.success).toBe(true);
+
+    expect(
+      bulkUpdateLeadsSchema.safeParse({
+        ids: ['6b2103821cb785a49d5853d0'],
+        leadStage: 'HOT',
+        leadFollowUpDate: '2026-12-25',
+      }).success
+    ).toBe(true);
+
+    expect(
+      bulkUpdateLeadsSchema.safeParse({
+        ids: ['6b2103821cb785a49d5853d0'],
+      }).success
+    ).toBe(false);
   });
 });

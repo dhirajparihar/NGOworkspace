@@ -11,6 +11,7 @@ import {
   deleteLeadTodo,
   getClientLeadTodosAndLogs,
   getDashboardOpenLeadTodos,
+  getGlobalFollowUpDeskData,
   updateLeadTodo,
 } from '@/lib/services/lead-followup-service';
 import {
@@ -160,6 +161,9 @@ describe('Lead Follow-Ups, TODO-### Checklist & Stage Filtering', () => {
 
     const fetched = await getClientLeadTodosAndLogs(String(lead._id));
     expect(fetched.followUpLogs).toHaveLength(2);
+
+    const desk = await getGlobalFollowUpDeskData();
+    expect(desk.logs.some((l) => l.clientId === String(lead._id))).toBe(true);
 
     await deleteLeadFollowUpLog(String(lead._id), res2.log.id);
     expect(await LeadFollowUpLog.countDocuments({ clientId: lead._id })).toBe(1);

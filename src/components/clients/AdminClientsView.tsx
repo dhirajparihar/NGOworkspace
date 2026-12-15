@@ -7,6 +7,7 @@ import {
   Building2,
   Download,
   MoreHorizontal,
+  PhoneCall,
   Plus,
   Search,
   UserCheck,
@@ -16,6 +17,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/FormControls';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PaginationControls } from '@/components/ui/PaginationControls';
 import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { SortableTableHeader } from '@/components/ui/SortableTableHeader';
 import { useToast } from '@/components/ui/Toast';
@@ -45,7 +47,6 @@ import {
   handleRowKeyDown,
   triggerCsvDownload,
 } from '@/lib/utils';
-import { ClientCsvCredential, formatClientsCsv } from '@/lib/utils/client-csv';
 import {
   AccountStatus,
   CLIENT_TYPE_LABELS,
@@ -79,8 +80,6 @@ export interface ClientRowDTO {
   contacts?: ClientContactPerson[];
   email: string;
   city: string;
-  credentials?: ClientCsvCredential[];
-  notes: string;
   status: AccountStatus;
   activeTasks: number;
   completedTasks: number;
@@ -137,10 +136,21 @@ export function AdminClientsView({
     setRegMonthFilter(initialRegMonth);
   }, [initialRegMonth]);
 
-  // Add Client / Lead Drawer
+  // Add Client / Lead Drawer & Pagination / Bulk Lead Selection
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingFollowUpId, setEditingFollowUpId] = useState<string | null>(null);
   const [savingFollowUpId, setSavingFollowUpId] = useState<string | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
+
+  const PAGE_SIZE = 50;
+  const [page, setPage] = useState(1);
+
+  const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(() => new Set());
+  const [bulkOwner, setBulkOwner] = useState<string>('__keep__');
+  const [bulkStage, setBulkStage] = useState<string>('__keep__');
+  const [bulkFollowUpMode, setBulkFollowUpMode] = useState<'keep' | 'set' | 'clear'>('keep');
+  const [bulkFollowUpDate, setBulkFollowUpDate] = useState<string>('');
+  const [applyingBulk, setApplyingBulk] = useState(false);
 
   const todayIst = useMemo(() => getTodayIstDayString(), []);
   const counts = useMemo(() => getClientDirectoryCounts(clients), [clients]);
@@ -181,6 +191,29 @@ export function AdminClientsView({
     ]
   );
 
+  useEffect(() => {
+    setPage(1);
+  }, [
+    activeTab,
+    search,
+    typeFilter,
+    cityFilter,
+    regMonthFilter,
+    followUpFilter,
+    leadStageFilter,
+    leadOwnerFilter,
+    statusFilter,
+    sortBy,
+    sortDir,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage]
+  );
+
   function handleColumnSort(col: ClientSortBy) {
     if (sortBy === col) {
       setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
@@ -192,6 +225,7 @@ export function AdminClientsView({
 
   function handleTabChange(nextTab: ClientTabScope) {
     setActiveTab(nextTab);
+    setSelectedLeadIds(new Set());
 
     if (nextTab === 'LEAD') {
       setTypeFilter('all');
@@ -241,8 +275,6 @@ export function AdminClientsView({
       contacts: client.contacts || [],
       email: client.email,
       city: client.city || '',
-      credentials: client.credentials || [],
-      notes: client.notes,
       status: client.status,
       activeTasks: 0,
       completedTasks: 0,
@@ -331,16 +363,103 @@ export function AdminClientsView({
     }
   }
 
-  function handleExportCsv() {
-    const csv = formatClientsCsv(filtered);
-    const filename =
-      activeTab === 'LEAD' ? 'ngo-workspace-leads.csv' : 'ngo-workspace-clients.csv';
-    triggerCsvDownload(csv, filename);
-    showToast(
-      `Exported ${filtered.length} ${activeTab === 'LEAD' ? 'lead' : 'client'} record${
-        filtered.length === 1 ? '' : 's'
-      } to CSV.`
-    );
+  async function handleExportCsv() {
+    if (filtered.length === 0) return;
+    setExportingCsv(true);
+    try {
+      const res = await fetch('/api/clients/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: filtered.map((c) => c.id) }),
+      });
+      if (!res.ok) {
+        showToast('Failed to export CSV.', 'error');
+        return;
+      }
+      const csv = await res.text();
+      const filename =
+        activeTab === 'LEAD' ? 'ngo-workspace-leads.csv' : 'ngo-workspace-clients.csv';
+      triggerCsvDownload(csv, filename);
+      showToast(
+        `Exported ${filtered.length} ${activeTab === 'LEAD' ? 'lead' : 'client'} record${
+          filtered.length === 1 ? '' : 's'
+        } to CSV.`
+      );
+    } catch {
+      showToast('Network error exporting CSV.', 'error');
+    } finally {
+      setExportingCsv(false);
+    }
+  }
+
+  async function handleBulkApply() {
+    const ids = Array.from(selectedLeadIds);
+    if (ids.length === 0) return;
+    const payload: Record<string, unknown> = { ids };
+    if (bulkOwner !== '__keep__') {
+      payload.leadOwnerId = bulkOwner === '' ? null : bulkOwner;
+    }
+    if (bulkStage !== '__keep__') {
+      payload.leadStage = bulkStage;
+    }
+    if (bulkFollowUpMode === 'clear') {
+      payload.leadFollowUpDate = null;
+    } else if (bulkFollowUpMode === 'set') {
+      if (!bulkFollowUpDate) {
+        showToast('Please select a follow-up date.', 'error');
+        return;
+      }
+      payload.leadFollowUpDate = bulkFollowUpDate;
+    }
+
+    if (
+      payload.leadOwnerId === undefined &&
+      payload.leadStage === undefined &&
+      payload.leadFollowUpDate === undefined
+    ) {
+      showToast('Select at least one change to apply.', 'error');
+      return;
+    }
+
+    setApplyingBulk(true);
+    try {
+      const res = await fetch('/api/clients/bulk', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Unable to bulk update leads.', 'error');
+        return;
+      }
+      const idSet = new Set(ids);
+      setClients((prev) =>
+        prev.map((c) => {
+          if (!idSet.has(c.id)) return c;
+          return {
+            ...c,
+            ...(data.leadOwnerId !== undefined
+              ? { leadOwnerId: data.leadOwnerId, leadOwnerName: data.leadOwnerName ?? null }
+              : {}),
+            ...(data.leadStage !== undefined ? { leadStage: data.leadStage } : {}),
+            ...(data.leadFollowUpDate !== undefined
+              ? { leadFollowUpDate: data.leadFollowUpDate }
+              : {}),
+          };
+        })
+      );
+      setSelectedLeadIds(new Set());
+      setBulkOwner('__keep__');
+      setBulkStage('__keep__');
+      setBulkFollowUpMode('keep');
+      setBulkFollowUpDate('');
+      showToast(`Updated ${ids.length} lead${ids.length === 1 ? '' : 's'}.`);
+    } catch {
+      showToast('Network error during bulk update.', 'error');
+    } finally {
+      setApplyingBulk(false);
+    }
   }
 
   const hasActiveFilters =
@@ -362,6 +481,7 @@ export function AdminClientsView({
     setLeadStageFilter('all');
     setLeadOwnerFilter('all');
     setStatusFilter('all');
+    setSelectedLeadIds(new Set());
   }
 
   const isLeadView = activeTab === 'LEAD';
@@ -424,7 +544,21 @@ export function AdminClientsView({
           tabs={headerTabs}
           actions={
             <div className="flex items-center gap-gutter-sm">
-              <Button variant="secondary" onClick={handleExportCsv} disabled={filtered.length === 0}>
+              {isLeadView && (
+                <Link
+                  href="/follow-ups"
+                  className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low font-label text-label-lg"
+                >
+                  <PhoneCall className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <span>Follow-Up Desk</span>
+                </Link>
+              )}
+              <Button
+                variant="secondary"
+                onClick={handleExportCsv}
+                loading={exportingCsv}
+                disabled={filtered.length === 0}
+              >
                 <Download className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
                 <span>Export CSV</span>
               </Button>
@@ -606,6 +740,99 @@ export function AdminClientsView({
               )}
             </div>
           </div>
+
+          {/* Bulk Lead Action Bar */}
+          {isLeadView && selectedLeadIds.size > 0 && (
+            <div className="pt-2 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2 py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-sm tabular-nums">
+                  {selectedLeadIds.size} selected
+                </span>
+                {filtered.length > paginated.length &&
+                  selectedLeadIds.size < filtered.length && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLeadIds(new Set(filtered.map((c) => c.id)))}
+                      className="font-label text-label-sm text-primary hover:underline"
+                    >
+                      Select all {filtered.length}
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeadIds(new Set())}
+                  className="font-label text-label-sm text-outline hover:text-on-surface"
+                >
+                  Clear
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {employees.length > 0 && (
+                  <select
+                    aria-label="Bulk assign caller"
+                    value={bulkOwner}
+                    onChange={(e) => setBulkOwner(e.target.value)}
+                    className="px-2 py-1 rounded border border-outline-variant bg-surface font-label text-label-sm text-on-surface"
+                  >
+                    <option value="__keep__">Caller: Keep</option>
+                    <option value="">Unassign Caller</option>
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <select
+                  aria-label="Bulk set stage"
+                  value={bulkStage}
+                  onChange={(e) => setBulkStage(e.target.value)}
+                  className="px-2 py-1 rounded border border-outline-variant bg-surface font-label text-label-sm text-on-surface"
+                >
+                  <option value="__keep__">Stage: Keep</option>
+                  {LEAD_STAGES.map((st) => (
+                    <option key={st} value={st}>
+                      {LEAD_STAGE_LABELS[st]}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Bulk follow-up action"
+                  value={bulkFollowUpMode}
+                  onChange={(e) =>
+                    setBulkFollowUpMode(e.target.value as 'keep' | 'set' | 'clear')
+                  }
+                  className="px-2 py-1 rounded border border-outline-variant bg-surface font-label text-label-sm text-on-surface"
+                >
+                  <option value="keep">Follow-Up: Keep</option>
+                  <option value="set">Set Date...</option>
+                  <option value="clear">Clear Date</option>
+                </select>
+
+                {bulkFollowUpMode === 'set' && (
+                  <input
+                    type="date"
+                    aria-label="Bulk follow-up date"
+                    value={bulkFollowUpDate}
+                    onChange={(e) => setBulkFollowUpDate(e.target.value)}
+                    className="px-2 py-1 rounded border border-outline-variant bg-surface font-body text-body-sm text-on-surface tabular-nums"
+                  />
+                )}
+
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={applyingBulk}
+                  onClick={handleBulkApply}
+                >
+                  Apply
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Directory Table */}
@@ -648,6 +875,28 @@ export function AdminClientsView({
             <table className="w-full border-collapse text-left">
               <thead className="bg-surface-container-low border-b border-outline-variant sticky top-0 z-10">
                 <tr>
+                  {isLeadView && (
+                    <th className="pl-gutter-sm pr-1 py-2.5 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all leads on this page"
+                        checked={
+                          paginated.length > 0 &&
+                          paginated.every((c) => selectedLeadIds.has(c.id))
+                        }
+                        onChange={(e) => {
+                          const next = new Set(selectedLeadIds);
+                          if (e.target.checked) {
+                            paginated.forEach((c) => next.add(c.id));
+                          } else {
+                            paginated.forEach((c) => next.delete(c.id));
+                          }
+                          setSelectedLeadIds(next);
+                        }}
+                        className="rounded border-outline-variant text-primary focus:ring-primary"
+                      />
+                    </th>
+                  )}
                   <SortableHeader
                     label={isLeadView ? 'Lead / Contact Person' : 'NGO / Organization'}
                     sortKey="name"
@@ -746,7 +995,7 @@ export function AdminClientsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
-                {filtered.map((client) => {
+                {paginated.map((client) => {
                   const displayName = getClientDisplayTitle(client);
                   const isLeadRow = (client.clientType || 'CLIENT') === 'LEAD';
                   const followUpState = getFollowUpState(client.leadFollowUpDate, todayIst);
@@ -767,9 +1016,29 @@ export function AdminClientsView({
                       }
                       className={cn(
                         'hover:bg-surface-container-low focus-visible:outline-none focus-visible:bg-surface-container-low cursor-pointer transition-colors duration-state-change',
-                        client.status === 'INACTIVE' && 'opacity-75'
+                        client.status === 'INACTIVE' && 'opacity-75',
+                        isLeadView && selectedLeadIds.has(client.id) && 'bg-primary-container/10'
                       )}
                     >
+                      {isLeadView && (
+                        <td
+                          className="pl-gutter-sm pr-1 py-2.5 w-8"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${displayName}`}
+                            checked={selectedLeadIds.has(client.id)}
+                            onChange={(e) => {
+                              const next = new Set(selectedLeadIds);
+                              if (e.target.checked) next.add(client.id);
+                              else next.delete(client.id);
+                              setSelectedLeadIds(next);
+                            }}
+                            className="rounded border-outline-variant text-primary focus:ring-primary"
+                          />
+                        </td>
+                      )}
                       {/* Primary Identity Column */}
                       <td className="px-gutter-sm py-2.5 max-w-[270px]">
                         <div className="flex flex-col min-w-0">
@@ -1191,6 +1460,16 @@ export function AdminClientsView({
             </table>
           )}
         </main>
+        <PaginationControls
+          pagination={{
+            page: safePage,
+            limit: PAGE_SIZE,
+            totalItems: filtered.length,
+            totalPages,
+          }}
+          itemLabel={isLeadView ? 'leads' : activeTab === 'CLIENT' ? 'clients' : 'records'}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Add Client / Lead Slide-Over Drawer */}

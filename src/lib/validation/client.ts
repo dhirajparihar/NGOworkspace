@@ -153,3 +153,18 @@ export const createLeadFollowUpLogSchema = z.object({
   nextFollowUpDate: optionalDateInputSchema.default(null),
   leadStage: z.enum(LEAD_STAGES).optional(),
 });
+
+export const bulkUpdateLeadsSchema = z
+  .object({
+    ids: z.array(z.string().trim().min(1)).min(1, 'Select at least one lead.').max(500),
+    leadOwnerId: z.string().trim().nullable().optional(),
+    leadStage: z.enum(LEAD_STAGES).optional(),
+    leadFollowUpDate: optionalDateInputSchema.optional(),
+  })
+  .refine(
+    (d) =>
+      d.leadOwnerId !== undefined ||
+      d.leadStage !== undefined ||
+      d.leadFollowUpDate !== undefined,
+    { message: 'Choose at least one field to update.' }
+  );

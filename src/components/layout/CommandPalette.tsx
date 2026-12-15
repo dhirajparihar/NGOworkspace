@@ -14,6 +14,7 @@ import {
   IndianRupee,
   LayoutDashboard,
   Loader2,
+  PhoneCall,
   Plus,
   Search,
   Settings,
@@ -138,6 +139,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     href: '/workspace/clients?clientType=LEAD',
     icon: <Users className="w-4 h-4" />,
     roles: ['EMPLOYEE'],
+  },
+  {
+    label: 'Follow-Up Desk',
+    hint: 'All Lead Follow-Ups & To-Dos',
+    href: '/follow-ups',
+    icon: <PhoneCall className="w-4 h-4" />,
+    roles: ['ADMIN', 'EMPLOYEE'],
   },
   {
     label: 'Services Catalog',

@@ -246,7 +246,7 @@ export function LeadFollowUpsCard({
             </div>
           )}
           <Link
-            href={`${basePath}?clientType=LEAD`}
+            href="/follow-ups"
             className="font-label text-label-md text-primary hover:underline shrink-0"
           >
             View all

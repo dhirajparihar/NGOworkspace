@@ -39,7 +39,7 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
   const [clients, taskAgg, todoAgg, userDocs] = await Promise.all([
     Client.find()
       .select(
-        'name clientType orgType registrationNumber organizationRegDate leadFollowUpDate leadStage leadOwnerId interestedServices contactPerson phone contacts email city credentials credentialId credentialPassword notes status lastActivityAt'
+        'name clientType orgType registrationNumber organizationRegDate leadFollowUpDate leadStage leadOwnerId interestedServices contactPerson phone contacts email city status lastActivityAt'
       )
       .sort({ name: 1 })
       .lean(),
@@ -92,8 +92,6 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
       contacts: extractClientContacts(c),
       email: c.email,
       city: c.city || '',
-      credentials: decryptClientCredentials(c),
-      notes: c.notes,
       status: c.status,
       activeTasks: s.activeTasks,
       completedTasks: s.completedTasks,

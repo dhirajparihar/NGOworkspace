@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
 import {
   Client,
+  ClientType,
   FollowUpChannel,
   FollowUpOutcome,
   getNextLeadTodoCode,
@@ -12,6 +13,10 @@ import {
 } from '@/models';
 import { ApiError } from '@/lib/auth/api-guard';
 import { AuthUserDTO } from '@/lib/auth/session';
+import {
+  ClientContactPerson,
+  extractClientContacts,
+} from '@/lib/clients/contact-helpers';
 import { parseOptionalUtcDate } from '@/lib/validation/client';
 
 export interface LeadTodoDTO {
@@ -51,6 +56,42 @@ export interface DashboardLeadTodoDTO {
   dueDate: string | null;
   assignedToId: string | null;
   assignedToName: string | null;
+}
+
+export interface GlobalFollowUpLeadDTO {
+  id: string;
+  name: string;
+  contactPerson: string;
+  phone: string;
+  contacts: ClientContactPerson[];
+  city: string;
+  leadFollowUpDate: string | null;
+  leadStage: LeadStage;
+  leadOwnerId: string | null;
+  leadOwnerName: string | null;
+  interestedServices: string[];
+  openTodosCount: number;
+  lastActivityAt: string | null;
+}
+
+export interface GlobalLeadTodoDTO extends LeadTodoDTO {
+  clientName: string;
+  clientType: ClientType;
+  leadStage: LeadStage;
+}
+
+export interface GlobalFollowUpLogDTO extends LeadFollowUpLogDTO {
+  clientName: string;
+  clientType: ClientType;
+  leadStage: LeadStage;
+}
+
+export interface GlobalFollowUpDeskData {
+  leads: GlobalFollowUpLeadDTO[];
+  todos: GlobalLeadTodoDTO[];
+  logs: GlobalFollowUpLogDTO[];
+  employees: Array<{ id: string; name: string }>;
+  leadPickerOptions: Array<{ id: string; label: string; clientType: ClientType }>;
 }
 
 function inferStageFromOutcome(
@@ -396,4 +437,169 @@ export async function getDashboardOpenLeadTodos(limit = 12): Promise<DashboardLe
       assignedToName: assignee?.name || null,
     };
   });
+}
+
+export async function getGlobalFollowUpDeskData(): Promise<GlobalFollowUpDeskData> {
+  await connectDB();
+
+  const [todosDocs, logsDocs, employeesDocs, activeLeadsDocs] = await Promise.all([
+    LeadTodo.find({})
+      .populate('clientId', 'name contactPerson clientType leadStage status')
+      .populate('assignedToId', 'name')
+      .populate('completedById', 'name')
+      .sort({ isDone: 1, dueDate: 1, createdAt: -1 })
+      .limit(250)
+      .lean(),
+    LeadFollowUpLog.find({})
+      .populate('clientId', 'name contactPerson clientType leadStage status')
+      .sort({ createdAt: -1 })
+      .limit(150)
+      .lean(),
+    User.find({ status: 'ACTIVE' }).select('name').sort({ name: 1 }).lean(),
+    Client.find({ clientType: 'LEAD', status: 'ACTIVE' })
+      .select(
+        'name contactPerson phone contacts city leadFollowUpDate leadStage leadOwnerId interestedServices lastActivityAt'
+      )
+      .sort({ leadFollowUpDate: 1, lastActivityAt: -1 })
+      .lean(),
+  ]);
+
+  const empMap = new Map(employeesDocs.map((u) => [String(u._id), u.name]));
+  const openTodoCounts = new Map<string, number>();
+
+  const todos: GlobalLeadTodoDTO[] = [];
+  for (const t of todosDocs) {
+    const c = t.clientId as unknown as {
+      _id?: Types.ObjectId;
+      name?: string;
+      contactPerson?: string;
+      clientType?: ClientType;
+      leadStage?: LeadStage;
+      status?: string;
+    } | null;
+    if (!c?._id || c.status === 'INACTIVE') continue;
+    const cid = String(c._id);
+    if (!t.isDone) {
+      openTodoCounts.set(cid, (openTodoCounts.get(cid) || 0) + 1);
+    }
+    const assignee = t.assignedToId as unknown as { _id?: Types.ObjectId; name?: string } | null;
+    const completer = t.completedById as unknown as { name?: string } | null;
+    todos.push({
+      id: String(t._id),
+      code: t.code,
+      clientId: cid,
+      title: t.title,
+      isDone: Boolean(t.isDone),
+      dueDate: t.dueDate ? new Date(t.dueDate).toISOString() : null,
+      assignedToId: assignee?._id ? String(assignee._id) : null,
+      assignedToName: assignee?.name || null,
+      createdById: String(t.createdById),
+      completedAt: t.completedAt ? new Date(t.completedAt).toISOString() : null,
+      completedByName: completer?.name || null,
+      createdAt: t.createdAt.toISOString(),
+      clientName: c.name || c.contactPerson || 'NGO',
+      clientType: c.clientType || 'LEAD',
+      leadStage: c.leadStage || 'NEW',
+    });
+  }
+
+  // Put open dated todos first, then open undated, then completed
+  todos.sort((a, b) => {
+    if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
+    if (!a.isDone) {
+      const ta = a.dueDate ? new Date(a.dueDate).getTime() : Number.POSITIVE_INFINITY;
+      const tb = b.dueDate ? new Date(b.dueDate).getTime() : Number.POSITIVE_INFINITY;
+      if (ta !== tb) return ta - tb;
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  const logs: GlobalFollowUpLogDTO[] = [];
+  const loggedClientIds = new Set<string>();
+  for (const l of logsDocs) {
+    const c = l.clientId as unknown as {
+      _id?: Types.ObjectId;
+      name?: string;
+      contactPerson?: string;
+      clientType?: ClientType;
+      leadStage?: LeadStage;
+      status?: string;
+    } | null;
+    if (!c?._id || c.status === 'INACTIVE') continue;
+    const cid = String(c._id);
+    loggedClientIds.add(cid);
+    logs.push({
+      id: String(l._id),
+      clientId: cid,
+      channel: l.channel,
+      outcome: l.outcome,
+      note: l.note || '',
+      nextFollowUpDate: l.nextFollowUpDate ? new Date(l.nextFollowUpDate).toISOString() : null,
+      loggedById: String(l.loggedById),
+      loggedByName: l.loggedByName,
+      createdAt: l.createdAt.toISOString(),
+      clientName: c.name || c.contactPerson || 'NGO',
+      clientType: c.clientType || 'LEAD',
+      leadStage: c.leadStage || 'NEW',
+    });
+  }
+
+  // Queue includes leads with followUpDate, active stage (CONTACTED/FOLLOW_UP/QUOTED/HOT), open todos, or recent call logs
+  const queueLeads: GlobalFollowUpLeadDTO[] = [];
+  const leadPickerOptions: Array<{ id: string; label: string; clientType: ClientType }> = [];
+
+  for (const l of activeLeadsDocs) {
+    const id = String(l._id);
+    const openCount = openTodoCounts.get(id) || 0;
+    const stage = (l.leadStage || 'NEW') as LeadStage;
+    leadPickerOptions.push({
+      id,
+      label: l.contactPerson && l.name ? `${l.name} (${l.contactPerson})` : l.name || l.contactPerson || l.phone || 'Lead',
+      clientType: 'LEAD',
+    });
+
+    const inActiveQueue =
+      Boolean(l.leadFollowUpDate) ||
+      openCount > 0 ||
+      loggedClientIds.has(id) ||
+      (stage !== 'NEW' && stage !== 'COLD');
+
+    if (!inActiveQueue) continue;
+
+    const ownerId = l.leadOwnerId ? String(l.leadOwnerId) : null;
+    queueLeads.push({
+      id,
+      name: l.name || '',
+      contactPerson: l.contactPerson || '',
+      phone: l.phone || '',
+      contacts: extractClientContacts(l),
+      city: l.city || '',
+      leadFollowUpDate: l.leadFollowUpDate ? new Date(l.leadFollowUpDate).toISOString() : null,
+      leadStage: stage,
+      leadOwnerId: ownerId,
+      leadOwnerName: ownerId ? empMap.get(ownerId) || null : null,
+      interestedServices: Array.isArray(l.interestedServices) ? l.interestedServices : [],
+      openTodosCount: openCount,
+      lastActivityAt: l.lastActivityAt ? l.lastActivityAt.toISOString() : null,
+    });
+  }
+
+  // Scheduled follow-ups sorted earliest first, unscheduled active queue leads sorted by open todos / recent activity
+  queueLeads.sort((a, b) => {
+    const ta = a.leadFollowUpDate ? new Date(a.leadFollowUpDate).getTime() : Number.POSITIVE_INFINITY;
+    const tb = b.leadFollowUpDate ? new Date(b.leadFollowUpDate).getTime() : Number.POSITIVE_INFINITY;
+    if (ta !== tb) return ta - tb;
+    if (a.openTodosCount !== b.openTodosCount) return b.openTodosCount - a.openTodosCount;
+    return (a.name || a.contactPerson).localeCompare(b.name || b.contactPerson);
+  });
+
+  leadPickerOptions.sort((a, b) => a.label.localeCompare(b.label));
+
+  return {
+    leads: queueLeads,
+    todos,
+    logs,
+    employees: employeesDocs.map((u) => ({ id: String(u._id), name: u.name })),
+    leadPickerOptions,
+  };
 }

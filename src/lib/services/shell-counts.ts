@@ -1,15 +1,20 @@
 import { connectDB } from '@/lib/db';
-import { Notification, Task } from '@/models';
+import { Client, LeadTodo, Notification, Task } from '@/models';
 import { AuthUserDTO } from '@/lib/auth/session';
+import { getTodayIstDayString } from '@/lib/clients/client-directory-helpers';
 import { getCachedWorkspaceSettings } from '@/lib/settings-cache';
 import { ConsultancyPublicInfo, DEFAULT_BILLING_PROFILE } from '@/lib/billing/billing-types';
 
 export async function getShellCounts(user: AuthUserDTO): Promise<{
   taskBadgeCount: number;
+  followUpBadgeCount: number;
   unreadNotificationCount: number;
   orgInfo: ConsultancyPublicInfo;
 }> {
   await connectDB();
+
+  const todayIst = getTodayIstDayString();
+  const endOfTodayUtc = new Date(`${todayIst}T23:59:59.999Z`);
 
   const taskQuery =
     user.role === 'ADMIN'
@@ -21,11 +26,22 @@ export async function getShellCounts(user: AuthUserDTO): Promise<{
           ],
         };
 
-  const [taskBadgeCount, unreadNotificationCount, settings] = await Promise.all([
-    Task.countDocuments(taskQuery),
-    Notification.countDocuments({ userId: user.id, isRead: false }),
-    getCachedWorkspaceSettings(),
-  ]);
+  const [taskBadgeCount, dueFollowUpCount, dueTodoCount, unreadNotificationCount, settings] =
+    await Promise.all([
+      Task.countDocuments(taskQuery),
+      Client.countDocuments({
+        clientType: 'LEAD',
+        status: 'ACTIVE',
+        leadStage: { $ne: 'COLD' },
+        leadFollowUpDate: { $ne: null, $lte: endOfTodayUtc },
+      }),
+      LeadTodo.countDocuments({
+        isDone: false,
+        dueDate: { $ne: null, $lte: endOfTodayUtc },
+      }),
+      Notification.countDocuments({ userId: user.id, isRead: false }),
+      getCachedWorkspaceSettings(),
+    ]);
 
   const orgInfo: ConsultancyPublicInfo = {
     consultancyName: settings?.consultancyName || DEFAULT_BILLING_PROFILE.consultancyName,
@@ -39,5 +55,10 @@ export async function getShellCounts(user: AuthUserDTO): Promise<{
     mapUrl: settings?.mapUrl ?? '',
   };
 
-  return { taskBadgeCount, unreadNotificationCount, orgInfo };
+  return {
+    taskBadgeCount,
+    followUpBadgeCount: dueFollowUpCount + dueTodoCount,
+    unreadNotificationCount,
+    orgInfo,
+  };
 }
