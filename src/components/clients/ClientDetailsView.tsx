@@ -46,6 +46,9 @@ import {
   CLIENT_TYPES,
   CLIENT_TYPE_LABELS,
   ClientType,
+  LEAD_STAGE_LABELS,
+  LEAD_STAGES,
+  LeadStage,
   ORG_TYPES,
   ORG_TYPE_LABELS,
   OrgType,
@@ -55,6 +58,11 @@ import {
 import { MpCityCombobox } from './MpCityCombobox';
 import { ClientCredentialsEditor, CredentialDraftItem } from './ClientCredentialsEditor';
 import { buildEmptyContactPerson, ClientContactsEditor } from './ClientContactsEditor';
+import { LeadFollowUpWorkspace } from './LeadFollowUpWorkspace';
+import {
+  LeadFollowUpLogDTO,
+  LeadTodoDTO,
+} from '@/lib/services/lead-followup-service';
 import { DocumentLinkDTO, DocumentLinksSection } from '@/components/documents/DocumentLinksSection';
 import { PaymentRecordDTO } from '@/lib/payments/payment-helpers';
 import { ClientPaymentsTab } from '@/components/payments/ClientPaymentsTab';
@@ -74,6 +82,10 @@ export interface ClientDetailDTO {
   registrationNumber: string;
   organizationRegDate: string | null;
   leadFollowUpDate?: string | null;
+  leadStage?: LeadStage;
+  leadOwnerId?: string | null;
+  leadOwnerName?: string | null;
+  interestedServices?: string[];
   contactPerson: string;
   phone: string;
   contacts?: ClientContactPerson[];
@@ -116,6 +128,8 @@ export function ClientDetailsView({
   tasks,
   documents: initialDocuments,
   activities,
+  leadTodos = [],
+  followUpLogs = [],
   payments = [],
   quotations = [],
   services = [],
@@ -128,6 +142,8 @@ export function ClientDetailsView({
   tasks: ClientTaskDTO[];
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
+  leadTodos?: LeadTodoDTO[];
+  followUpLogs?: LeadFollowUpLogDTO[];
   payments?: PaymentRecordDTO[];
   quotations?: QuotationDTO[];
   services?: QuotationServiceOption[];
@@ -161,6 +177,28 @@ export function ClientDetailsView({
   const waRecipients = getWhatsAppRecipients(client);
   const clientContacts = useMemo(() => extractClientContacts(client), [client]);
   const waDefaultMessage = `Hello ${displayName}, reaching out from NGOJankari.`;
+
+  async function handleQuickLeadPatch(patch: Record<string, unknown>, toastMessage: string) {
+    setSavingFollowUp(true);
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error?.message || 'Failed to update lead.', 'error');
+        return;
+      }
+      setClient((prev) => ({ ...prev, ...data.client }));
+      showToast(toastMessage);
+    } catch {
+      showToast('Network error updating lead.', 'error');
+    } finally {
+      setSavingFollowUp(false);
+    }
+  }
 
   async function handleQuickFollowUpChange(nextDate: string) {
     setSavingFollowUp(true);
@@ -233,6 +271,9 @@ export function ClientDetailsView({
       registrationNumber: c.registrationNumber,
       organizationRegDate: c.organizationRegDate ? c.organizationRegDate.slice(0, 10) : '',
       leadFollowUpDate: c.leadFollowUpDate ? c.leadFollowUpDate.slice(0, 10) : '',
+      leadStage: (c.leadStage || 'NEW') as LeadStage,
+      leadOwnerId: c.leadOwnerId || '',
+      interestedServicesText: (c.interestedServices || []).join(', '),
       contactPerson: c.contactPerson,
       phone: c.phone,
       contacts: toContactDrafts(c),
@@ -254,6 +295,9 @@ export function ClientDetailsView({
       registrationNumber: editForm.registrationNumber,
       organizationRegDate: editForm.organizationRegDate,
       leadFollowUpDate: editForm.leadFollowUpDate,
+      leadStage: editForm.leadStage,
+      leadOwnerId: editForm.leadOwnerId,
+      interestedServicesText: editForm.interestedServicesText,
       contactPerson: editForm.contactPerson,
       phone: editForm.phone,
       contacts: editForm.contacts,
@@ -268,6 +312,9 @@ export function ClientDetailsView({
       editForm.registrationNumber,
       editForm.organizationRegDate,
       editForm.leadFollowUpDate,
+      editForm.leadStage,
+      editForm.leadOwnerId,
+      editForm.interestedServicesText,
       editForm.contactPerson,
       editForm.phone,
       editForm.contacts,
@@ -383,6 +430,12 @@ export function ClientDetailsView({
           organizationRegDate: editForm.organizationRegDate || null,
           leadFollowUpDate:
             editForm.clientType === 'LEAD' ? editForm.leadFollowUpDate || null : null,
+          leadStage: editForm.leadStage,
+          leadOwnerId: editForm.leadOwnerId || null,
+          interestedServices: editForm.interestedServicesText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
           contactPerson: syncedContacts.contactPerson,
           phone: syncedContacts.phone,
           contacts: cleanedContacts,
@@ -432,6 +485,11 @@ export function ClientDetailsView({
             >
               {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
             </span>
+            {client.clientType === 'LEAD' && client.leadStage && (
+              <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
+                {LEAD_STAGE_LABELS[client.leadStage]}
+              </span>
+            )}
             {client.orgType && (
               <span className="inline-flex items-center px-gutter-sm py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm">
                 {ORG_TYPE_LABELS[client.orgType]}
@@ -654,19 +712,75 @@ export function ClientDetailsView({
                 </div>
 
                 {editForm.clientType === 'LEAD' && (
-                  <div className="space-y-1">
-                    <label className="block font-label text-label-sm text-on-surface-variant">
-                      Lead Follow-Up Date
-                    </label>
-                    <input
-                      type="date"
-                      value={editForm.leadFollowUpDate}
-                      onChange={(e) =>
-                        setEditForm({ ...editForm, leadFollowUpDate: e.target.value })
-                      }
-                      className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
-                    />
-                  </div>
+                  <>
+                    <div className="space-y-1">
+                      <label className="block font-label text-label-sm text-on-surface-variant">
+                        Lead Follow-Up Date
+                      </label>
+                      <input
+                        type="date"
+                        value={editForm.leadFollowUpDate}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, leadFollowUpDate: e.target.value })
+                        }
+                        className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-label text-label-sm text-on-surface-variant">
+                        Lead Stage
+                      </label>
+                      <select
+                        value={editForm.leadStage}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, leadStage: e.target.value as LeadStage })
+                        }
+                        className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                      >
+                        {LEAD_STAGES.map((st) => (
+                          <option key={st} value={st}>
+                            {LEAD_STAGE_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block font-label text-label-sm text-on-surface-variant">
+                        Lead Owner / Caller
+                      </label>
+                      <select
+                        value={editForm.leadOwnerId}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, leadOwnerId: e.target.value })
+                        }
+                        className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                      >
+                        <option value="">Unassigned</option>
+                        {employees.map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            {emp.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-2">
+                      <label className="block font-label text-label-sm text-on-surface-variant">
+                        Interested Services (comma-separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.interestedServicesText}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, interestedServicesText: e.target.value })
+                        }
+                        placeholder="e.g. Permanent 12AA & 80G, Dhara 28, Audit"
+                        className="w-full rounded border border-outline-variant bg-surface px-gutter-md py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -748,31 +862,102 @@ export function ClientDetailsView({
               <dd className="mt-0.5 font-body text-body-md text-primary">{client.email || '—'}</dd>
             </div>
             {(client.clientType === 'LEAD' || client.leadFollowUpDate) && (
-              <div>
-                <dt className="font-label text-label-sm text-on-surface-variant">
-                  Lead Follow-Up Date
-                </dt>
-                <dd className="mt-1 flex items-center gap-1.5">
-                  <input
-                    type="date"
-                    aria-label="Lead follow-up date"
-                    disabled={savingFollowUp}
-                    value={client.leadFollowUpDate ? client.leadFollowUpDate.slice(0, 10) : ''}
-                    onChange={(e) => handleQuickFollowUpChange(e.target.value)}
-                    className="px-2 py-1 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-sm tabular-nums focus:border-primary focus:outline-none"
-                  />
-                  {client.leadFollowUpDate && (
-                    <button
-                      type="button"
+              <>
+                <div>
+                  <dt className="font-label text-label-sm text-on-surface-variant">
+                    Lead Follow-Up Date
+                  </dt>
+                  <dd className="mt-1 flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      aria-label="Lead follow-up date"
                       disabled={savingFollowUp}
-                      onClick={() => handleQuickFollowUpChange('')}
-                      className="font-label text-label-sm text-outline hover:text-error"
+                      value={client.leadFollowUpDate ? client.leadFollowUpDate.slice(0, 10) : ''}
+                      onChange={(e) => handleQuickFollowUpChange(e.target.value)}
+                      className="px-2 py-1 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-sm tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    {client.leadFollowUpDate && (
+                      <button
+                        type="button"
+                        disabled={savingFollowUp}
+                        onClick={() => handleQuickFollowUpChange('')}
+                        className="font-label text-label-sm text-outline hover:text-error"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="font-label text-label-sm text-on-surface-variant">Lead Stage</dt>
+                  <dd className="mt-1">
+                    <select
+                      aria-label="Lead stage"
+                      disabled={savingFollowUp}
+                      value={client.leadStage || 'NEW'}
+                      onChange={(e) =>
+                        handleQuickLeadPatch(
+                          { leadStage: e.target.value },
+                          `Stage updated to ${LEAD_STAGE_LABELS[e.target.value as LeadStage]}`
+                        )
+                      }
+                      className="px-2 py-1 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-sm focus:border-primary focus:outline-none"
                     >
-                      Clear
-                    </button>
-                  )}
-                </dd>
-              </div>
+                      {LEAD_STAGES.map((st) => (
+                        <option key={st} value={st}>
+                          {LEAD_STAGE_LABELS[st]}
+                        </option>
+                      ))}
+                    </select>
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="font-label text-label-sm text-on-surface-variant">
+                    Assigned Caller / Owner
+                  </dt>
+                  <dd className="mt-1">
+                    <select
+                      aria-label="Lead owner"
+                      disabled={savingFollowUp}
+                      value={client.leadOwnerId || ''}
+                      onChange={(e) =>
+                        handleQuickLeadPatch(
+                          { leadOwnerId: e.target.value || null },
+                          e.target.value ? 'Lead owner updated.' : 'Lead owner unassigned.'
+                        )
+                      }
+                      className="px-2 py-1 rounded border border-outline-variant bg-surface text-on-surface font-body text-body-sm focus:border-primary focus:outline-none"
+                    >
+                      <option value="">Unassigned</option>
+                      {employees.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.name}
+                        </option>
+                      ))}
+                    </select>
+                  </dd>
+                </div>
+
+                {client.interestedServices && client.interestedServices.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <dt className="font-label text-label-sm text-on-surface-variant">
+                      Interested Services
+                    </dt>
+                    <dd className="mt-1 flex flex-wrap gap-1.5">
+                      {client.interestedServices.map((svc, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface"
+                        >
+                          {svc}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+              </>
             )}
           </dl>
 
@@ -991,6 +1176,22 @@ export function ClientDetailsView({
             </>
           )}
         </section>
+
+        {/* Per-Lead To-Dos (TODO-###) & Follow-Up Call Log */}
+        {(client.clientType === 'LEAD' ||
+          leadTodos.length > 0 ||
+          followUpLogs.length > 0) && (
+          <LeadFollowUpWorkspace
+            clientId={client.id}
+            initialTodos={leadTodos}
+            initialLogs={followUpLogs}
+            employees={employees}
+            currentLeadStage={client.leadStage || 'NEW'}
+            onClientMetaSynced={(patch) =>
+              setClient((prev) => ({ ...prev, ...patch }))
+            }
+          />
+        )}
 
         {/* 4 Clickable Summary Metrics */}
         <section aria-label="Task summary" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">

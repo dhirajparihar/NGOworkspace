@@ -27,6 +27,8 @@ export default async function AdminClientDetailPage({
         tasks={detail.tasks}
         documents={detail.documents}
         activities={detail.activities}
+        leadTodos={detail.leadTodos}
+        followUpLogs={detail.followUpLogs}
         payments={detail.payments}
         quotations={detail.quotations}
         services={detail.services}

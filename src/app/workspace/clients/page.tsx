@@ -1,3 +1,5 @@
+import { connectDB } from '@/lib/db';
+import { User } from '@/models';
 import { requirePageAuth } from '@/lib/auth/session';
 import { getShellCounts } from '@/lib/services/shell-counts';
 import { getClientDirectoryRows } from '@/lib/services/client-view-service';
@@ -13,9 +15,12 @@ export default async function WorkspaceClientsPage({
   const { user } = await requirePageAuth();
   const sp = searchParams ? await searchParams : {};
 
-  const [counts, initialClients] = await Promise.all([
+  await connectDB();
+
+  const [counts, initialClients, employeeDocs] = await Promise.all([
     getShellCounts(user),
     getClientDirectoryRows(),
+    User.find({ status: 'ACTIVE' }).select('name').sort({ name: 1 }).lean(),
   ]);
 
   const initialRegMonth =
@@ -31,6 +36,7 @@ export default async function WorkspaceClientsPage({
     <AppShell user={user} {...counts}>
       <AdminClientsView
         initialClients={initialClients}
+        employees={employeeDocs.map((u) => ({ id: String(u._id), name: u.name }))}
         initialRegMonth={initialRegMonth}
         initialCity={initialCity}
         initialClientType={initialClientType}

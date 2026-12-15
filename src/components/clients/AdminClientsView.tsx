@@ -51,6 +51,9 @@ import {
   CLIENT_TYPE_LABELS,
   ClientType,
   INDIA_CITIES,
+  LEAD_STAGE_LABELS,
+  LEAD_STAGES,
+  LeadStage,
   MONTH_OPTIONS,
   ORG_TYPES,
   ORG_TYPE_LABELS,
@@ -66,6 +69,11 @@ export interface ClientRowDTO {
   registrationNumber: string;
   organizationRegDate: string | null;
   leadFollowUpDate?: string | null;
+  leadStage?: LeadStage;
+  leadOwnerId?: string | null;
+  leadOwnerName?: string | null;
+  interestedServices?: string[];
+  openTodosCount?: number;
   contactPerson: string;
   phone: string;
   contacts?: ClientContactPerson[];
@@ -81,6 +89,7 @@ export interface ClientRowDTO {
 
 export function AdminClientsView({
   initialClients,
+  employees = [],
   initialRegMonth = 'all',
   initialCity = 'all',
   initialClientType = 'CLIENT',
@@ -88,6 +97,7 @@ export function AdminClientsView({
   basePath = '/admin/clients',
 }: {
   initialClients: ClientRowDTO[];
+  employees?: Array<{ id: string; name: string }>;
   initialRegMonth?: string;
   initialCity?: string;
   initialClientType?: ClientTabScope;
@@ -113,6 +123,8 @@ export function AdminClientsView({
   const [cityFilter, setCityFilter] = useState<string>(initialCity);
   const [regMonthFilter, setRegMonthFilter] = useState<'all' | string>(initialRegMonth);
   const [followUpFilter, setFollowUpFilter] = useState<FollowUpFilter>('all');
+  const [leadStageFilter, setLeadStageFilter] = useState<'all' | LeadStage>('all');
+  const [leadOwnerFilter, setLeadOwnerFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus>('all');
   const initialSort: ClientSortBy = initialClientType === 'LEAD' ? 'followUp' : 'name';
   const [sortBy, setSortBy] = useState<ClientSortBy>(initialSort);
@@ -144,6 +156,8 @@ export function AdminClientsView({
           city: cityFilter,
           regMonth: regMonthFilter,
           followUp: followUpFilter,
+          leadStage: leadStageFilter,
+          leadOwner: leadOwnerFilter,
           status: statusFilter,
           sortBy,
           sortDir,
@@ -158,6 +172,8 @@ export function AdminClientsView({
       cityFilter,
       regMonthFilter,
       followUpFilter,
+      leadStageFilter,
+      leadOwnerFilter,
       statusFilter,
       sortBy,
       sortDir,
@@ -186,6 +202,8 @@ export function AdminClientsView({
       }
     } else {
       setFollowUpFilter('all');
+      setLeadStageFilter('all');
+      setLeadOwnerFilter('all');
       if (sortBy === 'followUp' || sortBy === 'mobile' || sortBy === 'ngo') {
         setSortBy('name');
         setSortDir(getDefaultSortDirection('name'));
@@ -212,6 +230,12 @@ export function AdminClientsView({
       registrationNumber: client.registrationNumber,
       organizationRegDate: client.organizationRegDate ?? null,
       leadFollowUpDate: client.leadFollowUpDate ?? null,
+      leadStage: client.leadStage || 'NEW',
+      leadOwnerId: client.leadOwnerId ?? null,
+      leadOwnerName:
+        employees.find((e) => e.id === client.leadOwnerId)?.name || null,
+      interestedServices: client.interestedServices || [],
+      openTodosCount: 0,
       contactPerson: client.contactPerson,
       phone: client.phone,
       contacts: client.contacts || [],
@@ -325,6 +349,8 @@ export function AdminClientsView({
     cityFilter !== 'all' ||
     regMonthFilter !== 'all' ||
     followUpFilter !== 'all' ||
+    leadStageFilter !== 'all' ||
+    leadOwnerFilter !== 'all' ||
     statusFilter !== 'all';
 
   function clearFilters() {
@@ -333,6 +359,8 @@ export function AdminClientsView({
     setCityFilter('all');
     setRegMonthFilter('all');
     setFollowUpFilter('all');
+    setLeadStageFilter('all');
+    setLeadOwnerFilter('all');
     setStatusFilter('all');
   }
 
@@ -449,18 +477,51 @@ export function AdminClientsView({
               )}
 
               {isLeadView && (
-                <select
-                  aria-label="Filter by follow-up status"
-                  value={followUpFilter}
-                  onChange={(e) => setFollowUpFilter(e.target.value as FollowUpFilter)}
-                  className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
-                >
-                  <option value="all">Follow-up: All</option>
-                  <option value="overdue">Overdue</option>
-                  <option value="today">Due Today</option>
-                  <option value="upcoming">Upcoming</option>
-                  <option value="unscheduled">Not Set</option>
-                </select>
+                <>
+                  <select
+                    aria-label="Filter by follow-up status"
+                    value={followUpFilter}
+                    onChange={(e) => setFollowUpFilter(e.target.value as FollowUpFilter)}
+                    className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="all">Follow-up: All</option>
+                    <option value="overdue">Overdue</option>
+                    <option value="today">Due Today</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="unscheduled">Not Set</option>
+                  </select>
+
+                  <select
+                    aria-label="Filter by lead stage"
+                    value={leadStageFilter}
+                    onChange={(e) => setLeadStageFilter(e.target.value as 'all' | LeadStage)}
+                    className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="all">Stage: All</option>
+                    {LEAD_STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        {LEAD_STAGE_LABELS[st]}
+                      </option>
+                    ))}
+                  </select>
+
+                  {employees.length > 0 && (
+                    <select
+                      aria-label="Filter by lead owner"
+                      value={leadOwnerFilter}
+                      onChange={(e) => setLeadOwnerFilter(e.target.value)}
+                      className="pl-gutter-sm pr-7 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md focus:border-primary focus:ring-1 focus:ring-primary max-w-[165px]"
+                    >
+                      <option value="all">Caller: All</option>
+                      <option value="unassigned">Unassigned</option>
+                      {employees.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </>
               )}
 
               <select
@@ -728,6 +789,25 @@ export function AdminClientsView({
                                 {CLIENT_TYPE_LABELS[client.clientType || 'CLIENT']}
                               </span>
                             )}
+                            {isLeadRow && (client.leadStage || 'NEW') !== 'NEW' && (
+                              <span
+                                className={cn(
+                                  'px-1.5 py-0.5 rounded font-label text-[11px] border shrink-0',
+                                  client.leadStage === 'HOT' || client.leadStage === 'QUOTED'
+                                    ? 'bg-primary-container text-on-primary-container border-primary/30'
+                                    : client.leadStage === 'COLD'
+                                      ? 'bg-surface-container text-outline border-outline-variant'
+                                      : 'bg-surface-container text-on-surface-variant border-outline-variant'
+                                )}
+                              >
+                                {LEAD_STAGE_LABELS[client.leadStage || 'NEW']}
+                              </span>
+                            )}
+                            {typeof client.openTodosCount === 'number' && client.openTodosCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-warning-container/70 text-on-warning-container font-mono text-[10px] shrink-0">
+                                {client.openTodosCount} todo{client.openTodosCount === 1 ? '' : 's'}
+                              </span>
+                            )}
                             {client.status === 'INACTIVE' && (
                               <span className="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant font-label text-label-sm shrink-0">
                                 Inactive
@@ -738,6 +818,9 @@ export function AdminClientsView({
                           <div className="flex flex-wrap items-center gap-1.5 font-body text-body-sm text-outline">
                             {isLeadView ? (
                               <>
+                                {client.leadOwnerName && (
+                                  <span>Caller: {client.leadOwnerName}</span>
+                                )}
                                 {client.phone && (
                                   <span className="md:hidden font-mono text-mono-sm text-on-surface-variant">
                                     {client.phone}

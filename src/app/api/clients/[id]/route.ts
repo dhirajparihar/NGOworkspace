@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { Client, DocumentFile, Task, TaskActivity } from '@/models';
+import { Client, DocumentFile, Task, TaskActivity, User } from '@/models';
+import { getClientLeadTodosAndLogs } from '@/lib/services/lead-followup-service';
 import { requireApiAuth, handleApiError, ApiError } from '@/lib/auth/api-guard';
 import { updateClientSchema, parseOptionalUtcDate } from '@/lib/validation/client';
 import {
@@ -28,13 +29,17 @@ export async function GET(
     const client = await Client.findById(id).lean();
     if (!client) throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Client not found.');
 
-    const [tasks, documents] = await Promise.all([
+    const [tasks, documents, leadFollowUpData, leadOwnerDoc] = await Promise.all([
       Task.find({ clientId: client._id, status: { $ne: 'ARCHIVED' } })
         .populate('serviceCategoryId', 'name')
         .populate('currentOwnerId', 'name')
         .sort({ dueDate: 1 })
         .lean(),
       DocumentFile.find({ clientId: client._id }).sort({ createdAt: -1 }).limit(50).lean(),
+      getClientLeadTodosAndLogs(id),
+      client.leadOwnerId
+        ? User.findById(client.leadOwnerId).select('name').lean()
+        : Promise.resolve(null),
     ]);
 
     const taskIds = tasks.map((t) => t._id);
@@ -69,6 +74,10 @@ export async function GET(
         leadFollowUpDate: client.leadFollowUpDate
           ? new Date(client.leadFollowUpDate).toISOString()
           : null,
+        leadStage: client.leadStage || 'NEW',
+        leadOwnerId: client.leadOwnerId ? String(client.leadOwnerId) : null,
+        leadOwnerName: leadOwnerDoc?.name || null,
+        interestedServices: Array.isArray(client.interestedServices) ? client.interestedServices : [],
         contactPerson: client.contactPerson,
         phone: client.phone,
         contacts: extractClientContacts(client),
@@ -113,6 +122,8 @@ export async function GET(
         note: a.note,
         createdAt: a.createdAt,
       })),
+      leadTodos: leadFollowUpData.todos,
+      followUpLogs: leadFollowUpData.followUpLogs,
     });
   } catch (err) {
     return handleApiError(err);
@@ -141,6 +152,7 @@ export async function PATCH(
     const {
       organizationRegDate,
       leadFollowUpDate,
+      leadOwnerId,
       credentials,
       credentialId,
       credentialPassword,
@@ -187,6 +199,9 @@ export async function PATCH(
     if (leadFollowUpDate !== undefined) {
       updatePayload.leadFollowUpDate = parseOptionalUtcDate(leadFollowUpDate);
     }
+    if (leadOwnerId !== undefined) {
+      updatePayload.leadOwnerId = leadOwnerId ? leadOwnerId : null;
+    }
     if (credentials !== undefined) {
       const encryptedCreds = encryptCredentialList(credentials);
       updatePayload.credentials = encryptedCreds;
@@ -226,7 +241,12 @@ export async function PATCH(
 
     if (!updated) throw new ApiError(404, 'CLIENT_NOT_FOUND', 'Client not found.');
 
-    const decryptedCreds = decryptClientCredentials(updated);
+    const [decryptedCreds, updatedOwnerDoc] = await Promise.all([
+      Promise.resolve(decryptClientCredentials(updated)),
+      updated.leadOwnerId
+        ? User.findById(updated.leadOwnerId).select('name').lean()
+        : Promise.resolve(null),
+    ]);
 
     return NextResponse.json({
       client: {
@@ -241,6 +261,12 @@ export async function PATCH(
         leadFollowUpDate: updated.leadFollowUpDate
           ? new Date(updated.leadFollowUpDate).toISOString()
           : null,
+        leadStage: updated.leadStage || 'NEW',
+        leadOwnerId: updated.leadOwnerId ? String(updated.leadOwnerId) : null,
+        leadOwnerName: updatedOwnerDoc?.name || null,
+        interestedServices: Array.isArray(updated.interestedServices)
+          ? updated.interestedServices
+          : [],
         contactPerson: updated.contactPerson,
         phone: updated.phone,
         contacts: extractClientContacts(updated),

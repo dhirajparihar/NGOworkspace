@@ -14,6 +14,7 @@ import {
   CLIENT_TYPES,
   CLIENT_TYPE_LABELS,
   ClientType,
+  LeadStage,
   ORG_TYPES,
   ORG_TYPE_LABELS,
   OrgType,
@@ -35,6 +36,9 @@ export interface CreatedClientDTO {
   registrationNumber: string;
   organizationRegDate: string | null;
   leadFollowUpDate?: string | null;
+  leadStage?: LeadStage;
+  leadOwnerId?: string | null;
+  interestedServices?: string[];
   contactPerson: string;
   phone: string;
   contacts?: ClientContactPerson[];
@@ -71,6 +75,7 @@ export function ClientCreateForm({
   compact = false,
   isAdmin: _isAdmin = true,
   defaultClientType = 'CLIENT',
+  hideRecordTypeToggle = false,
   submitLabel = 'Add Client',
   showCreateTaskShortcut = !compact,
   onCreated,
@@ -79,6 +84,7 @@ export function ClientCreateForm({
   compact?: boolean;
   isAdmin?: boolean;
   defaultClientType?: ClientType;
+  hideRecordTypeToggle?: boolean;
   submitLabel?: string;
   showCreateTaskShortcut?: boolean;
   onCreated: (client: CreatedClientDTO) => void;
@@ -118,12 +124,13 @@ export function ClientCreateForm({
       setForm((prev) => ({
         ...prev,
         ...saved.data,
+        clientType: hideRecordTypeToggle ? defaultClientType : saved.data.clientType,
       }));
       setRestoredFromDraft(true);
       setDraftSavedAt(saved.savedAt);
     }
     draftReadyRef.current = true;
-  }, [draftKey]);
+  }, [draftKey, hideRecordTypeToggle, defaultClientType]);
 
   useEffect(() => {
     if (!draftReadyRef.current) return;
@@ -287,37 +294,39 @@ export function ClientCreateForm({
       )}
 
       {/* Client vs Lead Toggle */}
-      <div className="space-y-1">
-        <label className="block font-label text-label-md text-on-surface">
-          Record Type <span className="text-error">*</span>
-        </label>
-        <div className="grid grid-cols-2 rounded-md border border-outline-variant bg-surface-container-low p-0.5">
-          {CLIENT_TYPES.map((t) => {
-            const active = form.clientType === t;
-            return (
-              <button
-                key={t}
-                type="button"
-                onClick={() =>
-                  setForm((prev) => ({
-                    ...prev,
-                    clientType: t,
-                    orgType: t === 'LEAD' ? (prev.orgType === 'TRUST' ? '' : prev.orgType) : prev.orgType || 'TRUST',
-                  }))
-                }
-                className={cn(
-                  'py-1.5 rounded font-label text-label-md transition-colors',
-                  active
-                    ? 'bg-surface text-primary shadow-sm border border-outline-variant'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                )}
-              >
-                {CLIENT_TYPE_LABELS[t]}
-              </button>
-            );
-          })}
+      {!hideRecordTypeToggle && (
+        <div className="space-y-1">
+          <label className="block font-label text-label-md text-on-surface">
+            Record Type <span className="text-error">*</span>
+          </label>
+          <div className="grid grid-cols-2 rounded-md border border-outline-variant bg-surface-container-low p-0.5">
+            {CLIENT_TYPES.map((t) => {
+              const active = form.clientType === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      clientType: t,
+                      orgType: t === 'LEAD' ? (prev.orgType === 'TRUST' ? '' : prev.orgType) : prev.orgType || 'TRUST',
+                    }))
+                  }
+                  className={cn(
+                    'py-1.5 rounded font-label text-label-md transition-colors',
+                    active
+                      ? 'bg-surface text-primary shadow-sm border border-outline-variant'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  )}
+                >
+                  {CLIENT_TYPE_LABELS[t]}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Multi-Contact Persons & Numbers */}
       <ClientContactsEditor

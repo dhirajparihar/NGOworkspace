@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Building2,
   CalendarDays,
   Check,
   Mail,
@@ -13,7 +14,9 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { DraftBanner } from '@/components/ui/DraftBanner';
+import { SlideOverDrawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/Toast';
+import { ClientCreateForm, CreatedClientDTO } from '@/components/clients/ClientCreateForm';
 import { MpCityCombobox } from '@/components/clients/MpCityCombobox';
 import {
   buildEmptyContactPerson,
@@ -62,6 +65,7 @@ export function TaskClientLookupSection({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [changingSelection, setChangingSelection] = useState(false);
 
+  const [clientDrawerOpen, setClientDrawerOpen] = useState(false);
   const [leadFormOpen, setLeadFormOpen] = useState(false);
   const [savingLead, setSavingLead] = useState(false);
   const [leadForm, setLeadForm] = useState({
@@ -239,35 +243,75 @@ export function TaskClientLookupSection({
     }
   }
 
+  function handleClientCreated(c: CreatedClientDTO) {
+    const createdDto: SelectOptionDTO = {
+      id: c.id,
+      label: c.name,
+      clientType: c.clientType || 'CLIENT',
+      orgType: c.orgType ?? null,
+      registrationNumber: c.registrationNumber || '',
+      organizationRegDate: c.organizationRegDate || null,
+      contactPerson: c.contactPerson || '',
+      phone: c.phone || '',
+      contacts: extractClientContacts(c),
+      email: c.email || '',
+      city: c.city || '',
+      notes: c.notes || '',
+    };
+    onClientAdded(createdDto);
+    onSelectClient(createdDto.id);
+    setClientDrawerOpen(false);
+    setLeadFormOpen(false);
+    setChangingSelection(false);
+    setDropdownOpen(false);
+    setSearchQuery('');
+  }
+
   const showSearchBox = (!selectedClient || changingSelection) && !leadFormOpen;
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-label text-label-md text-on-surface uppercase tracking-wider">
           1. Client / Lead <span className="text-error">*</span>
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            setLeadFormOpen((v) => !v);
-            setDropdownOpen(false);
-            setChangingSelection(false);
-          }}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-primary/30 bg-primary-container/25 font-label text-label-sm text-primary hover:bg-primary-container/45 transition-colors"
-        >
-          {leadFormOpen ? (
-            <>
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Close</span>
-            </>
-          ) : (
-            <>
-              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>New Lead</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setLeadFormOpen(false);
+              setDropdownOpen(false);
+              setChangingSelection(false);
+              setClientDrawerOpen(true);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-primary/30 bg-primary-container/25 font-label text-label-sm text-primary hover:bg-primary-container/45 transition-colors"
+          >
+            <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>New Client</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setClientDrawerOpen(false);
+              setLeadFormOpen((v) => !v);
+              setDropdownOpen(false);
+              setChangingSelection(false);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-primary/30 bg-primary-container/25 font-label text-label-sm text-primary hover:bg-primary-container/45 transition-colors"
+          >
+            {leadFormOpen ? (
+              <>
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Close</span>
+              </>
+            ) : (
+              <>
+                <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>New Lead</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Inline New Lead Bar */}
@@ -431,18 +475,33 @@ export function TaskClientLookupSection({
                   <p className="font-body text-body-sm text-on-surface-variant">
                     No match for &ldquo;{searchQuery}&rdquo;.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDropdownOpen(false);
-                      setChangingSelection(false);
-                      setLeadFormOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Add as New Lead</span>
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        setChangingSelection(false);
+                        setLeadFormOpen(false);
+                        setClientDrawerOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Add as New Client</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        setChangingSelection(false);
+                        setLeadFormOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 font-label text-label-md text-primary hover:underline"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Add as New Lead</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 filteredClients.map((c) => {
@@ -631,6 +690,22 @@ export function TaskClientLookupSection({
           )}
         </div>
       )}
+
+      <SlideOverDrawer
+        open={clientDrawerOpen}
+        onOpenChange={setClientDrawerOpen}
+        title="Add New Client"
+        subtitle="Register a complete NGO client profile and auto-select it for this task."
+      >
+        <ClientCreateForm
+          defaultClientType="CLIENT"
+          hideRecordTypeToggle
+          showCreateTaskShortcut={false}
+          submitLabel="Save Client"
+          onCreated={handleClientCreated}
+          onCancel={() => setClientDrawerOpen(false)}
+        />
+      </SlideOverDrawer>
     </div>
   );
 }

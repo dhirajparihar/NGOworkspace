@@ -5,6 +5,8 @@ export * from './User';
 export * from './UserSession';
 export * from './PasswordResetToken';
 export * from './Client';
+export * from './LeadTodo';
+export * from './LeadFollowUpLog';
 export * from './Counter';
 export * from './Task';
 export * from './TaskActivity';

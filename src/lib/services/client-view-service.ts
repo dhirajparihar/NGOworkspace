@@ -1,10 +1,23 @@
 import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { Client, DocumentFile, ServiceCategory, Task, TaskActivity, User } from '@/models';
+import {
+  Client,
+  DocumentFile,
+  LeadTodo,
+  ServiceCategory,
+  Task,
+  TaskActivity,
+  User,
+} from '@/models';
 import { decryptClientCredentials } from '@/lib/auth/credentials-crypto';
 import { extractClientContacts } from '@/lib/clients/contact-helpers';
 import { getClientPayments, PaymentRecordDTO } from '@/lib/services/payment-service';
 import { getClientQuotations, QuotationDTO } from '@/lib/services/quotation-service';
+import {
+  getClientLeadTodosAndLogs,
+  LeadFollowUpLogDTO,
+  LeadTodoDTO,
+} from '@/lib/services/lead-followup-service';
 import { getBillingProfile } from '@/lib/billing/billing-profile';
 import { getEffectiveServiceFees, ServiceFeeItemDTO } from '@/lib/services/service-fees';
 import { BillingProfileDTO } from '@/lib/billing/billing-types';
@@ -23,10 +36,10 @@ import type {
 export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
   await connectDB();
 
-  const [clients, taskAgg] = await Promise.all([
+  const [clients, taskAgg, todoAgg, userDocs] = await Promise.all([
     Client.find()
       .select(
-        'name clientType orgType registrationNumber organizationRegDate leadFollowUpDate contactPerson phone contacts email city credentials credentialId credentialPassword notes status lastActivityAt'
+        'name clientType orgType registrationNumber organizationRegDate leadFollowUpDate leadStage leadOwnerId interestedServices contactPerson phone contacts email city credentials credentialId credentialPassword notes status lastActivityAt'
       )
       .sort({ name: 1 })
       .lean(),
@@ -40,6 +53,11 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
         },
       },
     ]),
+    LeadTodo.aggregate([
+      { $match: { isDone: false } },
+      { $group: { _id: '$clientId', openTodos: { $sum: 1 } } },
+    ]),
+    User.find({}).select('name').lean(),
   ]);
 
   const map = new Map(
@@ -48,9 +66,12 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
       { activeTasks: t.activeTasks as number, completedTasks: t.completedTasks as number },
     ])
   );
+  const todoMap = new Map(todoAgg.map((t) => [String(t._id), (t.openTodos as number) || 0]));
+  const userMap = new Map(userDocs.map((u) => [String(u._id), u.name]));
 
   return clients.map((c) => {
     const s = map.get(String(c._id)) ?? { activeTasks: 0, completedTasks: 0 };
+    const leadOwnerId = c.leadOwnerId ? String(c.leadOwnerId) : null;
     return {
       id: String(c._id),
       name: c.name,
@@ -61,6 +82,11 @@ export async function getClientDirectoryRows(): Promise<ClientRowDTO[]> {
         ? new Date(c.organizationRegDate).toISOString()
         : null,
       leadFollowUpDate: c.leadFollowUpDate ? new Date(c.leadFollowUpDate).toISOString() : null,
+      leadStage: c.leadStage || 'NEW',
+      leadOwnerId,
+      leadOwnerName: leadOwnerId ? userMap.get(leadOwnerId) || null : null,
+      interestedServices: Array.isArray(c.interestedServices) ? c.interestedServices : [],
+      openTodosCount: todoMap.get(String(c._id)) || 0,
       contactPerson: c.contactPerson,
       phone: c.phone,
       contacts: extractClientContacts(c),
@@ -84,6 +110,8 @@ export async function getClientDetailPageData(
   tasks: ClientTaskDTO[];
   documents: ClientDocDTO[];
   activities: ClientActivityDTO[];
+  leadTodos: LeadTodoDTO[];
+  followUpLogs: LeadFollowUpLogDTO[];
   payments: PaymentRecordDTO[];
   quotations: QuotationDTO[];
   services: QuotationServiceOption[];
@@ -97,8 +125,16 @@ export async function getClientDetailPageData(
   const client = await Client.findById(id).lean();
   if (!client) return null;
 
-  const [tasks, documents, paymentsData, quotations, serviceDocs, employeeDocs, billingProfile] =
-    await Promise.all([
+  const [
+    tasks,
+    documents,
+    paymentsData,
+    quotations,
+    serviceDocs,
+    employeeDocs,
+    billingProfile,
+    leadFollowUpData,
+  ] = await Promise.all([
       Task.aggregate<{
         _id: Types.ObjectId;
         code: string;
@@ -155,6 +191,7 @@ export async function getClientDetailPageData(
         .lean(),
       User.find({ status: 'ACTIVE' }).select('name').sort({ name: 1 }).lean(),
       getBillingProfile(),
+      getClientLeadTodosAndLogs(id),
     ]);
 
   const taskCodeMap = new Map(tasks.map((t) => [String(t._id), t.code]));
@@ -167,6 +204,10 @@ export async function getClientDetailPageData(
       : [];
 
   const decryptedCreds = decryptClientCredentials(client);
+  const leadOwnerId = client.leadOwnerId ? String(client.leadOwnerId) : null;
+  const leadOwnerDoc = leadOwnerId
+    ? employeeDocs.find((e) => String(e._id) === leadOwnerId)
+    : null;
 
   return {
     client: {
@@ -181,6 +222,10 @@ export async function getClientDetailPageData(
       leadFollowUpDate: client.leadFollowUpDate
         ? new Date(client.leadFollowUpDate).toISOString()
         : null,
+      leadStage: client.leadStage || 'NEW',
+      leadOwnerId,
+      leadOwnerName: leadOwnerDoc?.name || null,
+      interestedServices: Array.isArray(client.interestedServices) ? client.interestedServices : [],
       contactPerson: client.contactPerson,
       phone: client.phone,
       contacts: extractClientContacts(client),
@@ -226,6 +271,8 @@ export async function getClientDetailPageData(
       note: a.note,
       createdAt: a.createdAt.toISOString(),
     })),
+    leadTodos: leadFollowUpData.todos,
+    followUpLogs: leadFollowUpData.followUpLogs,
     payments: paymentsData.payments,
     quotations,
     services: serviceDocs.map((s) => ({

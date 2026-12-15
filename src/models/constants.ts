@@ -21,6 +21,55 @@ export const CLIENT_TYPE_LABELS: Record<ClientType, string> = {
   LEAD: 'Lead',
 };
 
+export const LEAD_STAGES = [
+  'NEW',
+  'CONTACTED',
+  'FOLLOW_UP',
+  'QUOTED',
+  'HOT',
+  'COLD',
+] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
+
+export const LEAD_STAGE_LABELS: Record<LeadStage, string> = {
+  NEW: 'New',
+  CONTACTED: 'Contacted',
+  FOLLOW_UP: 'Follow-Up',
+  QUOTED: 'Quoted',
+  HOT: 'Hot / Ready',
+  COLD: 'Cold / No Need',
+};
+
+export const FOLLOWUP_CHANNELS = ['CALL', 'WHATSAPP', 'MEETING', 'EMAIL', 'OTHER'] as const;
+export type FollowUpChannel = (typeof FOLLOWUP_CHANNELS)[number];
+
+export const FOLLOWUP_CHANNEL_LABELS: Record<FollowUpChannel, string> = {
+  CALL: 'Call',
+  WHATSAPP: 'WhatsApp',
+  MEETING: 'Meeting',
+  EMAIL: 'Email',
+  OTHER: 'Other',
+};
+
+export const FOLLOWUP_OUTCOMES = [
+  'CONNECTED',
+  'CALL_BACK',
+  'NO_RESPONSE',
+  'PHONE_OFF',
+  'QUOTED',
+  'NOT_INTERESTED',
+] as const;
+export type FollowUpOutcome = (typeof FOLLOWUP_OUTCOMES)[number];
+
+export const FOLLOWUP_OUTCOME_LABELS: Record<FollowUpOutcome, string> = {
+  CONNECTED: 'Connected',
+  CALL_BACK: 'Call Back Later',
+  NO_RESPONSE: 'No Response / CNP',
+  PHONE_OFF: 'Phone Off / Unreachable',
+  QUOTED: 'Requested / Sent Quote',
+  NOT_INTERESTED: 'Not Interested / No Need',
+};
+
 export const CREDENTIAL_PORTAL_PRESETS = [
   'Primary Portal',
   'NGO Darpan',

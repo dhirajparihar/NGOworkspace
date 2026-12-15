@@ -17,6 +17,7 @@ export default async function NotificationsPage() {
   return (
     <AppShell user={user} {...counts}>
       <NotificationsView
+        isAdmin={user.role === 'ADMIN'}
         initialItems={items.map((n) => ({
           id: String(n._id),
           category: n.category,
@@ -24,6 +25,7 @@ export default async function NotificationsPage() {
           body: n.body,
           taskId: n.taskId ? String(n.taskId) : null,
           taskCode: n.taskCode || '',
+          clientId: n.clientId ? String(n.clientId) : null,
           isRead: n.isRead,
           createdAt: n.createdAt.toISOString(),
         }))}

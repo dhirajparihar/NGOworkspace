@@ -179,6 +179,11 @@ export async function GET(req: NextRequest) {
         leadFollowUpDate: c.leadFollowUpDate
           ? new Date(c.leadFollowUpDate as string | Date).toISOString()
           : null,
+        leadStage: (c.leadStage as string) || 'NEW',
+        leadOwnerId: c.leadOwnerId ? String(c.leadOwnerId) : null,
+        interestedServices: Array.isArray(c.interestedServices)
+          ? (c.interestedServices as string[])
+          : [],
         contactPerson: c.contactPerson as string,
         phone: c.phone as string,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -225,6 +230,8 @@ export async function POST(req: NextRequest) {
     const {
       organizationRegDate,
       leadFollowUpDate,
+      leadOwnerId,
+      interestedServices,
       credentialId,
       credentialPassword,
       credentials,
@@ -281,6 +288,8 @@ export async function POST(req: NextRequest) {
       orgType: resolvedOrgType,
       organizationRegDate: parseOptionalUtcDate(organizationRegDate),
       leadFollowUpDate: parseOptionalUtcDate(leadFollowUpDate),
+      leadOwnerId: leadOwnerId ? leadOwnerId : null,
+      interestedServices: Array.isArray(interestedServices) ? interestedServices : [],
       credentialId: primaryEncrypted?.credentialId || credentialId,
       credentialPassword: primaryEncrypted?.credentialPassword || encryptSecret(credentialPassword),
       credentials: encryptedCredentials,
@@ -304,6 +313,9 @@ export async function POST(req: NextRequest) {
           leadFollowUpDate: client.leadFollowUpDate
             ? client.leadFollowUpDate.toISOString()
             : null,
+          leadStage: client.leadStage || 'NEW',
+          leadOwnerId: client.leadOwnerId ? String(client.leadOwnerId) : null,
+          interestedServices: client.interestedServices || [],
           contactPerson: client.contactPerson,
           phone: client.phone,
           contacts: extractClientContacts(client),

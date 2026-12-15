@@ -18,6 +18,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/Badge';
 import { LeadFollowUpsCard } from '@/components/clients/LeadFollowUpsCard';
+import { getDashboardOpenLeadTodos } from '@/lib/services/lead-followup-service';
 import { DUE_URGENCY_BADGE_CLASSES, getDueUrgency } from '@/lib/tasks/task-workspace-helpers';
 import { extractClientContacts } from '@/lib/clients/contact-helpers';
 import { cn, formatDate, formatRelativeTime, formatUtcDate } from '@/lib/utils';
@@ -65,6 +66,7 @@ export default async function AdminDashboardPage({
     recentActivities,
     monthAnniversaries,
     leadFollowUps,
+    openLeadTodos,
   ] = await Promise.all([
     getShellCounts(user),
     Task.aggregate([
@@ -285,12 +287,14 @@ export default async function AdminDashboardPage({
     Client.find({
       clientType: 'LEAD',
       status: 'ACTIVE',
+      leadStage: { $ne: 'COLD' },
       leadFollowUpDate: { $ne: null },
     })
       .sort({ leadFollowUpDate: 1 })
-      .limit(6)
-      .select('name contactPerson phone contacts city leadFollowUpDate')
+      .limit(10)
+      .select('name contactPerson phone contacts city leadFollowUpDate leadStage leadOwnerId')
       .lean(),
+    getDashboardOpenLeadTodos(12),
   ]);
 
   const facet = taskFacetArr[0] || {};
@@ -707,17 +711,28 @@ export default async function AdminDashboardPage({
 
             <LeadFollowUpsCard
               basePath="/admin/clients"
-              initialLeads={leadFollowUps.map((l) => ({
-                id: String(l._id),
-                name: l.name || '',
-                contactPerson: l.contactPerson || '',
-                phone: l.phone || '',
-                contacts: extractClientContacts(l),
-                city: l.city || '',
-                leadFollowUpDate: l.leadFollowUpDate
-                  ? new Date(l.leadFollowUpDate).toISOString()
-                  : null,
-              }))}
+              currentUserId={user.id}
+              initialTodos={openLeadTodos}
+              initialLeads={leadFollowUps.map((l) => {
+                const ownerId = l.leadOwnerId ? String(l.leadOwnerId) : null;
+                const ownerDoc = ownerId
+                  ? employees.find((e) => String(e._id) === ownerId)
+                  : null;
+                return {
+                  id: String(l._id),
+                  name: l.name || '',
+                  contactPerson: l.contactPerson || '',
+                  phone: l.phone || '',
+                  contacts: extractClientContacts(l),
+                  city: l.city || '',
+                  leadFollowUpDate: l.leadFollowUpDate
+                    ? new Date(l.leadFollowUpDate).toISOString()
+                    : null,
+                  leadStage: l.leadStage || 'NEW',
+                  leadOwnerId: ownerId,
+                  leadOwnerName: ownerDoc?.name || null,
+                };
+              })}
             />
 
             <section className="rounded-lg border border-outline-variant bg-surface p-gutter-lg space-y-gutter-md">

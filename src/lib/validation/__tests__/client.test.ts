@@ -8,7 +8,13 @@ import {
   isEncryptedSecret,
 } from '@/lib/auth/credentials-crypto';
 import { formatClientsCsv } from '@/lib/utils/client-csv';
-import { createClientSchema, parseOptionalUtcDate, updateClientSchema } from '../client';
+import {
+  createClientSchema,
+  createLeadFollowUpLogSchema,
+  createLeadTodoSchema,
+  parseOptionalUtcDate,
+  updateClientSchema,
+} from '../client';
 
 describe('Client validation schema & helpers', () => {
   it('accepts valid client payload with MP city, org reg date, client type, and credentials', () => {
@@ -207,5 +213,29 @@ describe('Client validation schema & helpers', () => {
       if (prevSession === undefined) delete process.env.SESSION_SECRET;
       else process.env.SESSION_SECRET = prevSession;
     }
+  });
+
+  it('validates leadStage, leadFollowUpDate, lead to-do, and follow-up log payloads', () => {
+    const patchRes = updateClientSchema.safeParse({
+      leadStage: 'FOLLOW_UP',
+      leadOwnerId: null,
+      leadFollowUpDate: '2026-12-20',
+    });
+    expect(patchRes.success).toBe(true);
+
+    const todoRes = createLeadTodoSchema.safeParse({
+      title: 'Send 12A quotation',
+      dueDate: null,
+      assignedToId: null,
+    });
+    expect(todoRes.success).toBe(true);
+
+    const logRes = createLeadFollowUpLogSchema.safeParse({
+      channel: 'CALL',
+      outcome: 'CONNECTED',
+      note: 'Spoke to trustee',
+      leadStage: 'CONTACTED',
+    });
+    expect(logRes.success).toBe(true);
   });
 });

@@ -1,4 +1,11 @@
-import { ORG_TYPE_LABELS, type AccountStatus, type ClientType, type OrgType } from '@/models/constants';
+import {
+  LEAD_STAGES,
+  LeadStage,
+  ORG_TYPE_LABELS,
+  type AccountStatus,
+  type ClientType,
+  type OrgType,
+} from '@/models/constants';
 import type { ClientContactPerson } from './contact-helpers';
 
 export type ClientTabScope = 'CLIENT' | 'LEAD' | 'all';
@@ -25,6 +32,10 @@ export interface ClientDirectoryItem {
   registrationNumber: string;
   organizationRegDate: string | null;
   leadFollowUpDate?: string | null;
+  leadStage?: LeadStage;
+  leadOwnerId?: string | null;
+  leadOwnerName?: string | null;
+  openTodosCount?: number;
   contactPerson: string;
   phone: string;
   contacts?: ClientContactPerson[];
@@ -43,6 +54,8 @@ export interface ClientDirectoryFilterState {
   city: string;
   regMonth: string;
   followUp: FollowUpFilter;
+  leadStage?: 'all' | LeadStage;
+  leadOwner?: string;
   status: 'all' | AccountStatus;
   sortBy: ClientSortBy;
   sortDir?: SortDirection;
@@ -197,6 +210,19 @@ export function filterAndSortClients<T extends ClientDirectoryItem>(
       if (filters.followUp === 'unscheduled') {
         if (state !== 'none') return false;
       } else if (state !== filters.followUp) {
+        return false;
+      }
+    }
+
+    if (filters.tab === 'LEAD' && filters.leadStage && filters.leadStage !== 'all') {
+      const stage = c.leadStage && LEAD_STAGES.includes(c.leadStage) ? c.leadStage : 'NEW';
+      if (stage !== filters.leadStage) return false;
+    }
+
+    if (filters.tab === 'LEAD' && filters.leadOwner && filters.leadOwner !== 'all') {
+      if (filters.leadOwner === 'unassigned') {
+        if (c.leadOwnerId) return false;
+      } else if ((c.leadOwnerId || '') !== filters.leadOwner) {
         return false;
       }
     }

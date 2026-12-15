@@ -2,7 +2,10 @@ import { z } from 'zod';
 import {
   ACCOUNT_STATUSES,
   CLIENT_TYPES,
+  FOLLOWUP_CHANNELS,
+  FOLLOWUP_OUTCOMES,
   INDIA_CITIES,
+  LEAD_STAGES,
   ORG_TYPES,
 } from '@/models/constants';
 
@@ -53,6 +56,9 @@ export const clientBaseSchema = z.object({
   registrationNumber: z.string().trim().optional().default(''),
   organizationRegDate: optionalDateInputSchema.default(null),
   leadFollowUpDate: optionalDateInputSchema.default(null),
+  leadStage: z.enum(LEAD_STAGES).optional(),
+  leadOwnerId: z.string().trim().nullable().optional(),
+  interestedServices: z.array(z.string().trim().min(1)).optional(),
   contactPerson: z.string().trim().optional().default(''),
   phone: z.string().trim().optional().default(''),
   contacts: z.array(clientContactItemSchema).optional(),
@@ -126,3 +132,24 @@ export const updateClientSchema = clientBaseSchema
       });
     }
   });
+
+export const createLeadTodoSchema = z.object({
+  title: z.string().trim().min(2, 'To-do title must be at least 2 characters.').max(200),
+  dueDate: optionalDateInputSchema.default(null),
+  assignedToId: z.string().trim().nullable().optional().default(null),
+});
+
+export const updateLeadTodoSchema = z.object({
+  title: z.string().trim().min(2, 'To-do title must be at least 2 characters.').max(200).optional(),
+  isDone: z.boolean().optional(),
+  dueDate: optionalDateInputSchema.optional(),
+  assignedToId: z.string().trim().nullable().optional(),
+});
+
+export const createLeadFollowUpLogSchema = z.object({
+  channel: z.enum(FOLLOWUP_CHANNELS).optional().default('CALL'),
+  outcome: z.enum(FOLLOWUP_OUTCOMES).optional().default('CONNECTED'),
+  note: z.string().trim().max(1000).optional().default(''),
+  nextFollowUpDate: optionalDateInputSchema.default(null),
+  leadStage: z.enum(LEAD_STAGES).optional(),
+});

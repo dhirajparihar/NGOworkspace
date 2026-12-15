@@ -21,6 +21,7 @@ export async function GET() {
         body: n.body,
         taskId: n.taskId ? String(n.taskId) : null,
         taskCode: n.taskCode || '',
+        clientId: n.clientId ? String(n.clientId) : null,
         isRead: n.isRead,
         createdAt: n.createdAt,
       })),

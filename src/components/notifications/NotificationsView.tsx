@@ -17,14 +17,17 @@ export interface NotificationDTO {
   body: string;
   taskId: string | null;
   taskCode: string;
+  clientId?: string | null;
   isRead: boolean;
   createdAt: string;
 }
 
 export function NotificationsView({
   initialItems,
+  isAdmin = false,
 }: {
   initialItems: NotificationDTO[];
+  isAdmin?: boolean;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -77,6 +80,8 @@ export function NotificationsView({
     }
     if (item.taskId) {
       router.push(`/tasks/${item.taskId}`);
+    } else if (item.clientId) {
+      router.push(`${isAdmin ? '/admin/clients' : '/workspace/clients'}/${item.clientId}`);
     }
   }
 
@@ -184,14 +189,18 @@ export function NotificationsView({
                   </div>
                 </div>
 
-                {item.taskId && (
+                {(item.taskId || item.clientId) && (
                   <Button
                     size="sm"
                     variant={item.category === 'HANDOVER' && !item.isRead ? 'primary' : 'secondary'}
                     onClick={() => openNotification(item)}
                     className="shrink-0"
                   >
-                    {item.category === 'HANDOVER' ? 'Review & Pick' : 'Open Task'}
+                    {item.taskId
+                      ? item.category === 'HANDOVER'
+                        ? 'Review & Pick'
+                        : 'Open Task'
+                      : 'Open Lead'}
                   </Button>
                 )}
               </div>
